@@ -99,6 +99,7 @@ export const DEFAULT_CV_DATA: CvData = {
   declaration:
     'I hereby consciously ascertain that all the particulars mentioned above are true. I will be liable for any misinformation.',
   dateText: '',
+  signatureDataUrl: '',
 };
 
 /**

@@ -51,6 +51,8 @@ export interface ServicePreset {
 export type CvPageMode = '1-page' | '2-page';
 export type CvVisualTheme =
   | 'executive-royal'
+  | 'designer-sidebar'
+  | 'editorial-luxe'
   | 'emerald-prestige'
   | 'classic-formal'
   | 'modern-minimal';
@@ -120,7 +122,8 @@ export interface CvData {
   computerSkills: string[];
   hobbies: string[];
 
-  // Declaration
+  // Declaration & Signature
   declaration: string;
   dateText: string;
+  signatureDataUrl: string;
 }

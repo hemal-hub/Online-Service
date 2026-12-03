@@ -229,10 +229,14 @@ export const SavedArchive: React.FC<SavedArchiveProps> = ({
                         {c.pageMode === '1-page' ? '১ পাতার সিভি' : '২ পাতার সিভি'} ·{' '}
                         {c.theme === 'executive-royal'
                           ? 'রয়্যাল নেভি'
+                          : c.theme === 'designer-sidebar'
+                          ? 'ডিজাইনার সাইডবার'
+                          : c.theme === 'editorial-luxe'
+                          ? 'এডিটোরিয়াল লাক্স'
                           : c.theme === 'emerald-prestige'
                           ? 'এমেরাল্ড'
                           : c.theme === 'classic-formal'
-                          ? 'ক্লাসিক ফর্মাল'
+                          ? 'ক্লাসিক'
                           : 'মডার্ন'}
                       </td>
                       <td className="py-3 px-4 text-xs font-mono-num text-slate-600 whitespace-nowrap">

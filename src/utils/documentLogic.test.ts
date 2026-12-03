@@ -12,6 +12,13 @@ import {
   validateCvData,
   validatePremiumVoucher,
 } from './documentLogic';
+import {
+  formatAddressParts,
+  getDistrictList,
+  getPostOfficesForUpazila,
+  getUpazilasForDistrict,
+  parseAddressParts,
+} from './bdLocations';
 
 test('computePremiumVoucherTotals calculates subtotal, clamped discount, and grand total', () => {
   const res = computePremiumVoucherTotals(
@@ -85,4 +92,31 @@ test('validation rejects empty required fields', () => {
     validatePremiumVoucher('রহিম', [{ id: '1', name: 'সিভি', qty: 1, unitPrice: 50, total: 50 }]),
     null
   );
+});
+
+test('bdLocations provides all 64 districts, cascading upazilas, and clean address round-trip', () => {
+  const districts = getDistrictList();
+  assert.equal(districts.length, 64);
+  assert.ok(districts.includes('Netrokona'));
+  assert.ok(districts.includes('Dhaka'));
+
+  const netrokonaUpazilas = getUpazilasForDistrict('netrokona');
+  assert.ok(netrokonaUpazilas.includes('Atpara'));
+  assert.ok(netrokonaUpazilas.includes('Kendua'));
+  assert.equal(netrokonaUpazilas.length, 10);
+
+  const dhakaUpazilas = getUpazilasForDistrict('Dhaka');
+  assert.ok(dhakaUpazilas.includes('Savar'));
+
+  const atparaPostOffices = getPostOfficesForUpazila('Atpara');
+  assert.ok(atparaPostOffices.includes('Sukhari'));
+
+  const parsed = parseAddressParts(DEFAULT_CV_DATA.permanentAddress);
+  assert.deepEqual(parsed, {
+    village: 'Sukhari',
+    postOffice: 'Sukhari',
+    upazila: 'Atpara',
+    district: 'Netrokona',
+  });
+  assert.equal(formatAddressParts(parsed), DEFAULT_CV_DATA.permanentAddress);
 });

@@ -1,11 +1,14 @@
 import React from 'react';
-import { CvData, CvVisualTheme } from '../types';
+import { CvData } from '../types';
 import { getPersonalProfileRows } from '../utils/documentLogic';
+import { DesignerSidebarCv, EditorialLuxeCv } from './CvDesignerTemplates';
 
 interface CvDocumentSheetProps {
   cv: CvData;
   isPrintMode?: boolean;
 }
+
+type StandardCvTheme = 'executive-royal' | 'emerald-prestige' | 'classic-formal' | 'modern-minimal';
 
 interface ThemeTokens {
   layout: 'banner' | 'editorial';
@@ -26,7 +29,7 @@ interface ThemeTokens {
   pageAccentBar: string;
 }
 
-const CV_THEMES: Record<CvVisualTheme, ThemeTokens> = {
+const CV_THEMES: Record<StandardCvTheme, ThemeTokens> = {
   'executive-royal': {
     layout: 'banner',
     fontClass: 'font-cv-sans',
@@ -102,7 +105,14 @@ const CV_THEMES: Record<CvVisualTheme, ThemeTokens> = {
 };
 
 export const CvDocumentSheet: React.FC<CvDocumentSheetProps> = ({ cv, isPrintMode = false }) => {
-  const theme = CV_THEMES[cv.theme] || CV_THEMES['executive-royal'];
+  if (cv.theme === 'designer-sidebar') {
+    return <DesignerSidebarCv cv={cv} isPrintMode={isPrintMode} />;
+  }
+  if (cv.theme === 'editorial-luxe') {
+    return <EditorialLuxeCv cv={cv} isPrintMode={isPrintMode} />;
+  }
+
+  const theme = CV_THEMES[cv.theme as StandardCvTheme] || CV_THEMES['executive-royal'];
   const personalRows = getPersonalProfileRows(cv);
   const activeExperiences = cv.experiences.filter((e) => e.trim().length > 0);
   const activeSkills = cv.computerSkills.filter((s) => s.trim().length > 0);
@@ -606,7 +616,16 @@ export const CvDocumentSheet: React.FC<CvDocumentSheetProps> = ({ cv, isPrintMod
         </div>
 
         <div className="text-center">
-          <div className="min-h-[15px]" />
+          <div className={`${compact ? 'h-[24px]' : 'h-[38px]'} flex items-end justify-center pb-1`}>
+            {cv.signatureDataUrl && (
+              <img
+                src={cv.signatureDataUrl}
+                alt="Candidate signature"
+                referrerPolicy="no-referrer"
+                className={`${compact ? 'max-h-[22px]' : 'max-h-[36px]'} max-w-[140px] object-contain mix-blend-multiply`}
+              />
+            )}
+          </div>
           <div className="border-t border-dotted border-slate-900 w-44 pt-1 font-semibold text-slate-900">
             Signature
           </div>

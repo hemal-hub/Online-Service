@@ -13,11 +13,21 @@ import {
   getLocalIsoDate,
   validateCvData,
 } from '../utils/documentLogic';
+import {
+  AddressParts,
+  formatAddressParts,
+  getDistrictList,
+  getPostOfficesForUpazila,
+  getUpazilasForDistrict,
+  parseAddressParts,
+} from '../utils/bdLocations';
 import { CvDocumentSheet } from './CvDocumentSheet';
+import { LocationComboInput } from './LocationComboInput';
 import {
   Check,
   Download,
   ImagePlus,
+  PenTool,
   Plus,
   Printer,
   RotateCcw,
@@ -76,6 +86,40 @@ export const CvStudio: React.FC<CvStudioProps> = ({
       }
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleSignatureUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        onChangeCv({ ...activeCv, signatureDataUrl: reader.result });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const allDistricts = getDistrictList();
+  const mailingUpazilas = getUpazilasForDistrict(activeCv.mailingDistrict);
+  const mailingPostOffices = getPostOfficesForUpazila(activeCv.mailingUpazila);
+
+  const permanentParts = parseAddressParts(activeCv.permanentAddress);
+  const permanentUpazilas = getUpazilasForDistrict(permanentParts.district);
+  const permanentPostOffices = getPostOfficesForUpazila(permanentParts.upazila);
+
+  const presentParts = parseAddressParts(activeCv.presentAddress);
+  const presentUpazilas = getUpazilasForDistrict(presentParts.district);
+  const presentPostOffices = getPostOfficesForUpazila(presentParts.upazila);
+
+  const updateAddressField = (
+    target: 'permanentAddress' | 'presentAddress',
+    key: keyof AddressParts,
+    val: string
+  ) => {
+    const current = parseAddressParts(activeCv[target]);
+    const next: AddressParts = { ...current, [key]: val };
+    setField(target, formatAddressParts(next));
   };
 
   const handleEducationChange = (
@@ -315,54 +359,6 @@ export const CvStudio: React.FC<CvStudioProps> = ({
                 />
               </div>
               <div>
-                <label htmlFor="cv-village" className="block text-xs font-medium text-slate-600 mb-1">
-                  Village
-                </label>
-                <input
-                  id="cv-village"
-                  type="text"
-                  value={activeCv.mailingVillage}
-                  onChange={(e) => setField('mailingVillage', e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
-                />
-              </div>
-              <div>
-                <label htmlFor="cv-po" className="block text-xs font-medium text-slate-600 mb-1">
-                  Post office
-                </label>
-                <input
-                  id="cv-po"
-                  type="text"
-                  value={activeCv.mailingPostOffice}
-                  onChange={(e) => setField('mailingPostOffice', e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
-                />
-              </div>
-              <div>
-                <label htmlFor="cv-upazila" className="block text-xs font-medium text-slate-600 mb-1">
-                  Upazila
-                </label>
-                <input
-                  id="cv-upazila"
-                  type="text"
-                  value={activeCv.mailingUpazila}
-                  onChange={(e) => setField('mailingUpazila', e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
-                />
-              </div>
-              <div>
-                <label htmlFor="cv-district" className="block text-xs font-medium text-slate-600 mb-1">
-                  District
-                </label>
-                <input
-                  id="cv-district"
-                  type="text"
-                  value={activeCv.mailingDistrict}
-                  onChange={(e) => setField('mailingDistrict', e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
-                />
-              </div>
-              <div>
                 <label htmlFor="cv-mobile" className="block text-xs font-medium text-slate-600 mb-1">
                   Mobile
                 </label>
@@ -372,6 +368,45 @@ export const CvStudio: React.FC<CvStudioProps> = ({
                   value={activeCv.mailingMobile}
                   onChange={(e) => setField('mailingMobile', e.target.value)}
                   className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+
+              <LocationComboInput
+                id="cv-district"
+                label="District (জেলা)"
+                value={activeCv.mailingDistrict}
+                options={allDistricts}
+                placeholder="জেলা বাছাই বা টাইপ করুন"
+                onChange={(val) => setField('mailingDistrict', val)}
+              />
+              <LocationComboInput
+                id="cv-upazila"
+                label="Upazila (উপজেলা)"
+                value={activeCv.mailingUpazila}
+                options={mailingUpazilas}
+                placeholder="উপজেলা বাছাই বা টাইপ করুন"
+                emptyHint="জেলা সিলেক্ট করুন অথবা সরাসরি টাইপ করুন"
+                onChange={(val) => setField('mailingUpazila', val)}
+              />
+              <LocationComboInput
+                id="cv-po"
+                label="Post Office (ডাকঘর)"
+                value={activeCv.mailingPostOffice}
+                options={mailingPostOffices}
+                placeholder="ডাকঘর বাছাই বা টাইপ করুন"
+                onChange={(val) => setField('mailingPostOffice', val)}
+              />
+              <div>
+                <label htmlFor="cv-village" className="block text-xs font-medium text-slate-600 mb-1">
+                  Village (গ্রাম)
+                </label>
+                <input
+                  id="cv-village"
+                  type="text"
+                  value={activeCv.mailingVillage}
+                  onChange={(e) => setField('mailingVillage', e.target.value)}
+                  placeholder="গ্রামের নাম লিখুন"
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
                 />
               </div>
             </div>
@@ -444,18 +479,14 @@ export const CvStudio: React.FC<CvStudioProps> = ({
                   className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num focus:outline-none focus:border-[#1E3A8A]"
                 />
               </div>
-              <div>
-                <label htmlFor="cv-home-dist" className="block text-xs font-medium text-slate-600 mb-1">
-                  Home District
-                </label>
-                <input
-                  id="cv-home-dist"
-                  type="text"
-                  value={activeCv.homeDistrict}
-                  onChange={(e) => setField('homeDistrict', e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
-                />
-              </div>
+              <LocationComboInput
+                id="cv-home-dist"
+                label="Home District"
+                value={activeCv.homeDistrict}
+                options={allDistricts}
+                placeholder="নিজ জেলা বাছাই বা টাইপ করুন"
+                onChange={(val) => setField('homeDistrict', val)}
+              />
               <div>
                 <label htmlFor="cv-nationality" className="block text-xs font-medium text-slate-600 mb-1">
                   Nationality
@@ -530,30 +561,103 @@ export const CvStudio: React.FC<CvStudioProps> = ({
               </div>
             </div>
 
-            <div>
-              <label htmlFor="cv-perm-addr" className="block text-xs font-medium text-slate-600 mb-1">
-                Permanent Address
-              </label>
-              <input
-                id="cv-perm-addr"
-                type="text"
-                value={activeCv.permanentAddress}
-                onChange={(e) => setField('permanentAddress', e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
-              />
+            {/* Permanent Address — 4 Separate Inputs with Cascading District Options */}
+            <div className="pt-2 space-y-2 border-t border-slate-100">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-800">Permanent Address (স্থায়ী ঠিকানা)</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <LocationComboInput
+                  id="cv-perm-district"
+                  label="District"
+                  value={permanentParts.district}
+                  options={allDistricts}
+                  placeholder="জেলা বাছাই/টাইপ"
+                  onChange={(val) => updateAddressField('permanentAddress', 'district', val)}
+                />
+                <LocationComboInput
+                  id="cv-perm-upazila"
+                  label="Upazila"
+                  value={permanentParts.upazila}
+                  options={permanentUpazilas}
+                  placeholder="উপজেলা বাছাই/টাইপ"
+                  onChange={(val) => updateAddressField('permanentAddress', 'upazila', val)}
+                />
+                <LocationComboInput
+                  id="cv-perm-po"
+                  label="Post Office"
+                  value={permanentParts.postOffice}
+                  options={permanentPostOffices}
+                  placeholder="ডাকঘর বাছাই/টাইপ"
+                  onChange={(val) => updateAddressField('permanentAddress', 'postOffice', val)}
+                />
+                <div>
+                  <label htmlFor="cv-perm-village" className="block text-xs font-medium text-slate-600 mb-1">
+                    Village
+                  </label>
+                  <input
+                    id="cv-perm-village"
+                    type="text"
+                    value={permanentParts.village}
+                    onChange={(e) => updateAddressField('permanentAddress', 'village', e.target.value)}
+                    placeholder="গ্রামের নাম"
+                    className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                  />
+                </div>
+              </div>
             </div>
 
-            <div>
-              <label htmlFor="cv-pres-addr" className="block text-xs font-medium text-slate-600 mb-1">
-                Present Address
-              </label>
-              <input
-                id="cv-pres-addr"
-                type="text"
-                value={activeCv.presentAddress}
-                onChange={(e) => setField('presentAddress', e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
-              />
+            {/* Present Address — 4 Separate Inputs with Cascading District Options */}
+            <div className="pt-2 space-y-2 border-t border-slate-100">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-800">Present Address (বর্তমান ঠিকানা)</span>
+                <button
+                  type="button"
+                  onClick={() => setField('presentAddress', activeCv.permanentAddress)}
+                  className="text-[11px] font-medium text-[#1E3A8A] hover:underline"
+                >
+                  স্থায়ী ঠিকানার মতো
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <LocationComboInput
+                  id="cv-pres-district"
+                  label="District"
+                  value={presentParts.district}
+                  options={allDistricts}
+                  placeholder="জেলা বাছাই/টাইপ"
+                  onChange={(val) => updateAddressField('presentAddress', 'district', val)}
+                />
+                <LocationComboInput
+                  id="cv-pres-upazila"
+                  label="Upazila"
+                  value={presentParts.upazila}
+                  options={presentUpazilas}
+                  placeholder="উপজেলা বাছাই/টাইপ"
+                  onChange={(val) => updateAddressField('presentAddress', 'upazila', val)}
+                />
+                <LocationComboInput
+                  id="cv-pres-po"
+                  label="Post Office"
+                  value={presentParts.postOffice}
+                  options={presentPostOffices}
+                  placeholder="ডাকঘর বাছাই/টাইপ"
+                  onChange={(val) => updateAddressField('presentAddress', 'postOffice', val)}
+                />
+                <div>
+                  <label htmlFor="cv-pres-village" className="block text-xs font-medium text-slate-600 mb-1">
+                    Village
+                  </label>
+                  <input
+                    id="cv-pres-village"
+                    type="text"
+                    value={presentParts.village}
+                    onChange={(e) => updateAddressField('presentAddress', 'village', e.target.value)}
+                    placeholder="গ্রামের নাম"
+                    className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                  />
+                </div>
+              </div>
             </div>
 
             <div>
@@ -840,6 +944,51 @@ export const CvStudio: React.FC<CvStudioProps> = ({
                 className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num focus:outline-none focus:border-[#1E3A8A]"
               />
             </div>
+
+            {/* Footer Signature Upload */}
+            <div className="pt-2 border-t border-slate-100 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-700">
+                  ডিজিটাল স্বাক্ষর (ফুটারে Signature এর উপরে দেখাবে)
+                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <label className="cursor-pointer px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700 flex items-center gap-1.5 transition-colors whitespace-nowrap">
+                    <PenTool className="w-3.5 h-3.5" />
+                    স্বাক্ষর আপলোড
+                    <input
+                      id="cv-signature-upload"
+                      type="file"
+                      accept="image/*"
+                      onChange={handleSignatureUpload}
+                      className="hidden"
+                    />
+                  </label>
+                  {activeCv.signatureDataUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setField('signatureDataUrl', '')}
+                      aria-label="আপলোড করা স্বাক্ষর মুছুন"
+                      className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+              {activeCv.signatureDataUrl && (
+                <div className="p-2 rounded-lg border border-slate-200 bg-[#F8FAFC] flex items-center justify-between gap-3">
+                  <img
+                    src={activeCv.signatureDataUrl}
+                    alt="Uploaded signature preview"
+                    referrerPolicy="no-referrer"
+                    className="h-9 max-w-[160px] object-contain mix-blend-multiply"
+                  />
+                  <span className="text-[11px] text-emerald-700 font-medium">
+                    স্বাক্ষর যুক্ত হয়েছে
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Save & Print Buttons */}
@@ -892,13 +1041,15 @@ export const CvStudio: React.FC<CvStudioProps> = ({
               ))}
             </div>
 
-            {/* Visual Style Selector */}
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+            {/* Visual Style Selector — Keeps existing + 2 Graphic Designer Studio Templates */}
+            <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg">
               {(
                 [
                   { id: 'executive-royal', label: 'রয়্যাল নেভি' },
+                  { id: 'designer-sidebar', label: 'ডিজাইনার সাইডবার' },
+                  { id: 'editorial-luxe', label: 'এডিটোরিয়াল লাক্স' },
                   { id: 'emerald-prestige', label: 'এমেরাল্ড' },
-                  { id: 'classic-formal', label: 'ক্লাসিক ফর্মাল' },
+                  { id: 'classic-formal', label: 'ক্লাসিক' },
                   { id: 'modern-minimal', label: 'মডার্ন' },
                 ] as Array<{ id: CvVisualTheme; label: string }>
               ).map((t) => (
