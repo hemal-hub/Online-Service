@@ -1,0 +1,126 @@
+export type ActiveWorkspace = 'voucher' | 'cv-1page' | 'cv-2page' | 'archive';
+
+export type VoucherLayoutMode = 'dual' | 'single';
+export type VoucherTheme = 'executive' | 'classic' | 'minimal';
+export type PaymentMethod = 'নগদ (Cash)' | 'বিকাশ (bKash)' | 'নগদ (Nagad)' | 'রকেট (Rocket)' | 'ব্যাংক (Bank)';
+
+export interface VoucherItem {
+  id: string;
+  name: string;
+  qty: number;
+  unitPrice: number;
+  total: number;
+}
+
+export interface ShopProfile {
+  name: string;
+  englishName: string;
+  tagline: string;
+  address: string;
+  phone: string;
+  email: string;
+  footerNote: string;
+}
+
+export interface PremiumVoucher {
+  id: string;
+  voucherNo: string;
+  date: string;
+  customerName: string;
+  customerPhone: string;
+  customerAddress: string;
+  paymentMethod: PaymentMethod;
+  items: VoucherItem[];
+  subtotal: number;
+  discount: number;
+  grandTotal: number;
+  note: string;
+  layoutMode: VoucherLayoutMode;
+  theme: VoucherTheme;
+  createdAt: string;
+}
+
+export interface ServicePreset {
+  id: string;
+  name: string;
+  defaultPrice: number;
+}
+
+/* ---------- CV Studio Types ---------- */
+
+export type CvPageMode = '1-page' | '2-page';
+export type CvVisualTheme =
+  | 'executive-royal'
+  | 'emerald-prestige'
+  | 'classic-formal'
+  | 'modern-minimal';
+export type CvEducationStyle = 'colon-list' | 'table';
+
+export interface CvEducationEntry {
+  id: string;
+  examTitle: string;
+  institution: string;
+  subject: string;
+  board: string;
+  result: string;
+  passingYear: string;
+}
+
+export interface CvLanguageSkill {
+  id: string;
+  label: string;
+  proficiency: string;
+}
+
+export interface CvData {
+  id: string;
+  savedAt?: string;
+  pageMode: CvPageMode;
+  theme: CvVisualTheme;
+  educationStyle: CvEducationStyle;
+  showPhoto: boolean;
+  photoDataUrl: string;
+
+  // Mailing Address
+  mailingCareOf: string;
+  mailingVillage: string;
+  mailingPostOffice: string;
+  mailingUpazila: string;
+  mailingDistrict: string;
+  mailingMobile: string;
+  mailingEmail: string;
+
+  // Header & Objective
+  fullName: string;
+  careerObjective: string;
+
+  // Personal Profile
+  fatherName: string;
+  motherName: string;
+  dateOfBirth: string;
+  permanentAddress: string;
+  presentAddress: string;
+  homeDistrict: string;
+  nationality: string;
+  religion: string;
+  maritalStatus: string;
+  height: string;
+  weight: string;
+  nidNumber: string;
+  bloodGroup: string;
+
+  // Education
+  educations: CvEducationEntry[];
+
+  // Languages
+  languages: CvLanguageSkill[];
+
+  // Experience & Skills
+  experiences: string[];
+  computerSkills: string[];
+  hobbies: string[];
+
+  // Declaration
+  declaration: string;
+  dateText: string;
+}

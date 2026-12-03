@@ -1,0 +1,974 @@
+import React, { useState } from 'react';
+import {
+  CvData,
+  CvEducationEntry,
+  CvEducationStyle,
+  CvPageMode,
+  CvVisualTheme,
+} from '../types';
+import {
+  buildFormattedAddress,
+  DEFAULT_CV_DATA,
+  formatDisplayDate,
+  getLocalIsoDate,
+  validateCvData,
+} from '../utils/documentLogic';
+import { CvDocumentSheet } from './CvDocumentSheet';
+import {
+  Check,
+  Download,
+  ImagePlus,
+  Plus,
+  Printer,
+  RotateCcw,
+  Save,
+  Trash2,
+  X,
+} from 'lucide-react';
+
+interface CvStudioProps {
+  cv: CvData;
+  pageMode: CvPageMode;
+  onChangePageMode: (mode: CvPageMode) => void;
+  onChangeCv: (updated: CvData) => void;
+  onSaveCv: (cv: CvData) => void;
+  onPrint: () => void;
+  onDownloadPrintFile: () => void;
+}
+
+export const CvStudio: React.FC<CvStudioProps> = ({
+  cv,
+  pageMode,
+  onChangePageMode,
+  onChangeCv,
+  onSaveCv,
+  onPrint,
+  onDownloadPrintFile,
+}) => {
+  const [errorMsg, setErrorMsg] = useState<string>('');
+  const [savedNotice, setSavedNotice] = useState<boolean>(false);
+
+  const activeCv: CvData = { ...cv, pageMode };
+
+  const setField = <K extends keyof CvData>(key: K, value: CvData[K]) => {
+    onChangeCv({ ...activeCv, [key]: value });
+    if (errorMsg) setErrorMsg('');
+  };
+
+  const handleSyncAddress = () => {
+    const formatted = buildFormattedAddress(activeCv);
+    if (!formatted) return;
+    onChangeCv({
+      ...activeCv,
+      permanentAddress: formatted,
+      presentAddress: formatted,
+      homeDistrict: activeCv.mailingDistrict || activeCv.homeDistrict,
+    });
+  };
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        onChangeCv({ ...activeCv, showPhoto: true, photoDataUrl: reader.result });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleEducationChange = (
+    index: number,
+    field: keyof CvEducationEntry,
+    value: string
+  ) => {
+    const updated = activeCv.educations.map((edu, idx) =>
+      idx === index ? { ...edu, [field]: value } : edu
+    );
+    setField('educations', updated);
+  };
+
+  const handleAddEducation = () => {
+    const nextEdu: CvEducationEntry = {
+      id: `edu-${Date.now()}`,
+      examTitle: 'Bachelor of Arts (B.A / Honours)',
+      institution: '',
+      subject: '',
+      board: 'National University',
+      result: '',
+      passingYear: '',
+    };
+    setField('educations', [...activeCv.educations, nextEdu]);
+  };
+
+  const handleRemoveEducation = (index: number) => {
+    setField(
+      'educations',
+      activeCv.educations.filter((_, idx) => idx !== index)
+    );
+  };
+
+  const handleLanguageChange = (
+    index: number,
+    field: 'label' | 'proficiency',
+    value: string
+  ) => {
+    const updated = activeCv.languages.map((lang, idx) =>
+      idx === index ? { ...lang, [field]: value } : lang
+    );
+    setField('languages', updated);
+  };
+
+  const handleAddLanguage = () => {
+    setField('languages', [
+      ...activeCv.languages,
+      { id: `lang-${Date.now()}`, label: 'Additional Language', proficiency: '' },
+    ]);
+  };
+
+  const handleRemoveLanguage = (index: number) => {
+    setField(
+      'languages',
+      activeCv.languages.filter((_, idx) => idx !== index)
+    );
+  };
+
+  const handleStringListChange = (
+    key: 'experiences' | 'computerSkills' | 'hobbies',
+    index: number,
+    value: string
+  ) => {
+    const updated = activeCv[key].map((item, idx) => (idx === index ? value : item));
+    setField(key, updated);
+  };
+
+  const handleAddStringItem = (key: 'experiences' | 'computerSkills' | 'hobbies') => {
+    setField(key, [...activeCv[key], '']);
+  };
+
+  const handleRemoveStringItem = (
+    key: 'experiences' | 'computerSkills' | 'hobbies',
+    index: number
+  ) => {
+    setField(
+      key,
+      activeCv[key].filter((_, idx) => idx !== index)
+    );
+  };
+
+  const handleResetDefault = () => {
+    onChangeCv({
+      ...DEFAULT_CV_DATA,
+      id: `cv-${Date.now()}`,
+      pageMode,
+      theme: activeCv.theme,
+    });
+    setErrorMsg('');
+  };
+
+  const handleSave = (triggerPrint: boolean) => {
+    const err = validateCvData(activeCv);
+    if (err) {
+      setErrorMsg(err);
+      return;
+    }
+    const toSave: CvData = {
+      ...activeCv,
+      id: activeCv.id || `cv-${Date.now()}`,
+      savedAt: new Date().toISOString(),
+    };
+    onSaveCv(toSave);
+    setSavedNotice(true);
+    setTimeout(() => setSavedNotice(false), 2400);
+    if (triggerPrint) {
+      // Trigger print synchronously to preserve browser user-gesture activation
+      onPrint();
+    }
+  };
+
+  return (
+    <div className="no-print flex flex-col xl:flex-row min-h-[calc(100vh-64px)]">
+      {/* Left Form Editor */}
+      <aside className="w-full xl:w-[460px] 2xl:w-[500px] shrink-0 bg-white border-r border-slate-200 xl:h-[calc(100vh-64px)] xl:overflow-y-auto">
+        <div className="p-6 space-y-6">
+          {/* Header */}
+          <div className="flex items-start justify-between gap-4 pb-5 border-b border-slate-200">
+            <div>
+              <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+                {pageMode === '1-page' ? 'এক পাতার ইউনিক সিভি' : 'দুই পাতার ইউনিক সিভি'}
+              </h1>
+              <p className="text-xs text-slate-500 mt-1">
+                {pageMode === '1-page'
+                  ? 'সব তথ্য নিখুঁতভাবে ১টি A4 পাতায় সাজানো থাকবে'
+                  : 'বিস্তারিত বিবরণসহ ২টি A4 পাতায় সুবিন্যস্ত সিভি তৈরি হবে'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleResetDefault}
+              className="text-xs font-medium text-slate-600 hover:text-slate-900 px-3 py-1.5 border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              title="ডিফল্ট টেমপ্লেট ফিরিয়ে আনুন"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              নমুনা রিসেট
+            </button>
+          </div>
+
+          {errorMsg && (
+            <div
+              role="alert"
+              className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"
+            >
+              {errorMsg}
+            </div>
+          )}
+
+          {savedNotice && (
+            <div
+              role="status"
+              className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2"
+            >
+              <Check className="w-4 h-4 shrink-0" />
+              সিভি সংরক্ষিত তালিকায় সেভ করা হয়েছে।
+            </div>
+          )}
+
+          {/* 1. Candidate Name & Photo */}
+          <div className="space-y-3.5 pb-5 border-b border-slate-200">
+            <h2 className="text-sm font-semibold text-slate-900">১. প্রার্থীর নাম ও ছবি</h2>
+
+            <div>
+              <label htmlFor="cv-full-name" className="block text-xs font-medium text-slate-600 mb-1">
+                পূর্ণ নাম (Full Name) *
+              </label>
+              <input
+                id="cv-full-name"
+                type="text"
+                value={activeCv.fullName}
+                onChange={(e) => setField('fullName', e.target.value)}
+                placeholder="Md Johirul Islam"
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={activeCv.showPhoto}
+                  onChange={(e) => setField('showPhoto', e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-300 text-[#1E3A8A]"
+                />
+                পাসপোর্ট ছবির বক্স দেখান
+              </label>
+
+              <div className="flex items-center gap-2">
+                <label className="cursor-pointer px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700 flex items-center gap-1.5 transition-colors">
+                  <ImagePlus className="w-3.5 h-3.5" />
+                  ছবি আপলোড
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoUpload}
+                    className="hidden"
+                  />
+                </label>
+                {activeCv.photoDataUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setField('photoDataUrl', '')}
+                    aria-label="আপলোড করা ছবি মুছুন"
+                    className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* 2. Mailing Address */}
+          <div className="space-y-3 pb-5 border-b border-slate-200">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-slate-900">২. Mailing Address</h2>
+              <button
+                type="button"
+                onClick={handleSyncAddress}
+                className="text-xs font-medium text-[#1E3A8A] hover:underline"
+              >
+                স্থায়ী ও বর্তমান ঠিকানায় কপি করুন
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label htmlFor="cv-care-of" className="block text-xs font-medium text-slate-600 mb-1">
+                  Care of
+                </label>
+                <input
+                  id="cv-care-of"
+                  type="text"
+                  value={activeCv.mailingCareOf}
+                  onChange={(e) => setField('mailingCareOf', e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+              <div>
+                <label htmlFor="cv-village" className="block text-xs font-medium text-slate-600 mb-1">
+                  Village
+                </label>
+                <input
+                  id="cv-village"
+                  type="text"
+                  value={activeCv.mailingVillage}
+                  onChange={(e) => setField('mailingVillage', e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+              <div>
+                <label htmlFor="cv-po" className="block text-xs font-medium text-slate-600 mb-1">
+                  Post office
+                </label>
+                <input
+                  id="cv-po"
+                  type="text"
+                  value={activeCv.mailingPostOffice}
+                  onChange={(e) => setField('mailingPostOffice', e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+              <div>
+                <label htmlFor="cv-upazila" className="block text-xs font-medium text-slate-600 mb-1">
+                  Upazila
+                </label>
+                <input
+                  id="cv-upazila"
+                  type="text"
+                  value={activeCv.mailingUpazila}
+                  onChange={(e) => setField('mailingUpazila', e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+              <div>
+                <label htmlFor="cv-district" className="block text-xs font-medium text-slate-600 mb-1">
+                  District
+                </label>
+                <input
+                  id="cv-district"
+                  type="text"
+                  value={activeCv.mailingDistrict}
+                  onChange={(e) => setField('mailingDistrict', e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+              <div>
+                <label htmlFor="cv-mobile" className="block text-xs font-medium text-slate-600 mb-1">
+                  Mobile
+                </label>
+                <input
+                  id="cv-mobile"
+                  type="text"
+                  value={activeCv.mailingMobile}
+                  onChange={(e) => setField('mailingMobile', e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="cv-email" className="block text-xs font-medium text-slate-600 mb-1">
+                Email (ঐচ্ছিক)
+              </label>
+              <input
+                id="cv-email"
+                type="email"
+                value={activeCv.mailingEmail}
+                onChange={(e) => setField('mailingEmail', e.target.value)}
+                placeholder="example@gmail.com"
+                className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+              />
+            </div>
+          </div>
+
+          {/* 3. Career Objective */}
+          <div className="space-y-2 pb-5 border-b border-slate-200">
+            <label htmlFor="cv-objective" className="block text-sm font-semibold text-slate-900">
+              ৩. Career Objective
+            </label>
+            <textarea
+              id="cv-objective"
+              rows={3}
+              value={activeCv.careerObjective}
+              onChange={(e) => setField('careerObjective', e.target.value)}
+              className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-xs leading-relaxed focus:outline-none focus:border-[#1E3A8A]"
+            />
+          </div>
+
+          {/* 4. Personal Profile */}
+          <div className="space-y-2.5 pb-5 border-b border-slate-200">
+            <h2 className="text-sm font-semibold text-slate-900">৪. Personal Profile</h2>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label htmlFor="cv-father" className="block text-xs font-medium text-slate-600 mb-1">
+                  Father&apos;s Name
+                </label>
+                <input
+                  id="cv-father"
+                  type="text"
+                  value={activeCv.fatherName}
+                  onChange={(e) => setField('fatherName', e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+              <div>
+                <label htmlFor="cv-mother" className="block text-xs font-medium text-slate-600 mb-1">
+                  Mother&apos;s Name
+                </label>
+                <input
+                  id="cv-mother"
+                  type="text"
+                  value={activeCv.motherName}
+                  onChange={(e) => setField('motherName', e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+              <div>
+                <label htmlFor="cv-dob" className="block text-xs font-medium text-slate-600 mb-1">
+                  Date of Birth
+                </label>
+                <input
+                  id="cv-dob"
+                  type="text"
+                  value={activeCv.dateOfBirth}
+                  onChange={(e) => setField('dateOfBirth', e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+              <div>
+                <label htmlFor="cv-home-dist" className="block text-xs font-medium text-slate-600 mb-1">
+                  Home District
+                </label>
+                <input
+                  id="cv-home-dist"
+                  type="text"
+                  value={activeCv.homeDistrict}
+                  onChange={(e) => setField('homeDistrict', e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+              <div>
+                <label htmlFor="cv-nationality" className="block text-xs font-medium text-slate-600 mb-1">
+                  Nationality
+                </label>
+                <input
+                  id="cv-nationality"
+                  type="text"
+                  value={activeCv.nationality}
+                  onChange={(e) => setField('nationality', e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+              <div>
+                <label htmlFor="cv-religion" className="block text-xs font-medium text-slate-600 mb-1">
+                  Religion
+                </label>
+                <input
+                  id="cv-religion"
+                  type="text"
+                  value={activeCv.religion}
+                  onChange={(e) => setField('religion', e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+              <div>
+                <label htmlFor="cv-marital" className="block text-xs font-medium text-slate-600 mb-1">
+                  Marital Status
+                </label>
+                <input
+                  id="cv-marital"
+                  type="text"
+                  value={activeCv.maritalStatus}
+                  onChange={(e) => setField('maritalStatus', e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+              <div>
+                <label htmlFor="cv-nid" className="block text-xs font-medium text-slate-600 mb-1">
+                  NID Number
+                </label>
+                <input
+                  id="cv-nid"
+                  type="text"
+                  value={activeCv.nidNumber}
+                  onChange={(e) => setField('nidNumber', e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+              <div>
+                <label htmlFor="cv-height" className="block text-xs font-medium text-slate-600 mb-1">
+                  Height
+                </label>
+                <input
+                  id="cv-height"
+                  type="text"
+                  value={activeCv.height}
+                  onChange={(e) => setField('height', e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+              <div>
+                <label htmlFor="cv-weight" className="block text-xs font-medium text-slate-600 mb-1">
+                  Weight
+                </label>
+                <input
+                  id="cv-weight"
+                  type="text"
+                  value={activeCv.weight}
+                  onChange={(e) => setField('weight', e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="cv-perm-addr" className="block text-xs font-medium text-slate-600 mb-1">
+                Permanent Address
+              </label>
+              <input
+                id="cv-perm-addr"
+                type="text"
+                value={activeCv.permanentAddress}
+                onChange={(e) => setField('permanentAddress', e.target.value)}
+                className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="cv-pres-addr" className="block text-xs font-medium text-slate-600 mb-1">
+                Present Address
+              </label>
+              <input
+                id="cv-pres-addr"
+                type="text"
+                value={activeCv.presentAddress}
+                onChange={(e) => setField('presentAddress', e.target.value)}
+                className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="cv-blood" className="block text-xs font-medium text-slate-600 mb-1">
+                Blood Group (ঐচ্ছিক)
+              </label>
+              <input
+                id="cv-blood"
+                type="text"
+                value={activeCv.bloodGroup}
+                onChange={(e) => setField('bloodGroup', e.target.value)}
+                placeholder="যেমন: B+ (Positive)"
+                className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+              />
+            </div>
+          </div>
+
+          {/* 5. Educational Qualification */}
+          <div className="space-y-3 pb-5 border-b border-slate-200">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-slate-900">৫. Educational Qualification</h2>
+              <button
+                type="button"
+                onClick={handleAddEducation}
+                className="text-xs font-semibold text-[#1E3A8A] hover:underline flex items-center gap-1"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                ডিগ্রি যোগ করুন
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              {activeCv.educations.map((edu, idx) => (
+                <div key={edu.id} className="pb-4 border-b border-slate-100 last:border-b-0 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <input
+                      type="text"
+                      aria-label={`ডিগ্রি ${idx + 1} এর শিরোনাম`}
+                      value={edu.examTitle}
+                      onChange={(e) => handleEducationChange(idx, 'examTitle', e.target.value)}
+                      placeholder="Secondary School Certificate (S.S.C)"
+                      className="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:bg-white focus:border-[#1E3A8A]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveEducation(idx)}
+                      aria-label={`ডিগ্রি ${idx + 1} মুছুন`}
+                      className="p-1.5 text-slate-400 hover:text-rose-600"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      aria-label={`ডিগ্রি ${idx + 1} এর প্রতিষ্ঠান`}
+                      value={edu.institution}
+                      onChange={(e) => handleEducationChange(idx, 'institution', e.target.value)}
+                      placeholder="Institution"
+                      className="col-span-2 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                    />
+                    <input
+                      type="text"
+                      aria-label={`ডিগ্রি ${idx + 1} এর বিষয়`}
+                      value={edu.subject}
+                      onChange={(e) => handleEducationChange(idx, 'subject', e.target.value)}
+                      placeholder="Subject / Group"
+                      className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                    />
+                    <input
+                      type="text"
+                      aria-label={`ডিগ্রি ${idx + 1} এর বোর্ড`}
+                      value={edu.board}
+                      onChange={(e) => handleEducationChange(idx, 'board', e.target.value)}
+                      placeholder="Board"
+                      className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                    />
+                    <input
+                      type="text"
+                      aria-label={`ডিগ্রি ${idx + 1} এর ফলাফল`}
+                      value={edu.result}
+                      onChange={(e) => handleEducationChange(idx, 'result', e.target.value)}
+                      placeholder="Result (GPA)"
+                      className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                    />
+                    <input
+                      type="text"
+                      aria-label={`ডিগ্রি ${idx + 1} এর পাসের সন`}
+                      value={edu.passingYear}
+                      onChange={(e) => handleEducationChange(idx, 'passingYear', e.target.value)}
+                      placeholder="Passing Year"
+                      className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num focus:outline-none focus:border-[#1E3A8A]"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 6. Language Skill */}
+          <div className="space-y-2.5 pb-5 border-b border-slate-200">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-slate-900">৬. Language Skill</h2>
+              <button
+                type="button"
+                onClick={handleAddLanguage}
+                className="text-xs font-semibold text-[#1E3A8A] hover:underline flex items-center gap-1"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                যোগ করুন
+              </button>
+            </div>
+            {activeCv.languages.map((lang, idx) => (
+              <div key={lang.id} className="grid grid-cols-12 gap-2 items-center">
+                <input
+                  type="text"
+                  aria-label={`ভাষা ${idx + 1} এর ধরন`}
+                  value={lang.label}
+                  onChange={(e) => handleLanguageChange(idx, 'label', e.target.value)}
+                  className="col-span-5 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                />
+                <input
+                  type="text"
+                  aria-label={`ভাষা ${idx + 1} এর দক্ষতা`}
+                  value={lang.proficiency}
+                  onChange={(e) => handleLanguageChange(idx, 'proficiency', e.target.value)}
+                  className="col-span-6 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleRemoveLanguage(idx)}
+                  aria-label={`ভাষা ${idx + 1} মুছুন`}
+                  className="col-span-1 p-1 text-slate-400 hover:text-rose-600"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {/* 7. Experience */}
+          <div className="space-y-2.5 pb-5 border-b border-slate-200">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-slate-900">৭. Experience</h2>
+              <button
+                type="button"
+                onClick={() => handleAddStringItem('experiences')}
+                className="text-xs font-semibold text-[#1E3A8A] hover:underline flex items-center gap-1"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                অভিজ্ঞতা যোগ
+              </button>
+            </div>
+            {activeCv.experiences.map((exp, idx) => (
+              <div key={idx} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  aria-label={`অভিজ্ঞতা ${idx + 1}`}
+                  value={exp}
+                  onChange={(e) => handleStringListChange('experiences', idx, e.target.value)}
+                  className="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleRemoveStringItem('experiences', idx)}
+                  aria-label={`অভিজ্ঞতা ${idx + 1} মুছুন`}
+                  className="p-1 text-slate-400 hover:text-rose-600"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {/* 8. Computer Skills (Optional — ideal for 2-Page CV) */}
+          <div className="space-y-2.5 pb-5 border-b border-slate-200">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-slate-900">
+                ৮. Computer Skills (ঐচ্ছিক)
+              </h2>
+              <button
+                type="button"
+                onClick={() => handleAddStringItem('computerSkills')}
+                className="text-xs font-semibold text-[#1E3A8A] hover:underline flex items-center gap-1"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                স্কিল যোগ
+              </button>
+            </div>
+            {activeCv.computerSkills.length === 0 ? (
+              <p className="text-xs text-slate-400">
+                কোনো কম্পিউটার স্কিল যোগ করা নেই (যোগ করলে সিভিতে দেখাবে)।
+              </p>
+            ) : (
+              activeCv.computerSkills.map((skill, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    aria-label={`কম্পিউটার স্কিল ${idx + 1}`}
+                    value={skill}
+                    onChange={(e) => handleStringListChange('computerSkills', idx, e.target.value)}
+                    placeholder="যেমন: MS Office (Word, Excel, PowerPoint) & Internet Browsing."
+                    className="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveStringItem('computerSkills', idx)}
+                    aria-label={`কম্পিউটার স্কিল ${idx + 1} মুছুন`}
+                    className="p-1 text-slate-400 hover:text-rose-600"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* 9. Hobbies and Interests */}
+          <div className="space-y-2.5 pb-5 border-b border-slate-200">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-slate-900">৯. Hobbies and Interests</h2>
+              <button
+                type="button"
+                onClick={() => handleAddStringItem('hobbies')}
+                className="text-xs font-semibold text-[#1E3A8A] hover:underline flex items-center gap-1"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                যোগ করুন
+              </button>
+            </div>
+            {activeCv.hobbies.map((hobby, idx) => (
+              <div key={idx} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  aria-label={`শখ ${idx + 1}`}
+                  value={hobby}
+                  onChange={(e) => handleStringListChange('hobbies', idx, e.target.value)}
+                  className="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleRemoveStringItem('hobbies', idx)}
+                  aria-label={`শখ ${idx + 1} মুছুন`}
+                  className="p-1 text-slate-400 hover:text-rose-600"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {/* 10. Declaration & Date */}
+          <div className="space-y-2.5 pb-5 border-b border-slate-200">
+            <label htmlFor="cv-declaration" className="block text-sm font-semibold text-slate-900">
+              ১০. Declaration of Authenticity
+            </label>
+            <textarea
+              id="cv-declaration"
+              rows={2}
+              value={activeCv.declaration}
+              onChange={(e) => setField('declaration', e.target.value)}
+              className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+            />
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label htmlFor="cv-date-text" className="block text-xs font-medium text-slate-600">
+                  তারিখ (খালি রাখলে হাতে লেখার জায়গা থাকবে)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setField('dateText', formatDisplayDate(getLocalIsoDate()))}
+                  className="text-xs font-medium text-[#1E3A8A] hover:underline"
+                >
+                  আজকের তারিখ বসান
+                </button>
+              </div>
+              <input
+                id="cv-date-text"
+                type="text"
+                value={activeCv.dateText}
+                onChange={(e) => setField('dateText', e.target.value)}
+                placeholder="যেমন: 03-12-2026 অথবা খালি রাখুন"
+                className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num focus:outline-none focus:border-[#1E3A8A]"
+              />
+            </div>
+          </div>
+
+          {/* Save & Print Buttons */}
+          <div className="flex items-center justify-end gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => handleSave(false)}
+              className="px-4 py-2.5 rounded-lg border border-slate-900 text-slate-900 hover:bg-slate-100 text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <Save className="w-3.5 h-3.5" />
+              সিভি সংরক্ষণ
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSave(true)}
+              className="px-4 py-2.5 rounded-lg bg-[#1E3A8A] hover:bg-[#172D6B] text-white text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              সেভ ও প্রিন্ট (A4)
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Right Live A4 CV Preview Canvas */}
+      <section className="flex-1 bg-[#E8EDF3] flex flex-col xl:h-[calc(100vh-64px)] overflow-hidden">
+        {/* Preview Toolbar */}
+        <div className="bg-white border-b border-slate-200 px-6 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-3">
+            {/* 1-Page vs 2-Page Toggle */}
+            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+              {(
+                [
+                  { id: '1-page', label: '১ পাতার সিভি' },
+                  { id: '2-page', label: '২ পাতার সিভি' },
+                ] as Array<{ id: CvPageMode; label: string }>
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onChangePageMode(opt.id)}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                    pageMode === opt.id
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Visual Style Selector */}
+            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+              {(
+                [
+                  { id: 'executive-royal', label: 'রয়্যাল নেভি' },
+                  { id: 'emerald-prestige', label: 'এমেরাল্ড' },
+                  { id: 'classic-formal', label: 'ক্লাসিক ফর্মাল' },
+                  { id: 'modern-minimal', label: 'মডার্ন' },
+                ] as Array<{ id: CvVisualTheme; label: string }>
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setField('theme', t.id)}
+                  className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                    activeCv.theme === t.id
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Education Format Toggle */}
+            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+              {(
+                [
+                  { id: 'colon-list', label: 'লিস্ট' },
+                  { id: 'table', label: 'টেবিল' },
+                ] as Array<{ id: CvEducationStyle; label: string }>
+              ).map((eStyle) => (
+                <button
+                  key={eStyle.id}
+                  type="button"
+                  onClick={() => setField('educationStyle', eStyle.id)}
+                  className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                    activeCv.educationStyle === eStyle.id
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {eStyle.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onDownloadPrintFile}
+              className="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              title="প্রিন্ট-রেডি A4 ফাইল ডাউনলোড করুন"
+            >
+              <Download className="w-3.5 h-3.5" />
+              প্রিন্ট ফাইল
+            </button>
+            <button
+              type="button"
+              onClick={onPrint}
+              className="px-4 py-2 rounded-lg bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-semibold transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
+            >
+              <Printer className="w-4 h-4" />
+              প্রিন্ট ({pageMode === '1-page' ? '১ পাতা' : '২ পাতা'})
+            </button>
+          </div>
+        </div>
+
+        {/* Drafting Canvas */}
+        <div className="flex-1 overflow-auto p-6 lg:p-8 flex justify-center items-start">
+          <div className="origin-top scale-[0.72] sm:scale-[0.82] 2xl:scale-[0.92] transition-transform">
+            <CvDocumentSheet cv={activeCv} />
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+};

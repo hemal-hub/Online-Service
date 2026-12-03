@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>মা বাবা কম্পিউটার এন্ড অনলাইন সার্ভিস - প্রিমিয়াম ড্যাশবোর্ড ও সম্মিলিত ভাউচার</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Google Font Hind Siliguri -->
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Hind Siliguri', sans-serif; }
+        @media print {
+            body * { visibility: hidden; }
+            .print-area, .print-area * { visibility: visible; }
+            .print-area { 
+                position: absolute; 
+                left: 0; 
+                top: 0; 
+                width: 100%; 
+                margin: 0; 
+                padding: 15px;
+                box-shadow: none !important;
+                border: none !important;
+            }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- হেডার -->
+    <header class="bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-900 text-white shadow-lg sticky top-0 z-40 no-print">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col md:flex-row justify-between items-center gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 bg-indigo-600 rounded-xl flex items-center justify-center text-white text-2xl shadow-inner font-bold border border-indigo-400">
+                    <i class="fas fa-laptop-code"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl md:text-2xl font-bold tracking-tight text-white">মা বাবা কম্পিউটার এন্ড অনলাইন সার্ভিস</h1>
+                    <p class="text-xs text-indigo-200">স্মার্ট ভাউচার, ক্যাশমেমো ও ডিজিটাল সম্মিলিত বাকি খাতা</p>
+                </div>
+            </div>
+
+            <!-- নেভিগেশন বাটনসমূহ -->
+            <div class="flex flex-wrap gap-2">
+                <button onclick="changeTab('create-voucher')" id="tab-btn-create" class="px-4 py-2 rounded-lg text-sm font-semibold transition bg-indigo-500 text-white shadow-md">
+                    <i class="fas fa-file-invoice-dollar mr-1.5"></i> নতুন ভাউচার / বাকি এন্ট্রি
+                </button>
+                <button onclick="changeTab('customer-ledger')" id="tab-btn-customer" class="px-4 py-2 rounded-lg text-sm font-semibold transition bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700">
+                    <i class="fas fa-users mr-1.5"></i> কাস্টমার বাকি খাতা
+                </button>
+                <button onclick="changeTab('supplier-ledger')" id="tab-btn-supplier" class="px-4 py-2 rounded-lg text-sm font-semibold transition bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700">
+                    <i class="fas fa-truck-loading mr-1.5"></i> মহাজনী দেনা খাতা
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- মূল বডি কনটেন্ট -->
+    <main class="max-w-7xl mx-auto p-4 md:p-6 flex-1 w-full">
+
+        <!-- ড্যাশবোর্ড সামারি কার্ডস -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6 no-print">
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">কাস্টমারের কাছে মোট বাকি</p>
+                    <h3 class="text-2xl font-extrabold text-rose-600 mt-1">৳ <span id="stat-cust-due">0.00</span></h3>
+                </div>
+                <div class="w-12 h-12 bg-rose-50 text-rose-600 rounded-xl flex items-center justify-center text-xl">
+                    <i class="fas fa-hand-holding-dollar"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">মহাজনকে মোট পরিশোধযোগ্য দেনা</p>
+                    <h3 class="text-2xl font-extrabold text-amber-600 mt-1">৳ <span id="stat-supp-due">0.00</span></h3>
+                </div>
+                <div class="w-12 h-12 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center text-xl">
+                    <i class="fas fa-receipt"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">মোট ভাউচার সংখ্যা</p>
+                    <h3 class="text-2xl font-extrabold text-indigo-600 mt-1"><span id="stat-total-vouchers">0</span> টি</h3>
+                </div>
+                <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center text-xl">
+                    <i class="fas fa-folder-open"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- ১. ভাউচার ও বহু-আইটেম বাকি তৈরির ফর্ম -->
+        <section id="section-create-voucher" class="space-y-4">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 md:p-7">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-5 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-800"><i class="fas fa-edit text-indigo-600 mr-2"></i>ভাউচার ও এককালীন বহু-আইটেম বাকি ফর্ম</h2>
+                        <p class="text-xs text-slate-500">একসাথে একাধিক পণ্য ও সেবার তালিকা লিখে ভাউচার বা বাকি তৈরি করুন</p>
+                    </div>
+
+                    <!-- টাইপ সিলেক্টর -->
+                    <div class="flex bg-slate-100 p-1 rounded-xl">
+                        <label class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg cursor-pointer text-sm font-medium transition" id="lbl-type-cust">
+                            <input type="radio" name="voucher-type" value="customer" checked onchange="handleTypeChange()" class="hidden">
+                            <i class="fas fa-user text-indigo-600"></i> কাস্টমার ভাউচার/বাকি
+                        </label>
+                        <label class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg cursor-pointer text-sm font-medium transition" id="lbl-type-supp">
+                            <input type="radio" name="voucher-type" value="supplier" onchange="handleTypeChange()" class="hidden">
+                            <i class="fas fa-warehouse text-amber-600"></i> মহাজন পণ্য ক্রয়/দেনা
+                        </label>
+                    </div>
+                </div>
+
+                <!-- পার্টি ও ভাউচার ডিটেইলস -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mt-5">
+                    <div>
+                        <label id="lbl-party-name" class="block text-xs font-bold text-slate-600 uppercase mb-1">কাস্টমারের নাম *</label>
+                        <input type="text" id="v-party-name" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:bg-white outline-none" placeholder="নাম লিখুন">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">মোবাইল নম্বর</label>
+                        <input type="text" id="v-party-phone" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:bg-white outline-none" placeholder="০১৭XXXXXXXX">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">তারিখ</label>
+                        <input type="date" id="v-date" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:bg-white outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">ভাউচার নং</label>
+                        <input type="text" id="v-inv-no" readonly class="w-full bg-slate-100 border border-slate-200 rounded-lg px-3 py-2 text-sm font-mono text-slate-600 outline-none">
+                    </div>
+                </div>
+
+                <!-- আইটেম টেবিল -->
+                <div class="mt-6 border border-slate-200 rounded-xl overflow-hidden">
+                    <table class="w-full text-left text-sm border-collapse">
+                        <thead class="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
+                            <tr>
+                                <th class="p-3 w-10 text-center">#</th>
+                                <th class="p-3">পণ্য বা সেবার নাম (অটো সাজেস্ট বা কাস্টম লিখুন)</th>
+                                <th class="p-3 w-28 text-center">পরিমাণ</th>
+                                <th class="p-3 w-32 text-right">দর (৳)</th>
+                                <th class="p-3 w-36 text-right">মোট টাকা (৳)</th>
+                                <th class="p-3 w-16 text-center">মুছুন</th>
+                            </tr>
+                        </thead>
+                        <tbody id="v-items-tbody" class="divide-y divide-slate-100">
+                            <!-- রো লোড হবে -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="mt-3 flex justify-between items-center">
+                    <button onclick="addNewItemRow()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5">
+                        <i class="fas fa-plus-circle"></i> আরও আইটেম যোগ করুন
+                    </button>
+                    <span class="text-xs text-slate-500 font-medium">* আপনি পণ্যের নাম পরিবর্তন করতে পারবেন</span>
+                </div>
+
+                <!-- হিসাব সামারি ও একশন -->
+                <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6 pt-5 border-t border-slate-100">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">মন্তব্য / নোট</label>
+                        <textarea id="v-note" rows="3" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="কাজের কোনো বিশেষ বিবরণ..."></textarea>
+                    </div>
+
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2 text-sm">
+                        <div class="flex justify-between text-slate-600">
+                            <span>মোট পরিমাণ (Subtotal):</span>
+                            <span class="font-bold text-base text-slate-800">৳ <span id="v-subtotal-disp">0.00</span></span>
+                        </div>
+                        <div class="flex justify-between items-center text-slate-600">
+                            <span>ছাড় / ডিসকাউন্ট (৳):</span>
+                            <input type="number" id="v-discount-input" value="0" min="0" oninput="recalculateTotal()" class="w-28 text-right bg-white border border-slate-300 rounded px-2 py-1 outline-none font-semibold">
+                        </div>
+                        <div class="flex justify-between items-center text-slate-700">
+                            <span class="font-medium">জমা / পরিশোধিত টাকা (৳):</span>
+                            <input type="number" id="v-paid-input" value="0" min="0" oninput="recalculateTotal()" class="w-28 text-right bg-white border border-emerald-400 rounded px-2 py-1 outline-none font-bold text-emerald-700">
+                        </div>
+                        <div class="flex justify-between items-center pt-2 border-t border-slate-200 text-base font-bold">
+                            <span class="text-rose-600">অবশিষ্ট বাকি (Due):</span>
+                            <span class="text-rose-600 text-lg">৳ <span id="v-due-disp">0.00</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- অ্যাকশন বাটন -->
+                <div class="mt-6 flex flex-wrap gap-3 justify-end">
+                    <button onclick="resetVoucherForm()" class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-100 text-sm font-semibold transition">
+                        <i class="fas fa-rotate-left mr-1"></i> রিসেট
+                    </button>
+                    <button onclick="saveAndProcess(false)" class="px-6 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold shadow transition">
+                        <i class="fas fa-save mr-1.5"></i> শুধুমাত্র বাকি সেভ করুন
+                    </button>
+                    <button onclick="saveAndProcess(true)" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-md transition">
+                        <i class="fas fa-print mr-1.5"></i> সেভ করুন ও ভাউচার প্রিন্ট
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ২. কাস্টমার বাকি খাতা (Ledger) -->
+        <section id="section-customer-ledger" class="hidden space-y-4">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800"><i class="fas fa-users text-rose-500 mr-2"></i>কাস্টমার বাকি খাতা</h2>
+                        <p class="text-xs text-slate-500">একাধিক ভাউচার নির্বাচন করে একসাথে বা কাস্টমারভিত্তিক এক ক্লিকে সম্পূর্ণ বাকি প্রিন্ট করুন</p>
+                    </div>
+                    <div class="w-full md:w-72">
+                        <input type="text" id="search-cust" oninput="renderCustomerLedger()" placeholder="কাস্টমারের নাম বা মোবাইল দিয়ে খুঁজুন..." class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                </div>
+
+                <!-- মাল্টি-প্রিন্ট অ্যাকশন বার -->
+                <div class="bg-indigo-50 border border-indigo-200 p-3 rounded-xl flex flex-wrap justify-between items-center gap-2 mb-3">
+                    <div class="flex items-center gap-2">
+                        <input type="checkbox" id="select-all-cust" onchange="toggleSelectAll('customer', this.checked)" class="w-4 h-4 rounded text-indigo-600 cursor-pointer">
+                        <label for="select-all-cust" class="text-xs font-bold text-indigo-900 cursor-pointer">সবগুলো সিলেক্ট করুন</label>
+                        <span class="text-xs text-indigo-600">(<span id="cust-selected-count">0</span> টি সিলেক্টেড)</span>
+                    </div>
+                    <button onclick="printCombinedVouchers('customer')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow transition flex items-center gap-1.5">
+                        <i class="fas fa-file-invoice"></i> নির্বাচিত বাকিগুলো একসাথে প্রিন্ট করুন
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-slate-600 font-semibold border-b">
+                            <tr>
+                                <th class="p-3 w-8 text-center">#</th>
+                                <th class="p-3">ভাউচার নং</th>
+                                <th class="p-3">তারিখ</th>
+                                <th class="p-3">কাস্টমার</th>
+                                <th class="p-3">আইটেমসমূহ</th>
+                                <th class="p-3 text-right">মোট বিল</th>
+                                <th class="p-3 text-right">জমা</th>
+                                <th class="p-3 text-right">বাকি (৳)</th>
+                                <th class="p-3 text-center">স্ট্যাটাস</th>
+                                <th class="p-3 text-center">একশন</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cust-ledger-tbody" class="divide-y divide-slate-100">
+                            <!-- ডায়নামিক ডেটা -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ৩. মহাজন বাকি খাতা (Supplier Ledger) -->
+        <section id="section-supplier-ledger" class="hidden space-y-4">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800"><i class="fas fa-truck text-amber-500 mr-2"></i>মহাজনী দেনা খাতা</h2>
+                        <p class="text-xs text-slate-500">মহাজনদের একাধিক ক্রয় মেমো একসাথে প্রিন্ট করার সুবিধা</p>
+                    </div>
+                    <div class="w-full md:w-72">
+                        <input type="text" id="search-supp" oninput="renderSupplierLedger()" placeholder="মহাজন বা দোকানের নাম দিয়ে খুঁজুন..." class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                </div>
+
+                <!-- মাল্টি-প্রিন্ট অ্যাকশন বার -->
+                <div class="bg-amber-50 border border-amber-200 p-3 rounded-xl flex flex-wrap justify-between items-center gap-2 mb-3">
+                    <div class="flex items-center gap-2">
+                        <input type="checkbox" id="select-all-supp" onchange="toggleSelectAll('supplier', this.checked)" class="w-4 h-4 rounded text-amber-600 cursor-pointer">
+                        <label for="select-all-supp" class="text-xs font-bold text-amber-900 cursor-pointer">সবগুলো সিলেক্ট করুন</label>
+                        <span class="text-xs text-amber-700">(<span id="supp-selected-count">0</span> টি সিলেক্টেড)</span>
+                    </div>
+                    <button onclick="printCombinedVouchers('supplier')" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow transition flex items-center gap-1.5">
+                        <i class="fas fa-file-invoice"></i> নির্বাচিত দেনা একসাথে প্রিন্ট করুন
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-slate-600 font-semibold border-b">
+                            <tr>
+                                <th class="p-3 w-8 text-center">#</th>
+                                <th class="p-3">ভাউচার নং</th>
+                                <th class="p-3">তারিখ</th>
+                                <th class="p-3">মহাজন / দোকান</th>
+                                <th class="p-3">মালামাল তালিকা</th>
+                                <th class="p-3 text-right">মোট ক্রয়</th>
+                                <th class="p-3 text-right">পরিশোধ</th>
+                                <th class="p-3 text-right">দেনা (৳)</th>
+                                <th class="p-3 text-center">স্ট্যাটাস</th>
+                                <th class="p-3 text-center">একশন</th>
+                            </tr>
+                        </thead>
+                        <tbody id="supp-ledger-tbody" class="divide-y divide-slate-100">
+                            <!-- ডায়নামিক ডেটা -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- অটো-সাজেস্ট ড্রপডাউন -->
+    <datalist id="preset-services">
+        <option value="ফটোকপি (A4)">
+        <option value="কম্পিউটার কম্পোজ / টাইপিং (বাংলা)">
+        <option value="কম্পিউটার কম্পোজ / টাইপিং (ইংরেজি)">
+        <option value="সরকারি চাকরির অনলাইন আবেদন">
+        <option value="পাসপোর্ট সাইজ ছবি প্রিন্ট (৪ কপি)">
+        <option value="জাতীয় পরিচয়পত্র (NID) লেমিনেটিং">
+        <option value="রঙিন ছবি প্রিন্ট (A4 গ্লসি পেপার)">
+        <option value="জন্ম নিবন্ধন আবেদন ও প্রিন্ট">
+        <option value="পল্লী বিদ্যুৎ বিল পরিশোধ">
+        <option value="স্ক্যান ও ইমেইল প্রেরণ">
+        <option value="স্মার্ট কার্ড / NID ডাউনলোড ও প্রিন্ট">
+        <option value="A4 পেপার রিম (ডাবল এ)">
+        <option value="পেনড্রাইভ ৩২ জিবি (SanDisk)">
+        <option value="পেনড্রাইভ ৬৪ জিবি">
+        <option value="মাউস (USB Optical)">
+        <option value="কী-বোর্ড (USB Keyboard)">
+    </datalist>
+
+    <!-- মোডাল ১: একক ভাউচার প্রিন্ট / প্রিভিউ মোডাল -->
+    <div id="voucher-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 relative">
+            <button onclick="closeModal('voucher-modal')" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 text-lg no-print">
+                <i class="fas fa-times"></i>
+            </button>
+
+            <div id="single-voucher-area" class="print-area p-4 bg-white border border-slate-200 rounded-xl">
+                <!-- রসিদ হেডার -->
+                <div class="text-center pb-4 border-b-2 border-slate-800">
+                    <h2 class="text-2xl font-black tracking-wide text-slate-900">মা বাবা কম্পিউটার এন্ড অনলাইন সার্ভিস</h2>
+                    <p class="text-xs text-slate-600 mt-0.5">ফটোকপি, কম্পিউটার কম্পোজ, ছবি প্রিন্ট, লেমিনেটিং ও সকল অনলাইন আবেদন</p>
+                    <p class="text-xs text-slate-500">মোবাইল: ০১XXXXXXXXX | ক্যাশ মেমো / বিল</p>
+                    <div class="inline-block bg-slate-900 text-white text-[11px] font-bold px-3 py-0.5 rounded-full mt-2 uppercase tracking-widest" id="pv-type-badge">
+                        ক্যাশ মেমো
+                    </div>
+                </div>
+
+                <div class="flex justify-between items-start text-xs mt-3 pb-3 border-b border-dashed border-slate-300">
+                    <div>
+                        <p><strong class="text-slate-500">নাম:</strong> <span id="pv-party-name" class="font-bold text-slate-800 text-sm"></span></p>
+                        <p><strong class="text-slate-500">মোবাইল:</strong> <span id="pv-party-phone"></span></p>
+                    </div>
+                    <div class="text-right">
+                        <p><strong class="text-slate-500">ভাউচার নং:</strong> <span id="pv-inv-no" class="font-mono font-bold"></span></p>
+                        <p><strong class="text-slate-500">তারিখ:</strong> <span id="pv-date"></span></p>
+                    </div>
+                </div>
+
+                <table class="w-full text-xs text-left my-3 border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-400 font-bold text-slate-700">
+                            <th class="py-1">ক্র.</th>
+                            <th class="py-1">বিবরণ</th>
+                            <th class="py-1 text-center">পরিমাণ</th>
+                            <th class="py-1 text-right">দর</th>
+                            <th class="py-1 text-right">মোট (৳)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pv-items-list" class="divide-y divide-slate-200"></tbody>
+                </table>
+
+                <div class="border-t-2 border-slate-800 pt-2 text-xs flex justify-end">
+                    <div class="w-56 space-y-1">
+                        <div class="flex justify-between"><span>সাব-টোটাল:</span><span class="font-bold">৳ <span id="pv-subtotal"></span></span></div>
+                        <div class="flex justify-between"><span>ডিসকাউন্ট:</span><span>৳ <span id="pv-discount"></span></span></div>
+                        <div class="flex justify-between font-bold text-slate-800 border-t pt-1"><span>জমা:</span><span>৳ <span id="pv-paid"></span></span></div>
+                        <div class="flex justify-between font-bold text-rose-600 border-t border-dashed pt-1 text-sm"><span>বকেয়া বাকি:</span><span>৳ <span id="pv-due"></span></span></div>
+                    </div>
+                </div>
+
+                <div class="mt-8 pt-4 border-t border-dotted border-slate-400 flex justify-between text-[11px] text-slate-500">
+                    <p>ধন্যবাদ, আবার আসবেন।</p>
+                    <p class="border-t border-slate-600 px-6 font-semibold text-slate-800">কর্তৃপক্ষের স্বাক্ষর</p>
+                </div>
+            </div>
+
+            <div class="mt-4 flex justify-end gap-2 no-print">
+                <button onclick="window.print()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-xl text-sm font-semibold transition">
+                    <i class="fas fa-print mr-1"></i> প্রিন্ট করুন
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- মোডাল ২: সবগুলো বাকি একসাথে একটি ভাউচারে প্রিন্ট করার মোডাল (সম্মিলিত স্টেটমেন্ট) -->
+    <div id="combined-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 relative">
+            <button onclick="closeModal('combined-modal')" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 text-lg no-print">
+                <i class="fas fa-times"></i>
+            </button>
+
+            <!-- সম্মিলিত প্রিন্ট এরিয়া -->
+            <div id="combined-voucher-area" class="print-area p-5 bg-white border border-slate-200 rounded-xl">
+                <!-- রসিদ হেডার -->
+                <div class="text-center pb-4 border-b-2 border-slate-800">
+                    <h2 class="text-2xl font-black tracking-wide text-slate-900">মা বাবা কম্পিউটার এন্ড অনলাইন সার্ভিস</h2>
+                    <p class="text-xs text-slate-600 mt-0.5">ফটোকপি, কম্পিউটার কম্পোজ, ছবি প্রিন্ট, লেমিনেটিং ও সকল অনলাইন সেবা</p>
+                    <p class="text-xs text-slate-500">মোবাইল: ০১XXXXXXXXX | ডিজিটাল বাকি খাতা ও সম্মিলিত হিসাব বিবরণী</p>
+                    <div class="inline-block bg-rose-700 text-white text-[12px] font-bold px-4 py-1 rounded-full mt-2 uppercase tracking-wide" id="comb-title">
+                        সম্মিলিত বকেয়া বাকি বিবরণী ভাউচার
+                    </div>
+                </div>
+
+                <!-- বিবরণী হেডার তথ্য -->
+                <div class="flex justify-between items-center text-xs my-4 p-3 bg-slate-50 border rounded-lg">
+                    <div>
+                        <p><strong class="text-slate-600 text-sm">গ্রাহক / মহাজন:</strong> <span id="comb-party-name" class="font-bold text-slate-900 text-base ml-1"></span></p>
+                        <p class="text-slate-500 mt-0.5">মোবাইল: <span id="comb-party-phone" class="font-semibold text-slate-700"></span></p>
+                    </div>
+                    <div class="text-right">
+                        <p><strong class="text-slate-600">বিবরণী তারিখ:</strong> <span id="comb-print-date" class="font-medium"></span></p>
+                        <p class="text-slate-500 mt-0.5">মোট অন্তর্ভুক্ত ভাউচার: <span id="comb-total-count" class="font-bold text-indigo-700"></span> টি</p>
+                    </div>
+                </div>
+
+                <!-- বিস্তারিত সকল বাকির একত্রিত তালিকা -->
+                <table class="w-full text-xs text-left my-3 border-collapse border border-slate-300">
+                    <thead>
+                        <tr class="bg-slate-100 border-b border-slate-300 font-bold text-slate-700">
+                            <th class="p-2 border-r border-slate-300">তারিখ</th>
+                            <th class="p-2 border-r border-slate-300">ভাউচার নং</th>
+                            <th class="p-2 border-r border-slate-300">পণ্য ও সেবাসমূহের বিস্তারিত বিবরণ</th>
+                            <th class="p-2 border-r border-slate-300 text-right">বিল (৳)</th>
+                            <th class="p-2 border-r border-slate-300 text-right">জমা (৳)</th>
+                            <th class="p-2 text-right">বাকি (৳)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="comb-items-tbody" class="divide-y divide-slate-200">
+                        <!-- সব সিলেক্টেড ভাউচারের ডেটা আসবে -->
+                    </tbody>
+                    <tfoot class="bg-slate-50 border-t-2 border-slate-800 font-bold text-xs">
+                        <tr>
+                            <td colspan="3" class="p-2 text-right uppercase">সর্বমোট সম্মিলিত হিসাব:</td>
+                            <td class="p-2 text-right border-r border-slate-300">৳ <span id="comb-total-bill">0.00</span></td>
+                            <td class="p-2 text-right border-r border-slate-300 text-emerald-700">৳ <span id="comb-total-paid">0.00</span></td>
+                            <td class="p-2 text-right text-rose-600 text-sm">৳ <span id="comb-total-due">0.00</span></td>
+                        </tr>
+                    </tfoot>
+                </table>
+
+                <div class="mt-10 pt-4 border-t border-dotted border-slate-400 flex justify-between text-[11px] text-slate-500">
+                    <p>* এই বিবরণীতে আপনার পূর্বের এবং বর্তমানের সকল বকেয়া হিসাব একত্রিত করা হয়েছে।</p>
+                    <p class="border-t border-slate-600 px-8 font-semibold text-slate-800">স্বাক্ষর</p>
+                </div>
+            </div>
+
+            <!-- প্রিন্ট বাটন -->
+            <div class="mt-4 flex justify-end gap-3 no-print">
+                <button onclick="closeModal('combined-modal')" class="px-4 py-2 border rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">
+                    বন্ধ করুন
+                </button>
+                <button onclick="window.print()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2">
+                    <i class="fas fa-print"></i> সম্পূর্ণ বিবরণী প্রিন্ট করুন
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- মোডাল ৩: টাকা জমা/পরিশোধের মোডাল -->
+    <div id="payment-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 relative">
+            <h3 class="text-base font-bold text-slate-800 mb-2" id="pay-modal-title">টাকা জমা নিন</h3>
+            <p class="text-xs text-slate-500 mb-4" id="pay-modal-sub"></p>
+            
+            <div class="space-y-3 text-sm">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">বর্তমান বকেয়া:</label>
+                    <input type="text" id="pay-current-due" readonly class="w-full bg-rose-50 text-rose-700 font-bold px-3 py-2 rounded-lg border border-rose-200">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">নতুন জমার পরিমাণ (৳):</label>
+                    <input type="number" id="pay-new-amount" class="w-full border border-slate-300 px-3 py-2 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none font-bold text-emerald-700" placeholder="টাকার অংক লিখুন">
+                </div>
+            </div>
+
+            <div class="mt-5 flex justify-end gap-2">
+                <button onclick="closeModal('payment-modal')" class="px-4 py-1.5 rounded-lg border text-xs font-semibold text-slate-600">বাতিল</button>
+                <button onclick="submitPayment()" class="px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">সংরক্ষণ করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ডাটাবেস ইনিশিয়ালাইজেশন
+        let vouchers = JSON.parse(localStorage.getItem('mb_vouchers')) || [];
+        let currentType = 'customer';
+        let selectedVoucherForPayment = null;
+
+        window.onload = function() {
+            resetVoucherForm();
+            updateStats();
+            renderCustomerLedger();
+            renderSupplierLedger();
+        };
+
+        function changeTab(tabId) {
+            ['create-voucher', 'customer-ledger', 'supplier-ledger'].forEach(id => {
+                document.getElementById(`section-${id}`).classList.add('hidden');
+            });
+            document.getElementById(`section-${tabId}`).classList.remove('hidden');
+
+            const btnMap = {
+                'create-voucher': 'tab-btn-create',
+                'customer-ledger': 'tab-btn-customer',
+                'supplier-ledger': 'tab-btn-supplier'
+            };
+
+            ['tab-btn-create', 'tab-btn-customer', 'tab-btn-supplier'].forEach(btn => {
+                const el = document.getElementById(btn);
+                el.className = "px-4 py-2 rounded-lg text-sm font-semibold transition bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700";
+            });
+
+            document.getElementById(btnMap[tabId]).className = "px-4 py-2 rounded-lg text-sm font-semibold transition bg-indigo-500 text-white shadow-md";
+
+            if(tabId === 'customer-ledger') renderCustomerLedger();
+            if(tabId === 'supplier-ledger') renderSupplierLedger();
+        }
+
+        function handleTypeChange() {
+            const types = document.getElementsByName('voucher-type');
+            for(let t of types) {
+                if(t.checked) currentType = t.value;
+            }
+
+            const lblName = document.getElementById('lbl-party-name');
+            const lblCust = document.getElementById('lbl-type-cust');
+            const lblSupp = document.getElementById('lbl-type-supp');
+
+            if(currentType === 'customer') {
+                lblName.innerText = "কাস্টমারের নাম *";
+                lblCust.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg cursor-pointer text-sm font-semibold bg-white text-indigo-700 shadow-sm";
+                lblSupp.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg cursor-pointer text-sm font-medium text-slate-600";
+            } else {
+                lblName.innerText = "মহাজন / দোকানের নাম *";
+                lblSupp.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg cursor-pointer text-sm font-semibold bg-white text-amber-700 shadow-sm";
+                lblCust.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg cursor-pointer text-sm font-medium text-slate-600";
+            }
+        }
+
+        function addNewItemRow(name = '', qty = 1, price = 0) {
+            const tbody = document.getElementById('v-items-tbody');
+            const rowCount = tbody.children.length + 1;
+            const tr = document.createElement('tr');
+            tr.className = "hover:bg-slate-50 transition";
+            tr.innerHTML = `
+                <td class="p-2.5 text-center text-slate-400 font-mono text-xs row-idx">${rowCount}</td>
+                <td class="p-2">
+                    <input list="preset-services" value="${name}" class="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 text-sm focus:ring-1 focus:ring-indigo-500 outline-none item-name" placeholder="সেবা বা পণ্য নির্বাচন বা টাইপ করুন...">
+                </td>
+                <td class="p-2">
+                    <input type="number" min="1" value="${qty}" oninput="recalculateTotal()" class="w-full text-center bg-slate-50 border border-slate-300 rounded px-2 py-1.5 text-sm focus:ring-1 focus:ring-indigo-500 outline-none item-qty font-medium">
+                </td>
+                <td class="p-2">
+                    <input type="number" min="0" value="${price}" oninput="recalculateTotal()" class="w-full text-right bg-slate-50 border border-slate-300 rounded px-2 py-1.5 text-sm focus:ring-1 focus:ring-indigo-500 outline-none item-price font-medium">
+                </td>
+                <td class="p-2 text-right font-bold text-slate-700 item-row-total text-sm">৳ 0.00</td>
+                <td class="p-2 text-center">
+                    <button onclick="removeItemRow(this)" class="text-rose-400 hover:text-rose-600 transition text-sm p-1">
+                        <i class="fas fa-trash-alt"></i>
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+            recalculateTotal();
+        }
+
+        function removeItemRow(btn) {
+            const tbody = document.getElementById('v-items-tbody');
+            if(tbody.children.length > 1) {
+                btn.closest('tr').remove();
+                Array.from(tbody.children).forEach((tr, idx) => {
+                    tr.querySelector('.row-idx').innerText = idx + 1;
+                });
+                recalculateTotal();
+            } else {
+                alert("কমপক্ষে একটি আইটেম রাখা আবশ্যক!");
+            }
+        }
+
+        function recalculateTotal() {
+            let subtotal = 0;
+            const rows = document.querySelectorAll('#v-items-tbody tr');
+            rows.forEach(tr => {
+                const qty = parseFloat(tr.querySelector('.item-qty').value) || 0;
+                const price = parseFloat(tr.querySelector('.item-price').value) || 0;
+                const rowTotal = qty * price;
+                tr.querySelector('.item-row-total').innerText = '৳ ' + rowTotal.toFixed(2);
+                subtotal += rowTotal;
+            });
+
+            document.getElementById('v-subtotal-disp').innerText = subtotal.toFixed(2);
+            const discount = parseFloat(document.getElementById('v-discount-input').value) || 0;
+            const paid = parseFloat(document.getElementById('v-paid-input').value) || 0;
+            const due = (subtotal - discount) - paid;
+            document.getElementById('v-due-disp').innerText = due > 0 ? due.toFixed(2) : '0.00';
+        }
+
+        function saveAndProcess(shouldPrint) {
+            const partyName = document.getElementById('v-party-name').value.trim();
+            if(!partyName) {
+                alert("অনুগ্রহ করে কাস্টমার বা মহাজনের নাম লিখুন!");
+                document.getElementById('v-party-name').focus();
+                return;
+            }
+
+            const items = [];
+            const rows = document.querySelectorAll('#v-items-tbody tr');
+            rows.forEach(tr => {
+                const name = tr.querySelector('.item-name').value.trim();
+                const qty = parseFloat(tr.querySelector('.item-qty').value) || 1;
+                const price = parseFloat(tr.querySelector('.item-price').value) || 0;
+                if(name) {
+                    items.push({ name, qty, price, total: qty * price });
+                }
+            });
+
+            if(items.length === 0) {
+                alert("কমপক্ষে একটি পণ্যের বিবরণ লিখুন!");
+                return;
+            }
+
+            const subtotal = parseFloat(document.getElementById('v-subtotal-disp').innerText);
+            const discount = parseFloat(document.getElementById('v-discount-input').value) || 0;
+            const paid = parseFloat(document.getElementById('v-paid-input').value) || 0;
+            const due = Math.max(0, (subtotal - discount) - paid);
+
+            const voucher = {
+                id: Date.now(),
+                invoiceNo: document.getElementById('v-inv-no').value,
+                type: currentType,
+                partyName: partyName,
+                partyPhone: document.getElementById('v-party-phone').value || 'নেই',
+                date: document.getElementById('v-date').value,
+                note: document.getElementById('v-note').value,
+                items: items,
+                subtotal: subtotal,
+                discount: discount,
+                paid: paid,
+                due: due,
+                status: due <= 0 ? 'পরিশোধিত' : 'বাকি'
+            };
+
+            vouchers.unshift(voucher);
+            localStorage.setItem('mb_vouchers', JSON.stringify(vouchers));
+            updateStats();
+
+            if(shouldPrint) {
+                viewAndPrintSingleVoucher(voucher.id);
+            } else {
+                alert("ভাউচার ও বাকি সফলভাবে সংরক্ষিত হয়েছে!");
+            }
+
+            resetVoucherForm();
+        }
+
+        function resetVoucherForm() {
+            document.getElementById('v-party-name').value = '';
+            document.getElementById('v-party-phone').value = '';
+            document.getElementById('v-note').value = '';
+            document.getElementById('v-discount-input').value = 0;
+            document.getElementById('v-paid-input').value = 0;
+            document.getElementById('v-date').value = new Date().toISOString().split('T')[0];
+            document.getElementById('v-inv-no').value = 'MB-' + Math.floor(100000 + Math.random() * 900000);
+
+            const tbody = document.getElementById('v-items-tbody');
+            tbody.innerHTML = '';
+            addNewItemRow('', 1, 0);
+            addNewItemRow('', 1, 0);
+            handleTypeChange();
+        }
+
+        // কাস্টমার লেজার রেন্ডার
+        function renderCustomerLedger() {
+            const tbody = document.getElementById('cust-ledger-tbody');
+            const search = document.getElementById('search-cust').value.toLowerCase();
+            tbody.innerHTML = '';
+
+            const list = vouchers.filter(v => v.type === 'customer' && 
+                (v.partyName.toLowerCase().includes(search) || v.partyPhone.includes(search))
+            );
+
+            if(list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="10" class="p-4 text-center text-slate-400">কোনো ভাউচার পাওয়া যায়নি</td></tr>`;
+                updateSelectionCount('customer');
+                return;
+            }
+
+            list.forEach(v => {
+                const itemNames = v.items.map(i => `${i.name} (${i.qty})`).join(', ');
+                const statusBadge = v.due <= 0 
+                    ? `<span class="bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-full text-xs font-semibold">পরিশোধিত</span>`
+                    : `<span class="bg-rose-100 text-rose-700 px-2.5 py-0.5 rounded-full text-xs font-semibold">বাকি</span>`;
+
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="p-3 text-center">
+                            <input type="checkbox" data-type="customer" value="${v.id}" onchange="updateSelectionCount('customer')" class="chk-cust w-4 h-4 rounded text-indigo-600 cursor-pointer">
+                        </td>
+                        <td class="p-3 font-mono font-bold text-xs text-indigo-700">${v.invoiceNo}</td>
+                        <td class="p-3 text-xs text-slate-600">${v.date}</td>
+                        <td class="p-3">
+                            <div class="font-bold text-slate-800">${v.partyName}</div>
+                            <div class="text-xs text-slate-400 font-mono">${v.partyPhone}</div>
+                            <!-- কাস্টমারের সব বাকি ১ ক্লিকে প্রিন্ট বাটন -->
+                            <button onclick="printAllForParty('customer', '${v.partyName}')" class="text-[11px] text-indigo-600 hover:text-indigo-800 underline font-semibold mt-0.5">
+                                <i class="fas fa-layer-group"></i> এই কাস্টমারের সব বাকি প্রিন্ট
+                            </button>
+                        </td>
+                        <td class="p-3 text-xs text-slate-600 max-w-xs truncate" title="${itemNames}">${itemNames}</td>
+                        <td class="p-3 text-right font-medium">৳ ${v.subtotal.toFixed(2)}</td>
+                        <td class="p-3 text-right text-emerald-600 font-medium">৳ ${v.paid.toFixed(2)}</td>
+                        <td class="p-3 text-right font-bold text-rose-600">৳ ${v.due.toFixed(2)}</td>
+                        <td class="p-3 text-center">${statusBadge}</td>
+                        <td class="p-3 text-center">
+                            <div class="flex items-center justify-center gap-1.5">
+                                <button onclick="viewAndPrintSingleVoucher(${v.id})" title="একক ভাউচার প্রিন্ট" class="bg-slate-100 hover:bg-slate-200 text-slate-700 p-1.5 rounded-lg text-xs">
+                                    <i class="fas fa-print"></i>
+                                </button>
+                                ${v.due > 0 ? `
+                                    <button onclick="openPaymentModal(${v.id})" title="টাকা জমা নিন" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 p-1.5 rounded-lg text-xs font-medium">
+                                        <i class="fas fa-hand-holding-dollar"></i> জমা
+                                    </button>
+                                ` : ''}
+                                <button onclick="deleteVoucher(${v.id})" title="মুছে ফেলুন" class="bg-rose-50 hover:bg-rose-100 text-rose-600 p-1.5 rounded-lg text-xs">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+            updateSelectionCount('customer');
+        }
+
+        // মহাজন লেজার রেন্ডার
+        function renderSupplierLedger() {
+            const tbody = document.getElementById('supp-ledger-tbody');
+            const search = document.getElementById('search-supp').value.toLowerCase();
+            tbody.innerHTML = '';
+
+            const list = vouchers.filter(v => v.type === 'supplier' && 
+                (v.partyName.toLowerCase().includes(search) || v.partyPhone.includes(search))
+            );
+
+            if(list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="10" class="p-4 text-center text-slate-400">কোনো দেনার রেকর্ড পাওয়া যায়নি</td></tr>`;
+                updateSelectionCount('supplier');
+                return;
+            }
+
+            list.forEach(v => {
+                const itemNames = v.items.map(i => `${i.name} (${i.qty})`).join(', ');
+                const statusBadge = v.due <= 0 
+                    ? `<span class="bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-full text-xs font-semibold">পরিশোধিত</span>`
+                    : `<span class="bg-amber-100 text-amber-700 px-2.5 py-0.5 rounded-full text-xs font-semibold">দেনা বাকি</span>`;
+
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="p-3 text-center">
+                            <input type="checkbox" data-type="supplier" value="${v.id}" onchange="updateSelectionCount('supplier')" class="chk-supp w-4 h-4 rounded text-amber-600 cursor-pointer">
+                        </td>
+                        <td class="p-3 font-mono font-bold text-xs text-amber-700">${v.invoiceNo}</td>
+                        <td class="p-3 text-xs text-slate-600">${v.date}</td>
+                        <td class="p-3">
+                            <div class="font-bold text-slate-800">${v.partyName}</div>
+                            <div class="text-xs text-slate-400 font-mono">${v.partyPhone}</div>
+                            <!-- মহাজনের সব বাকি ১ ক্লিকে প্রিন্ট বাটন -->
+                            <button onclick="printAllForParty('supplier', '${v.partyName}')" class="text-[11px] text-amber-700 hover:text-amber-900 underline font-semibold mt-0.5">
+                                <i class="fas fa-layer-group"></i> এই মহাজনের সব দেনা প্রিন্ট
+                            </button>
+                        </td>
+                        <td class="p-3 text-xs text-slate-600 max-w-xs truncate" title="${itemNames}">${itemNames}</td>
+                        <td class="p-3 text-right font-medium">৳ ${v.subtotal.toFixed(2)}</td>
+                        <td class="p-3 text-right text-emerald-600 font-medium">৳ ${v.paid.toFixed(2)}</td>
+                        <td class="p-3 text-right font-bold text-amber-600">৳ ${v.due.toFixed(2)}</td>
+                        <td class="p-3 text-center">${statusBadge}</td>
+                        <td class="p-3 text-center">
+                            <div class="flex items-center justify-center gap-1.5">
+                                <button onclick="viewAndPrintSingleVoucher(${v.id})" title="একক ভাউচার প্রিন্ট" class="bg-slate-100 hover:bg-slate-200 text-slate-700 p-1.5 rounded-lg text-xs">
+                                    <i class="fas fa-print"></i>
+                                </button>
+                                ${v.due > 0 ? `
+                                    <button onclick="openPaymentModal(${v.id})" title="টাকা পরিশোধ" class="bg-amber-50 hover:bg-amber-100 text-amber-700 p-1.5 rounded-lg text-xs font-medium">
+                                        <i class="fas fa-money-bill-wave"></i> পরিশোধ
+                                    </button>
+                                ` : ''}
+                                <button onclick="deleteVoucher(${v.id})" title="মুছে ফেলুন" class="bg-rose-50 hover:bg-rose-100 text-rose-600 p-1.5 rounded-lg text-xs">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+            updateSelectionCount('supplier');
+        }
+
+        // চেকবক্স সিলেকশন লজিক
+        function toggleSelectAll(type, isChecked) {
+            const checkboxes = document.querySelectorAll(type === 'customer' ? '.chk-cust' : '.chk-supp');
+            checkboxes.forEach(chk => chk.checked = isChecked);
+            updateSelectionCount(type);
+        }
+
+        function updateSelectionCount(type) {
+            const selected = document.querySelectorAll(type === 'customer' ? '.chk-cust:checked' : '.chk-supp:checked');
+            if(type === 'customer') {
+                document.getElementById('cust-selected-count').innerText = selected.length;
+            } else {
+                document.getElementById('supp-selected-count').innerText = selected.length;
+            }
+        }
+
+        // ================== ১ ক্লিকে সম্মিলিত ভাউচার প্রিন্ট ==================
+        function printCombinedVouchers(type) {
+            const selectedBoxes = document.querySelectorAll(type === 'customer' ? '.chk-cust:checked' : '.chk-supp:checked');
+            if(selectedBoxes.length === 0) {
+                alert("অনুগ্রহ করে কমপক্ষে একটি বা একাধিক বাকি ভাউচার চেকবক্সে টিক দিন!");
+                return;
+            }
+
+            const selectedIds = Array.from(selectedBoxes).map(b => parseInt(b.value));
+            const selectedVoucherList = vouchers.filter(v => selectedIds.includes(v.id));
+            renderCombinedModal(selectedVoucherList, type);
+        }
+
+        // নির্দিষ্ট কোনো কাস্টমার বা মহাজনের সকল বাকি একসাথে প্রিন্ট
+        function printAllForParty(type, partyName) {
+            const partyVouchers = vouchers.filter(v => v.type === type && v.partyName === partyName);
+            if(partyVouchers.length === 0) {
+                alert("এই ব্যক্তির কোনো বাকি তথ্য পাওয়া যায়নি!");
+                return;
+            }
+            renderCombinedModal(partyVouchers, type, partyName);
+        }
+
+        // সম্মিলিত ভাউচার ডিজাইন রেন্ডার
+        function renderCombinedModal(voucherList, type, forceName = null) {
+            const partyName = forceName || voucherList[0].partyName;
+            const partyPhone = voucherList[0].partyPhone || 'নেই';
+
+            document.getElementById('comb-party-name').innerText = partyName;
+            document.getElementById('comb-party-phone').innerText = partyPhone;
+            document.getElementById('comb-print-date').innerText = new Date().toLocaleDateString('bn-BD');
+            document.getElementById('comb-total-count').innerText = voucherList.length;
+
+            const titleBadge = document.getElementById('comb-title');
+            if(type === 'customer') {
+                titleBadge.innerText = "কাস্টমার সম্মিলিত বকেয়া বাকি বিবরণী";
+                titleBadge.className = "inline-block bg-rose-700 text-white text-[12px] font-bold px-4 py-1 rounded-full mt-2 uppercase tracking-wide";
+            } else {
+                titleBadge.innerText = "মহাজনী সম্মিলিত ক্রয় ও দেনা বিবরণী";
+                titleBadge.className = "inline-block bg-amber-700 text-white text-[12px] font-bold px-4 py-1 rounded-full mt-2 uppercase tracking-wide";
+            }
+
+            const tbody = document.getElementById('comb-items-tbody');
+            tbody.innerHTML = '';
+
+            let totalBill = 0;
+            let totalPaid = 0;
+            let totalDue = 0;
+
+            voucherList.forEach(v => {
+                totalBill += v.subtotal;
+                totalPaid += v.paid;
+                totalDue += v.due;
+
+                // পণ্যের বিবরণ ফরম্যাট
+                const itemsDetail = v.items.map(i => `${i.name} [${i.qty} টি × ৳${i.price}]`).join(', ');
+
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50">
+                        <td class="p-2 border-r border-slate-200 text-slate-600 font-mono">${v.date}</td>
+                        <td class="p-2 border-r border-slate-200 font-mono font-bold text-slate-800">${v.invoiceNo}</td>
+                        <td class="p-2 border-r border-slate-200 text-slate-700 font-medium">${itemsDetail}</td>
+                        <td class="p-2 border-r border-slate-200 text-right font-medium">৳ ${v.subtotal.toFixed(2)}</td>
+                        <td class="p-2 border-r border-slate-200 text-right text-emerald-700 font-medium">৳ ${v.paid.toFixed(2)}</td>
+                        <td class="p-2 text-right font-bold text-rose-600">৳ ${v.due.toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('comb-total-bill').innerText = totalBill.toFixed(2);
+            document.getElementById('comb-total-paid').innerText = totalPaid.toFixed(2);
+            document.getElementById('comb-total-due').innerText = totalDue.toFixed(2);
+
+            document.getElementById('combined-modal').classList.remove('hidden');
+            document.getElementById('combined-modal').classList.add('flex');
+        }
+
+        // একক ভাউচার প্রিভিউ ও প্রিন্ট
+        function viewAndPrintSingleVoucher(id) {
+            const v = vouchers.find(x => x.id === id);
+            if(!v) return;
+
+            document.getElementById('pv-party-name').innerText = v.partyName;
+            document.getElementById('pv-party-phone').innerText = v.partyPhone;
+            document.getElementById('pv-inv-no').innerText = v.invoiceNo;
+            document.getElementById('pv-date').innerText = v.date;
+            document.getElementById('pv-subtotal').innerText = v.subtotal.toFixed(2);
+            document.getElementById('pv-discount').innerText = v.discount.toFixed(2);
+            document.getElementById('pv-paid').innerText = v.paid.toFixed(2);
+            document.getElementById('pv-due').innerText = v.due.toFixed(2);
+
+            const badge = document.getElementById('pv-type-badge');
+            if(v.type === 'customer') {
+                badge.innerText = "কাস্টমার ক্যাশ মেমো / বিল";
+                badge.className = "inline-block bg-slate-900 text-white text-[11px] font-bold px-3 py-0.5 rounded-full mt-2 uppercase tracking-widest";
+            } else {
+                badge.innerText = "মহাজন ক্রয় চালান / মেমো";
+                badge.className = "inline-block bg-amber-700 text-white text-[11px] font-bold px-3 py-0.5 rounded-full mt-2 uppercase tracking-widest";
+            }
+
+            const tbody = document.getElementById('pv-items-list');
+            tbody.innerHTML = '';
+            v.items.forEach((item, index) => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td class="py-1">${index + 1}</td>
+                        <td class="py-1 font-medium">${item.name}</td>
+                        <td class="py-1 text-center">${item.qty}</td>
+                        <td class="py-1 text-right">৳ ${item.price.toFixed(2)}</td>
+                        <td class="py-1 text-right font-semibold">৳ ${item.total.toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('voucher-modal').classList.remove('hidden');
+            document.getElementById('voucher-modal').classList.add('flex');
+        }
+
+        // পেমেন্ট মোডাল
+        function openPaymentModal(id) {
+            const v = vouchers.find(x => x.id === id);
+            if(!v) return;
+            selectedVoucherForPayment = v;
+
+            document.getElementById('pay-modal-title').innerText = v.type === 'customer' ? "কাস্টমারের বাকি টাকা জমা" : "মহাজনকে বাকি টাকা পরিশোধ";
+            document.getElementById('pay-modal-sub').innerText = `${v.partyName} (ভাউচার: ${v.invoiceNo})`;
+            document.getElementById('pay-current-due').value = `৳ ${v.due.toFixed(2)}`;
+            document.getElementById('pay-new-amount').value = '';
+            document.getElementById('pay-new-amount').max = v.due;
+
+            document.getElementById('payment-modal').classList.remove('hidden');
+            document.getElementById('payment-modal').classList.add('flex');
+        }
+
+        function submitPayment() {
+            const amount = parseFloat(document.getElementById('pay-new-amount').value) || 0;
+            if(amount <= 0) {
+                alert("অনুগ্রহ করে সঠিক টাকার অংক লিখুন!");
+                return;
+            }
+            if(amount > selectedVoucherForPayment.due) {
+                alert("জমার পরিমাণ বর্তমান বকেয়ার চেয়ে বেশি হতে পারে না!");
+                return;
+            }
+
+            selectedVoucherForPayment.paid += amount;
+            selectedVoucherForPayment.due -= amount;
+            if(selectedVoucherForPayment.due <= 0) {
+                selectedVoucherForPayment.status = 'পরিশোধিত';
+            }
+
+            localStorage.setItem('mb_vouchers', JSON.stringify(vouchers));
+            closeModal('payment-modal');
+            updateStats();
+            renderCustomerLedger();
+            renderSupplierLedger();
+            alert("পেমেন্ট সফলভাবে আপডেট করা হয়েছে!");
+        }
+
+        function deleteVoucher(id) {
+            if(confirm("আপনি কি নিশ্চিত এই ভাউচার ও বাকির হিসাবটি মুছে ফেলতে চান?")) {
+                vouchers = vouchers.filter(v => v.id !== id);
+                localStorage.setItem('mb_vouchers', JSON.stringify(vouchers));
+                updateStats();
+                renderCustomerLedger();
+                renderSupplierLedger();
+            }
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+            document.getElementById(modalId).classList.remove('flex');
+        }
+
+        function updateStats() {
+            let custDue = 0;
+            let suppDue = 0;
+            vouchers.forEach(v => {
+                if(v.type === 'customer') custDue += v.due;
+                if(v.type === 'supplier') suppDue += v.due;
+            });
+            document.getElementById('stat-cust-due').innerText = custDue.toLocaleString('en-US', {minimumFractionDigits: 2});
+            document.getElementById('stat-supp-due').innerText = suppDue.toLocaleString('en-US', {minimumFractionDigits: 2});
+            document.getElementById('stat-total-vouchers').innerText = vouchers.length;
+        }
+    </script>
+</body>
+</html>

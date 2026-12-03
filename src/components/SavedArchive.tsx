@@ -1,0 +1,280 @@
+import React, { useMemo, useState } from 'react';
+import { CvData, PremiumVoucher } from '../types';
+import { formatDisplayDate, formatTaka } from '../utils/documentLogic';
+import { FileText, Printer, Receipt, Search, Trash2, ExternalLink } from 'lucide-react';
+
+interface SavedArchiveProps {
+  vouchers: PremiumVoucher[];
+  cvs: CvData[];
+  onLoadVoucher: (voucher: PremiumVoucher, triggerPrint?: boolean) => void;
+  onDeleteVoucher: (id: string) => void;
+  onLoadCv: (cv: CvData, triggerPrint?: boolean) => void;
+  onDeleteCv: (id: string) => void;
+}
+
+export const SavedArchive: React.FC<SavedArchiveProps> = ({
+  vouchers,
+  cvs,
+  onLoadVoucher,
+  onDeleteVoucher,
+  onLoadCv,
+  onDeleteCv,
+}) => {
+  const [section, setSection] = useState<'vouchers' | 'cvs'>('vouchers');
+  const [query, setQuery] = useState<string>('');
+
+  const filteredVouchers = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return vouchers;
+    return vouchers.filter(
+      (v) =>
+        v.customerName.toLowerCase().includes(q) ||
+        v.voucherNo.toLowerCase().includes(q) ||
+        v.customerPhone.includes(q)
+    );
+  }, [vouchers, query]);
+
+  const filteredCvs = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return cvs;
+    return cvs.filter(
+      (c) =>
+        c.fullName.toLowerCase().includes(q) ||
+        c.mailingMobile.includes(q) ||
+        c.homeDistrict.toLowerCase().includes(q)
+    );
+  }, [cvs, query]);
+
+  return (
+    <div className="no-print max-w-6xl mx-auto px-6 py-8 space-y-6">
+      {/* Header & Controls */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-slate-200">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+            সংরক্ষিত ভাউচার ও সিভি তালিকা
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">
+            মোট {vouchers.length} টি ভাউচার · {cvs.length} টি সিভি সংরক্ষিত আছে
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Segmented Filter */}
+          <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
+            <button
+              type="button"
+              onClick={() => setSection('vouchers')}
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                section === 'vouchers'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              প্রিমিয়াম ভাউচার ({vouchers.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSection('cvs')}
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                section === 'cvs'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              সংরক্ষিত সিভি ({cvs.length})
+            </button>
+          </div>
+
+          {/* Search */}
+          <div className="relative w-full sm:w-64">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" aria-hidden="true" />
+            <input
+              type="text"
+              aria-label="তালিকায় খুঁজুন"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="নাম, মোবাইল বা নং দিয়ে খুঁজুন..."
+              className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs focus:outline-none focus:border-[#1E3A8A]"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Vouchers Table */}
+      {section === 'vouchers' && (
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          {filteredVouchers.length === 0 ? (
+            <div className="p-12 text-center space-y-2">
+              <Receipt className="w-8 h-8 text-slate-300 mx-auto" aria-hidden="true" />
+              <p className="text-sm font-medium text-slate-600">কোনো সংরক্ষিত ভাউচার পাওয়া যায়নি।</p>
+              <p className="text-xs text-slate-400">
+                প্রিমিয়াম ভাউচার ট্যাব থেকে নতুন ভাউচার সংরক্ষণ করলে এখানে দেখাবে।
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="bg-[#F8FAFC] border-b border-slate-200 text-xs font-semibold text-slate-600">
+                    <th className="py-3 px-4">ভাউচার নং ও তারিখ</th>
+                    <th className="py-3 px-4">গ্রাহকের তথ্য</th>
+                    <th className="py-3 px-4">সেবা / বিবরণ</th>
+                    <th className="py-3 px-4 text-right">সর্বমোট বিল</th>
+                    <th className="py-3 px-4 text-right">অ্যাকশন</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {filteredVouchers.map((v) => (
+                    <tr key={v.id} className="hover:bg-slate-50 transition-colors">
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <div className="font-mono-num font-semibold text-xs text-[#1E3A8A]">
+                          {v.voucherNo}
+                        </div>
+                        <div className="text-xs text-slate-500 font-mono-num mt-0.5">
+                          {formatDisplayDate(v.date)} · {v.layoutMode === 'dual' ? 'A4 ল্যান্ডস্কেপ (২টি)' : 'A4 ১ কপি'}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="font-semibold text-slate-900 text-sm">{v.customerName}</div>
+                        <div className="text-xs text-slate-500 font-mono-num">
+                          {v.customerPhone || '—'} · {v.paymentMethod}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-xs text-slate-600 max-w-xs truncate">
+                        {v.items
+                          .filter((i) => i.name.trim())
+                          .map((i) => `${i.name} (${i.qty})`)
+                          .join(', ')}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono-num font-bold text-slate-900 whitespace-nowrap">
+                        {formatTaka(v.grandTotal)}
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onLoadVoucher(v, false)}
+                            className="px-2.5 py-1.5 rounded-md border border-slate-200 hover:bg-slate-100 text-xs font-medium text-slate-700 inline-flex items-center gap-1"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            সম্পাদনা
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onLoadVoucher(v, true)}
+                            className="px-2.5 py-1.5 rounded-md bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            প্রিন্ট
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteVoucher(v.id)}
+                            aria-label={`${v.voucherNo} মুছে ফেলুন`}
+                            className="p-1.5 text-slate-400 hover:text-rose-600"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* CVs Table */}
+      {section === 'cvs' && (
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          {filteredCvs.length === 0 ? (
+            <div className="p-12 text-center space-y-2">
+              <FileText className="w-8 h-8 text-slate-300 mx-auto" aria-hidden="true" />
+              <p className="text-sm font-medium text-slate-600">কোনো সংরক্ষিত সিভি পাওয়া যায়নি।</p>
+              <p className="text-xs text-slate-400">
+                এক পাতা বা দুই পাতার সিভি তৈরি করে সংরক্ষণ করলে এখানে দেখাবে।
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="bg-[#F8FAFC] border-b border-slate-200 text-xs font-semibold text-slate-600">
+                    <th className="py-3 px-4">প্রার্থীর নাম</th>
+                    <th className="py-3 px-4">পিতা ও ঠিকানা</th>
+                    <th className="py-3 px-4">ফরমেট</th>
+                    <th className="py-3 px-4">মোবাইল ও এনআইডি</th>
+                    <th className="py-3 px-4 text-right">অ্যাকশন</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {filteredCvs.map((c) => (
+                    <tr key={c.id} className="hover:bg-slate-50 transition-colors">
+                      <td className="py-3 px-4">
+                        <div className="font-semibold text-slate-900">{c.fullName}</div>
+                        <div className="text-xs text-slate-500">
+                          {c.educations.length} টি শিক্ষাগত যোগ্যতা
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-xs text-slate-600">
+                        <div>পিতা: {c.fatherName || '—'}</div>
+                        <div className="text-slate-500">
+                          {c.mailingUpazila ? `${c.mailingUpazila}, ` : ''}
+                          {c.homeDistrict || c.mailingDistrict}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-xs font-medium text-slate-700 whitespace-nowrap">
+                        {c.pageMode === '1-page' ? '১ পাতার সিভি' : '২ পাতার সিভি'} ·{' '}
+                        {c.theme === 'executive-royal'
+                          ? 'রয়্যাল নেভি'
+                          : c.theme === 'emerald-prestige'
+                          ? 'এমেরাল্ড'
+                          : c.theme === 'classic-formal'
+                          ? 'ক্লাসিক ফর্মাল'
+                          : 'মডার্ন'}
+                      </td>
+                      <td className="py-3 px-4 text-xs font-mono-num text-slate-600 whitespace-nowrap">
+                        <div>{c.mailingMobile || '—'}</div>
+                        <div className="text-slate-400">NID: {c.nidNumber || '—'}</div>
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onLoadCv(c, false)}
+                            className="px-2.5 py-1.5 rounded-md border border-slate-200 hover:bg-slate-100 text-xs font-medium text-slate-700 inline-flex items-center gap-1"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            সম্পাদনা
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onLoadCv(c, true)}
+                            className="px-2.5 py-1.5 rounded-md bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            প্রিন্ট
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteCv(c.id)}
+                            aria-label={`${c.fullName} এর সিভি মুছুন`}
+                            className="p-1.5 text-slate-400 hover:text-rose-600"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

@@ -1,0 +1,8 @@
+{
+  "name": "মা বাবা কম্পিউটার ও ডিজিটাল বাকি খাতা",
+  "description": "মা বাবা কম্পিউটার এন্ড অনলাইন সার্ভিস - এ৪ পেজে ২ কপি ভাউচার প্রিন্ট, গ্রাহকের পূর্বের বাকি অটো যোগ ও আধুনিক বাকি খাতা",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,238 @@
+export type PrintOrientation = 'portrait' | 'landscape';
+
+const DYNAMIC_STYLE_ID = 'mbc-dynamic-page-orientation';
+
+/**
+ * Synchronously injects the exact @page orientation rule before printing
+ * so A4 landscape vouchers and A4 portrait CVs always match their paper orientation.
+ */
+export function applyPrintOrientation(orientation: PrintOrientation): void {
+  if (typeof document === 'undefined') return;
+  let styleEl = document.getElementById(DYNAMIC_STYLE_ID) as HTMLStyleElement | null;
+  if (!styleEl) {
+    styleEl = document.createElement('style');
+    styleEl.id = DYNAMIC_STYLE_ID;
+    document.head.appendChild(styleEl);
+  }
+  const pageWidth = orientation === 'landscape' ? '297mm' : '210mm';
+  const pageHeight = orientation === 'landscape' ? '210mm' : '297mm';
+
+  styleEl.textContent = `
+    @media print {
+      @page {
+        size: A4 ${orientation};
+        margin: 0;
+      }
+      .print-only-container {
+        width: ${pageWidth} !important;
+      }
+      .print-page {
+        width: ${pageWidth} !important;
+        height: ${pageHeight} !important;
+        max-height: ${pageHeight} !important;
+      }
+    }
+  `;
+}
+
+/**
+ * Triggers native browser print synchronously inside a user click gesture.
+ * Returns a Promise that resolves to `true` if the print dialog opened
+ * (`beforeprint` fired or `window.print()` blocked the main thread),
+ * or `false` if the host iframe sandbox silently blocked `window.print()`.
+ */
+export function triggerNativePrint(orientation: PrintOrientation): Promise<boolean> {
+  applyPrintOrientation(orientation);
+
+  return new Promise((resolve) => {
+    let dialogTriggered = false;
+    const startTime = performance.now();
+
+    const onBeforePrint = () => {
+      dialogTriggered = true;
+    };
+
+    window.addEventListener('beforeprint', onBeforePrint, { once: true });
+
+    try {
+      // Synchronous call preserves browser user-gesture activation
+      window.print();
+    } catch {
+      window.removeEventListener('beforeprint', onBeforePrint);
+      resolve(false);
+      return;
+    }
+
+    const elapsed = performance.now() - startTime;
+    // In real browsers, window.print() blocks the JS thread while the dialog is open (> 200ms)
+    // or fires `beforeprint` immediately. In sandboxed iframes without allow-modals,
+    // window.print() returns in < 10ms without firing `beforeprint`.
+    if (dialogTriggered || elapsed > 180) {
+      window.removeEventListener('beforeprint', onBeforePrint);
+      resolve(true);
+      return;
+    }
+
+    window.setTimeout(() => {
+      window.removeEventListener('beforeprint', onBeforePrint);
+      resolve(dialogTriggered);
+    }, 220);
+  });
+}
+
+/**
+ * Collects all active stylesheets (inline <style> and external <link rel="stylesheet">)
+ * to assemble a 100% self-contained, pixel-identical printable A4 HTML file.
+ */
+function collectStylesMarkup(): string {
+  const parts: string[] = [];
+  const headNodes = document.querySelectorAll('link[rel="stylesheet"], style');
+
+  headNodes.forEach((node) => {
+    if (node.tagName === 'LINK') {
+      const href = (node as HTMLLinkElement).href;
+      if (href) {
+        parts.push(`<link rel="stylesheet" href="${href}" />`);
+      }
+    } else if (node.tagName === 'STYLE') {
+      const text = node.textContent || '';
+      if (text.trim()) {
+        parts.push(`<style>${text}</style>`);
+      }
+    }
+  });
+
+  return parts.join('\n');
+}
+
+/**
+ * Downloads a standalone, print-ready A4 HTML document (with built-in Print button & exact @page CSS).
+ * Works reliably even inside sandboxed iframes where window.print() is restricted.
+ */
+export function downloadPrintableHtml(
+  containerSelector: string,
+  filenameBase: string,
+  documentTitle: string,
+  orientation: PrintOrientation
+): boolean {
+  const container = document.querySelector(containerSelector);
+  if (!container) return false;
+
+  const pageWidth = orientation === 'landscape' ? '297mm' : '210mm';
+  const pageHeight = orientation === 'landscape' ? '210mm' : '297mm';
+  const stylesMarkup = collectStylesMarkup();
+
+  const html = `<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${documentTitle}</title>
+  ${stylesMarkup}
+  <style>
+    @page { size: A4 ${orientation}; margin: 0; }
+    body {
+      margin: 0;
+      padding: 24px 0 48px;
+      background: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .standalone-toolbar {
+      position: sticky;
+      top: 12px;
+      z-index: 50;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 10px 18px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+      font-family: 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif;
+      font-size: 13px;
+    }
+    .standalone-toolbar button {
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 7px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .standalone-toolbar button:hover {
+      background: #1d4ed8;
+    }
+    .standalone-print-root {
+      display: block !important;
+    }
+    .standalone-print-root .print-page {
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+      margin-bottom: 24px;
+    }
+    @media print {
+      body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        display: block !important;
+      }
+      .standalone-toolbar {
+        display: none !important;
+      }
+      .standalone-print-root {
+        width: ${pageWidth} !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .standalone-print-root .print-page {
+        width: ${pageWidth} !important;
+        height: ${pageHeight} !important;
+        max-height: ${pageHeight} !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+      .standalone-print-root .print-page:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="standalone-toolbar">
+    <span>${documentTitle} (A4 ${orientation === 'landscape' ? 'Landscape' : 'Portrait'})</span>
+    <button type="button" onclick="window.print()">এখনই প্রিন্ট করুন (Ctrl+P)</button>
+  </div>
+  <div class="standalone-print-root">
+    ${container.innerHTML}
+  </div>
+  <script>
+    window.addEventListener('load', function () {
+      setTimeout(function () { window.print(); }, 300);
+    });
+  </script>
+</body>
+</html>`;
+
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const safeName = filenameBase.replace(/[^a-zA-Z0-9_-]/g, '_');
+  link.href = url;
+  link.download = `${safeName}.html`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
+}
