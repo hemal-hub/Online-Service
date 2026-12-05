@@ -11,6 +11,17 @@ function keysForUser(uid: string) {
   };
 }
 
+export function clearLegacyMaBabaStorage(): void {
+  try {
+    localStorage.removeItem('mb_studio_vouchers_v3');
+    localStorage.removeItem('mb_studio_cvs_v3');
+    localStorage.removeItem('mb_studio_shop_v3');
+    localStorage.removeItem('mb_studio_presets_v3');
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function normalizeVoucher(raw: Partial<PremiumVoucher>): PremiumVoucher {
   const grandTotal = Math.max(0, Number(raw.grandTotal) || 0);
   const paidAmount =

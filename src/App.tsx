@@ -26,6 +26,7 @@ import {
   triggerNativePrint,
 } from './utils/printDocument';
 import {
+  clearLegacyMaBabaStorage,
   loadSavedCvs,
   loadSavedVouchers,
   loadServicePresets,
@@ -113,8 +114,9 @@ export default function App() {
     setShowSplash(false);
   }, []);
 
-  // Sync browser back/forward URL changes between / and /admin
+  // Clear any legacy localStorage cache and sync browser back/forward URL changes between / and /admin
   useEffect(() => {
+    clearLegacyMaBabaStorage();
     const onPopState = () => {
       setIsAdminRoute(isAdminRoutePath(window.location.pathname, window.location.hash));
     };
