@@ -27,6 +27,7 @@ import {
   FIREBASE_PROJECT_ID,
   googleProvider,
   handleFirestoreError,
+  IS_FIREBASE_CONFIGURED,
   OperationType,
 } from '../firebase';
 import { UserAccountProfile, UserAccountStatus } from '../types';
@@ -237,11 +238,24 @@ export function mapFirebaseAuthError(error: unknown): {
   message: string;
   needsEmailProviderEnable?: boolean;
 } {
+  if (!IS_FIREBASE_CONFIGURED) {
+    return {
+      message:
+        'Vercel-এ Firebase Environment Variables (VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_APP_ID, VITE_FIREBASE_DATABASE_ID) এখনো যুক্ত করা হয়নি। Vercel Project Settings → Environment Variables-এ এগুলো সেট করে রি-ডিপ্লয় করুন।',
+    };
+  }
+
   const code =
     typeof error === 'object' && error !== null && 'code' in error
       ? String((error as { code?: unknown }).code)
       : '';
 
+  if (code === 'auth/unauthorized-domain') {
+    return {
+      message:
+        'এই ডোমেইনটি Firebase Console-এ অনুমোদিত নয়। Firebase Console → Authentication → Settings → Authorized domains-এ আপনার Vercel ডোমেইনটি যুক্ত করুন।',
+    };
+  }
   if (code === 'auth/operation-not-allowed') {
     return {
       message:

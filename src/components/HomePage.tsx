@@ -23,14 +23,17 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import heroStudioImg from '../assets/images/hero_hemal_studio_1796465295310.jpg';
 
 interface HomePageProps {
   onAuthenticatedUser: (user: UserAccountProfile) => void;
   suspendedNotice?: string;
 }
 
-const HERO_IMAGE_PATH = heroStudioImg;
+const heroAssetModules = import.meta.glob<string>('../assets/images/hero_hemal_studio*.jpg', {
+  eager: true,
+  import: 'default',
+});
+const HERO_IMAGE_PATH = Object.values(heroAssetModules)[0] || '';
 
 export const HomePage: React.FC<HomePageProps> = ({
   onAuthenticatedUser,
@@ -411,7 +414,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             {/* Right Dominant Studio Visual */}
             <div className="lg:col-span-6">
               <div className="relative h-full min-h-[300px] lg:min-h-[380px] rounded-xl overflow-hidden border border-slate-200 bg-[#0B162C]">
-                {!heroImgFailed ? (
+                {HERO_IMAGE_PATH && !heroImgFailed ? (
                   <img
                     src={HERO_IMAGE_PATH}
                     alt="Hemal Online Service digital printing and CV voucher studio workspace"
@@ -420,13 +423,55 @@ export const HomePage: React.FC<HomePageProps> = ({
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center p-10 text-center bg-gradient-to-br from-[#0B162C] to-[#1E3A8A] text-white">
-                    <span className="font-cv-serif text-3xl font-bold text-[#E8C87A]">
-                      Hemal Online Service
-                    </span>
-                    <span className="text-xs text-slate-300 mt-2">
-                      Voucher &amp; CV Print Studio
-                    </span>
+                  <div className="w-full h-full flex flex-col justify-between p-6 sm:p-8 bg-gradient-to-br from-[#0B162C] via-[#102347] to-[#1E3A8A] text-white">
+                    <div className="flex items-center justify-between border-b border-white/15 pb-3">
+                      <span className="text-xs font-bold tracking-wide text-[#E8C87A]">
+                        HEMAL ONLINE SERVICE
+                      </span>
+                      <span className="text-[11px] font-mono-num text-slate-300">A4 · 300 DPI</span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4 my-5">
+                      <div className="bg-white text-slate-900 rounded-lg p-3.5 shadow-lg space-y-2">
+                        <div className="h-2 w-20 bg-[#0B162C] rounded-xs" />
+                        <div className="h-1.5 w-28 bg-slate-300 rounded-xs" />
+                        <div className="border-t border-slate-200 pt-2 space-y-1.5">
+                          <div className="flex justify-between">
+                            <span className="h-1.5 w-16 bg-slate-200 rounded-xs" />
+                            <span className="h-1.5 w-8 bg-slate-300 rounded-xs" />
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="h-1.5 w-20 bg-slate-200 rounded-xs" />
+                            <span className="h-1.5 w-8 bg-slate-300 rounded-xs" />
+                          </div>
+                        </div>
+                        <div className="pt-2 border-t border-slate-200 flex justify-between items-center">
+                          <span className="text-[9px] font-bold text-[#1E3A8A]">A4 2-UP VOUCHER</span>
+                          <span className="h-2 w-10 bg-[#1E3A8A] rounded-xs" />
+                        </div>
+                      </div>
+
+                      <div className="bg-white text-slate-900 rounded-lg p-3.5 shadow-lg space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div className="space-y-1">
+                            <div className="h-2 w-20 bg-[#1E3A8A] rounded-xs" />
+                            <div className="h-1.5 w-14 bg-slate-300 rounded-xs" />
+                          </div>
+                          <div className="w-6 h-7 rounded-xs bg-slate-200 border border-slate-300" />
+                        </div>
+                        <div className="border-t border-slate-200 pt-2 space-y-1.5">
+                          <div className="h-1.5 w-full bg-slate-200 rounded-xs" />
+                          <div className="h-1.5 w-5/6 bg-slate-200 rounded-xs" />
+                          <div className="h-1.5 w-3/4 bg-slate-200 rounded-xs" />
+                        </div>
+                        <div className="pt-1 flex justify-between items-center">
+                          <span className="text-[9px] font-bold text-slate-600">CURRICULUM VITAE</span>
+                          <span className="h-1.5 w-8 bg-[#C89B3C] rounded-xs" />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="h-6" />
                   </div>
                 )}
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0B162C]/85 via-[#0B162C]/40 to-transparent p-5 text-white">

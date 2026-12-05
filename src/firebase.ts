@@ -1,13 +1,65 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
-import firebaseConfig from '../firebase-applet-config.json';
 
-export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
+interface FirebaseAppletConfig {
+  projectId?: string;
+  appId?: string;
+  apiKey?: string;
+  authDomain?: string;
+  firestoreDatabaseId?: string;
+  storageBucket?: string;
+  messagingSenderId?: string;
+}
+
+// Safely resolve local firebase-applet-config.json when present (AI Studio)
+// without breaking external CI/Vercel builds if the file is excluded from Git.
+const localConfigModules = import.meta.glob<
+  { default?: FirebaseAppletConfig } & FirebaseAppletConfig
+>('../firebase-applet-config.json', { eager: true });
+const firstLocalModule = Object.values(localConfigModules)[0];
+const localConfig: FirebaseAppletConfig = firstLocalModule?.default ?? firstLocalModule ?? {};
+
+const resolvedConfig = {
+  apiKey: localConfig.apiKey || import.meta.env.VITE_FIREBASE_API_KEY || '',
+  authDomain: localConfig.authDomain || import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || '',
+  projectId: localConfig.projectId || import.meta.env.VITE_FIREBASE_PROJECT_ID || '',
+  storageBucket: localConfig.storageBucket || import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || '',
+  messagingSenderId:
+    localConfig.messagingSenderId || import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '',
+  appId: localConfig.appId || import.meta.env.VITE_FIREBASE_APP_ID || '',
+  firestoreDatabaseId:
+    localConfig.firestoreDatabaseId || import.meta.env.VITE_FIREBASE_DATABASE_ID || '(default)',
+};
+
+export const IS_FIREBASE_CONFIGURED = Boolean(
+  resolvedConfig.apiKey && resolvedConfig.projectId && resolvedConfig.appId
+);
+export const FIREBASE_PROJECT_ID = resolvedConfig.projectId || 'direct-voltage-n5v9p';
 export const ADMIN_OWNER_EMAIL = 'dark24dark24dark@gmail.com';
 
-const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+const app = initializeApp(
+  IS_FIREBASE_CONFIGURED
+    ? {
+        apiKey: resolvedConfig.apiKey,
+        authDomain: resolvedConfig.authDomain,
+        projectId: resolvedConfig.projectId,
+        storageBucket: resolvedConfig.storageBucket,
+        messagingSenderId: resolvedConfig.messagingSenderId,
+        appId: resolvedConfig.appId,
+      }
+    : {
+        apiKey: 'unconfigured',
+        authDomain: 'unconfigured.firebaseapp.com',
+        projectId: 'unconfigured',
+        appId: '1:000000000000:web:0000000000000000000000',
+      }
+);
+
+export const db =
+  IS_FIREBASE_CONFIGURED && resolvedConfig.firestoreDatabaseId !== '(default)'
+    ? getFirestore(app, resolvedConfig.firestoreDatabaseId)
+    : getFirestore(app);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
@@ -65,6 +117,7 @@ export function handleFirestoreError(
 }
 
 async function testConnection() {
+  if (!IS_FIREBASE_CONFIGURED) return;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
