@@ -2,6 +2,7 @@ import React from 'react';
 import { CvData } from '../types';
 import { getPersonalProfileRows } from '../utils/documentLogic';
 import { DesignerSidebarCv, EditorialLuxeCv } from './CvDesignerTemplates';
+import { CvSignatureArea } from './CvSignatureArea';
 
 interface CvDocumentSheetProps {
   cv: CvData;
@@ -615,21 +616,11 @@ export const CvDocumentSheet: React.FC<CvDocumentSheetProps> = ({ cv, isPrintMod
           </div>
         </div>
 
-        <div className="text-center">
-          <div className={`${compact ? 'h-[24px]' : 'h-[38px]'} flex items-end justify-center pb-1`}>
-            {cv.signatureDataUrl && (
-              <img
-                src={cv.signatureDataUrl}
-                alt="Candidate signature"
-                referrerPolicy="no-referrer"
-                className={`${compact ? 'max-h-[22px]' : 'max-h-[36px]'} max-w-[140px] object-contain mix-blend-multiply`}
-              />
-            )}
-          </div>
-          <div className="border-t border-dotted border-slate-900 w-44 pt-1 font-semibold text-slate-900">
-            Signature
-          </div>
-        </div>
+        <CvSignatureArea
+          signatureDataUrl={cv.signatureDataUrl}
+          signatureScale={cv.signatureScale}
+          compact={compact}
+        />
       </div>
     </div>
   );

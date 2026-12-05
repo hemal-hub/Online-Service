@@ -5,10 +5,14 @@ import {
   buildFormattedAddress,
   computePremiumVoucherTotals,
   DEFAULT_CV_DATA,
+  DEFAULT_SERVICE_PRESETS,
+  deleteServicePreset,
   formatDisplayDate,
   formatTaka,
   getLocalIsoDate,
   getPersonalProfileRows,
+  recalculateVoucherPayment,
+  upsertServicePreset,
   validateCvData,
   validatePremiumVoucher,
 } from './documentLogic';
@@ -19,6 +23,20 @@ import {
   getUpazilasForDistrict,
   parseAddressParts,
 } from './bdLocations';
+import {
+  clampSignatureScale,
+  computeSignatureBoxMetrics,
+  SIGNATURE_MAX_FILE_BYTES,
+  validateSignatureFile,
+} from './signatureUtils';
+import {
+  buildShopProfileFromUser,
+  computeAdminStats,
+  filterAdminUsers,
+  isAdminRoutePath,
+  sanitizeUserProfilePayload,
+  validateRegistrationInput,
+} from './userAuthLogic';
 
 test('computePremiumVoucherTotals calculates subtotal, clamped discount, and grand total', () => {
   const res = computePremiumVoucherTotals(
@@ -119,4 +137,217 @@ test('bdLocations provides all 64 districts, cascading upazilas, and clean addre
     district: 'Netrokona',
   });
   assert.equal(formatAddressParts(parsed), DEFAULT_CV_DATA.permanentAddress);
+});
+
+test('signatureUtils clamps scale, enforces strict bounding limits, and validates files', () => {
+  assert.equal(clampSignatureScale(undefined), 1);
+  assert.equal(clampSignatureScale(0), 1);
+  assert.equal(clampSignatureScale(0.2), 0.6);
+  assert.equal(clampSignatureScale(2.5), 1.4);
+  assert.equal(clampSignatureScale(1.15), 1.15);
+
+  // Even at max scale (1.4), image max bounds never exceed container box bounds
+  for (const compact of [true, false]) {
+    for (const narrow of [false, true]) {
+      const mMax = computeSignatureBoxMetrics(compact, 1.4, narrow);
+      assert.ok(mMax.imgMaxWidthPx <= mMax.boxWidthPx - 4);
+      assert.ok(mMax.imgMaxHeightPx <= mMax.boxHeightPx - 2);
+      assert.equal(mMax.scalePercent, 140);
+
+      const mMin = computeSignatureBoxMetrics(compact, 0.6, narrow);
+      assert.ok(mMin.imgMaxWidthPx < mMax.imgMaxWidthPx);
+      assert.ok(mMin.imgMaxHeightPx < mMax.imgMaxHeightPx);
+    }
+  }
+
+  assert.equal(validateSignatureFile({ type: 'image/png', size: 120_000 }), null);
+  assert.equal(validateSignatureFile({ type: 'image/svg+xml', size: 8_000 }), null);
+  assert.ok(validateSignatureFile({ type: 'application/pdf', size: 10_000 }) !== null);
+  assert.ok(validateSignatureFile({ type: 'image/png', size: SIGNATURE_MAX_FILE_BYTES + 1 }) !== null);
+});
+
+test('voucher payment calculation computes grandTotal, paidAmount, and dueAmount accurately', () => {
+  const items = [
+    { id: '1', name: 'সিভি (২ পাতা)', qty: 2, unitPrice: 80, total: 160 },
+    { id: '2', name: 'ছবি প্রিন্ট', qty: 1, unitPrice: 50, total: 50 },
+  ];
+
+  // Default full payment when rawPaidAmount omitted
+  const full = computePremiumVoucherTotals(items, 10);
+  assert.equal(full.grandTotal, 200);
+  assert.equal(full.paidAmount, 200);
+  assert.equal(full.dueAmount, 0);
+
+  // Partial payment
+  const partial = computePremiumVoucherTotals(items, 10, 120);
+  assert.equal(partial.grandTotal, 200);
+  assert.equal(partial.paidAmount, 120);
+  assert.equal(partial.dueAmount, 80);
+
+  // Overpayment clamps to grandTotal
+  const over = computePremiumVoucherTotals(items, 10, 500);
+  assert.equal(over.paidAmount, 200);
+  assert.equal(over.dueAmount, 0);
+
+  // Smart recalculation: previously full-paid auto-follows new grandTotal
+  const itemsMore = [...items, { id: '3', name: 'লেমিনেটিং', qty: 1, unitPrice: 20, total: 20 }];
+  const stayedFull = recalculateVoucherPayment(200, 200, itemsMore, 10);
+  assert.equal(stayedFull.grandTotal, 220);
+  assert.equal(stayedFull.paidAmount, 220);
+  assert.equal(stayedFull.dueAmount, 0);
+
+  // Smart recalculation: previously partial-paid preserves paid amount & updates due
+  const stayedPartial = recalculateVoucherPayment(200, 120, itemsMore, 10);
+  assert.equal(stayedPartial.grandTotal, 220);
+  assert.equal(stayedPartial.paidAmount, 120);
+  assert.equal(stayedPartial.dueAmount, 100);
+});
+
+test('service preset upsert and delete validate input, deduplicate names, and update rates', () => {
+  const invalidEmpty = upsertServicePreset(DEFAULT_SERVICE_PRESETS, { name: '  ', defaultPrice: 50 });
+  assert.ok(invalidEmpty.error !== null);
+
+  const invalidPrice = upsertServicePreset(DEFAULT_SERVICE_PRESETS, { name: 'প্লাস্টিক কার্ড', defaultPrice: -10 });
+  assert.ok(invalidPrice.error !== null);
+
+  const added = upsertServicePreset(DEFAULT_SERVICE_PRESETS, {
+    name: 'প্লাস্টিক আইডি কার্ড প্রিন্ট',
+    defaultPrice: 120,
+  });
+  assert.equal(added.error, null);
+  assert.equal(added.presets.length, DEFAULT_SERVICE_PRESETS.length + 1);
+  assert.equal(added.presets[0].name, 'প্লাস্টিক আইডি কার্ড প্রিন্ট');
+  assert.equal(added.presets[0].defaultPrice, 120);
+
+  // Editing by ID updates rate cleanly
+  const edited = upsertServicePreset(added.presets, {
+    id: added.presets[0].id,
+    name: 'প্লাস্টিক আইডি কার্ড (ডাবল সাইড)',
+    defaultPrice: 150,
+  });
+  assert.equal(edited.error, null);
+  assert.equal(edited.presets[0].defaultPrice, 150);
+
+  // Deleting removes preset
+  const afterDelete = deleteServicePreset(edited.presets, edited.presets[0].id);
+  assert.equal(afterDelete.length, DEFAULT_SERVICE_PRESETS.length);
+});
+
+test('userAuthLogic validates registration, enforces blueprint payload limits, and detects /admin route', () => {
+  // Invalid registration cases
+  assert.ok(
+    validateRegistrationInput({
+      fullName: 'A',
+      shopName: 'Digital Shop',
+      mobile: '01711223344',
+      address: 'Dhaka',
+      email: 'test@example.com',
+      password: 'password123',
+      photoUrl: '',
+    }) !== null
+  );
+  assert.ok(
+    validateRegistrationInput({
+      fullName: 'Rafiqul Islam',
+      shopName: 'Digital Shop',
+      mobile: '01711223344',
+      address: 'Dhaka',
+      email: 'bad-email',
+      password: 'password123',
+      photoUrl: '',
+    }) !== null
+  );
+  assert.ok(
+    validateRegistrationInput({
+      fullName: 'Rafiqul Islam',
+      shopName: 'Digital Shop',
+      mobile: '01711223344',
+      address: 'Dhaka',
+      email: 'rafiq@example.com',
+      password: '123',
+      photoUrl: '',
+    }) !== null
+  );
+  // Valid registration
+  assert.equal(
+    validateRegistrationInput({
+      fullName: 'Rafiqul Islam',
+      shopName: 'Digital Computer Point',
+      mobile: '01711223344',
+      address: 'Atpara, Netrokona',
+      email: 'rafiq@example.com',
+      password: 'secret123',
+      photoUrl: '',
+    }),
+    null
+  );
+
+  // Blueprint payload sanitization enforces max lengths and forces role='user'
+  const sanitized = sanitizeUserProfilePayload({
+    uid: 'user@bad#id',
+    fullName: 'X'.repeat(200),
+    shopName: 'S'.repeat(200),
+    photoUrl: '',
+    mobile: '01711223344',
+    address: 'Netrokona',
+    email: '  TEST@Example.COM ',
+    role: 'user',
+    status: 'active',
+    voucherCount: -5,
+    cvCount: 3.9,
+    adminNote: 'Note',
+  });
+  assert.equal(sanitized.uid, 'user-bad-id');
+  assert.equal(sanitized.fullName.length, 100);
+  assert.equal(sanitized.shopName.length, 120);
+  assert.equal(sanitized.email, 'test@example.com');
+  assert.equal(sanitized.voucherCount, 0);
+  assert.equal(sanitized.cvCount, 3);
+
+  // Separate /admin route detection
+  assert.equal(isAdminRoutePath('/admin', ''), true);
+  assert.equal(isAdminRoutePath('/admin/', ''), true);
+  assert.equal(isAdminRoutePath('/', '#/admin'), true);
+  assert.equal(isAdminRoutePath('/', ''), false);
+
+  // Standard registered user shop profile & admin stats/filter
+  const registeredUser = {
+    uid: 'u-1',
+    fullName: 'Rafiqul Islam',
+    shopName: 'ডিজিটাল কম্পিউটার পয়েন্ট',
+    photoUrl: '',
+    mobile: '01711223344',
+    address: 'আটপাড়া, নেত্রকোনা',
+    email: 'rafiq@example.com',
+    role: 'user' as const,
+    status: 'active' as const,
+    voucherCount: 1,
+    cvCount: 1,
+    adminNote: '',
+  };
+  const shopProfile = buildShopProfileFromUser(registeredUser);
+  assert.equal(shopProfile.name, 'ডিজিটাল কম্পিউটার পয়েন্ট');
+
+  const sampleUsers = [
+    registeredUser,
+    {
+      ...registeredUser,
+      uid: 'u-2',
+      fullName: 'Karim Uddin',
+      shopName: 'Karim Online Center',
+      email: 'karim@example.com',
+      status: 'suspended' as const,
+      voucherCount: 4,
+      cvCount: 2,
+    },
+  ];
+  const stats = computeAdminStats(sampleUsers);
+  assert.equal(stats.total, 2);
+  assert.equal(stats.active, 1);
+  assert.equal(stats.suspended, 1);
+  assert.equal(stats.totalVouchers, 5);
+  assert.equal(stats.totalCvs, 3);
+
+  assert.equal(filterAdminUsers(sampleUsers, 'karim', 'all').length, 1);
+  assert.equal(filterAdminUsers(sampleUsers, '', 'suspended').length, 1);
 });

@@ -1,12 +1,12 @@
 import { CvData, ShopProfile, ServicePreset, VoucherItem } from '../types';
 
 export const DEFAULT_SHOP_PROFILE: ShopProfile = {
-  name: 'মা বাবা কম্পিউটার এন্ড অনলাইন সার্ভিস',
-  englishName: 'MA BABA COMPUTER & ONLINE SERVICE',
+  name: 'হেমাল অনলাইন সার্ভিস সেন্টার',
+  englishName: 'HEMAL ONLINE SERVICE CENTER',
   tagline: 'ফটোকপি, কম্পিউটার কম্পোজ, প্রফেশনাল সিভি, ছবি প্রিন্ট, লেমিনেটিং ও সকল অনলাইন সেবা',
-  address: 'কলেজ রোড, থানা মোড়, আটপাড়া, নেত্রকোনা',
-  phone: '০১৭১১-২২৩৩৪৪, ০১৮১১-৫৫৬৬৭৭',
-  email: 'mababacomputer@gmail.com',
+  address: 'আপনার দোকানের ঠিকানা লিখুন',
+  phone: '01XXXXXXXXX',
+  email: 'info@hemalonlineservice.com',
   footerNote: 'ধন্যবাদ! আবার আসবেন। সকল প্রকার অনলাইন আবেদন, প্রফেশনাল সিভি ও প্রিন্ট বিশ্বস্ততার সাথে করা হয়।',
 };
 
@@ -100,6 +100,7 @@ export const DEFAULT_CV_DATA: CvData = {
     'I hereby consciously ascertain that all the particulars mentioned above are true. I will be liable for any misinformation.',
   dateText: '',
   signatureDataUrl: '',
+  signatureScale: 1,
 };
 
 /**
@@ -137,15 +138,19 @@ export interface VoucherComputation {
   subtotal: number;
   discount: number;
   grandTotal: number;
+  paidAmount: number;
+  dueAmount: number;
   itemCount: number;
 }
 
 /**
- * Computes clean voucher totals (no due/ledger logic)
+ * Computes clean voucher totals including Grand Total (সর্বমোট), Paid (পরিশোধ), and Due (বকেয়া).
+ * When rawPaidAmount is omitted, defaults to full payment (paidAmount = grandTotal, dueAmount = 0).
  */
 export function computePremiumVoucherTotals(
   items: VoucherItem[],
-  rawDiscount: number
+  rawDiscount: number,
+  rawPaidAmount?: number
 ): VoucherComputation {
   const subtotal = items.reduce((acc, item) => {
     const qty = Math.max(0, Number(item.qty) || 0);
@@ -159,14 +164,100 @@ export function computePremiumVoucherTotals(
     Math.max(0, Math.round((Number(rawDiscount) || 0) * 100) / 100)
   );
   const grandTotal = Math.max(0, Math.round((safeSubtotal - safeDiscount) * 100) / 100);
+
+  const paidAmount =
+    rawPaidAmount === undefined
+      ? grandTotal
+      : Math.min(grandTotal, Math.max(0, Math.round((Number(rawPaidAmount) || 0) * 100) / 100));
+
+  const dueAmount = Math.max(0, Math.round((grandTotal - paidAmount) * 100) / 100);
   const itemCount = items.filter((i) => i.name.trim().length > 0).length;
 
   return {
     subtotal: safeSubtotal,
     discount: safeDiscount,
     grandTotal,
+    paidAmount,
+    dueAmount,
     itemCount,
   };
+}
+
+/**
+ * Smart recalculation when items or discount change:
+ * - If paidAmount is explicitly passed, uses it (clamped to grandTotal).
+ * - If the voucher was previously fully paid (paid === prevGrandTotal), keeps it fully paid automatically.
+ * - Otherwise preserves the user's partial/zero paid amount and updates dueAmount accordingly.
+ */
+export function recalculateVoucherPayment(
+  prevGrandTotal: number,
+  prevPaidAmount: number,
+  nextItems: VoucherItem[],
+  nextDiscount: number,
+  explicitPaidAmount?: number
+): VoucherComputation {
+  if (explicitPaidAmount !== undefined) {
+    return computePremiumVoucherTotals(nextItems, nextDiscount, explicitPaidAmount);
+  }
+  const wasFullyPaid =
+    prevGrandTotal === 0
+      ? prevPaidAmount === 0
+      : Math.abs(prevPaidAmount - prevGrandTotal) < 0.01;
+  return computePremiumVoucherTotals(
+    nextItems,
+    nextDiscount,
+    wasFullyPaid ? undefined : prevPaidAmount
+  );
+}
+
+/**
+ * Adds a new product/service preset or updates an existing one with validation.
+ */
+export function upsertServicePreset(
+  presets: ServicePreset[],
+  input: { id?: string; name: string; defaultPrice: number }
+): { presets: ServicePreset[]; error: string | null } {
+  const cleanName = input.name.trim();
+  if (!cleanName) {
+    return { presets, error: 'অনুগ্রহ করে পণ্য বা সেবার নাম লিখুন।' };
+  }
+  const numPrice = Number(input.defaultPrice);
+  if (!Number.isFinite(numPrice) || numPrice < 0) {
+    return { presets, error: 'অনুগ্রহ করে সঠিক দর (০ বা তার বেশি) লিখুন।' };
+  }
+  const safePrice = Math.round(numPrice * 100) / 100;
+
+  if (input.id) {
+    const updated = presets.map((p) =>
+      p.id === input.id ? { ...p, name: cleanName, defaultPrice: safePrice } : p
+    );
+    return { presets: updated, error: null };
+  }
+
+  // If a preset with the exact same name exists (case-insensitive), update its rate cleanly
+  const existingIdx = presets.findIndex(
+    (p) => p.name.trim().toLowerCase() === cleanName.toLowerCase()
+  );
+  if (existingIdx !== -1) {
+    const updated = presets.map((p, idx) =>
+      idx === existingIdx ? { ...p, name: cleanName, defaultPrice: safePrice } : p
+    );
+    return { presets: updated, error: null };
+  }
+
+  const nextPreset: ServicePreset = {
+    id: `preset-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    name: cleanName,
+    defaultPrice: safePrice,
+  };
+  return { presets: [nextPreset, ...presets], error: null };
+}
+
+/**
+ * Removes a preset by ID.
+ */
+export function deleteServicePreset(presets: ServicePreset[], id: string): ServicePreset[] {
+  return presets.filter((p) => p.id !== id);
 }
 
 /**

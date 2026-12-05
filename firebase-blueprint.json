@@ -1,0 +1,194 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered tenant shop user profile managed by Hemal Online Service Admin Panel.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID or tenant slug identifier",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "User full name",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "shopName": {
+          "type": "string",
+          "description": "Shop or business name displayed on vouchers",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Compact compressed profile avatar URL or data URI",
+          "maxLength": 65000
+        },
+        "mobile": {
+          "type": "string",
+          "description": "User mobile number",
+          "minLength": 6,
+          "maxLength": 25
+        },
+        "address": {
+          "type": "string",
+          "description": "Full residential or shop address",
+          "minLength": 2,
+          "maxLength": 250
+        },
+        "email": {
+          "type": "string",
+          "description": "User login email address",
+          "minLength": 5,
+          "maxLength": 150
+        },
+        "role": {
+          "type": "string",
+          "description": "Role within the platform",
+          "enum": ["user"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Account access status controlled by Hemal Online Service Admin",
+          "enum": ["active", "suspended", "pending"]
+        },
+        "voucherCount": {
+          "type": "number",
+          "description": "Total vouchers created by this user"
+        },
+        "cvCount": {
+          "type": "number",
+          "description": "Total CVs created by this user"
+        },
+        "adminNote": {
+          "type": "string",
+          "description": "Private admin note about this user account",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update"
+        }
+      },
+      "required": [
+        "uid",
+        "fullName",
+        "shopName",
+        "photoUrl",
+        "mobile",
+        "address",
+        "email",
+        "role",
+        "status",
+        "voucherCount",
+        "cvCount",
+        "adminNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized Hemal Online Service administrator account marker.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "UserVoucherRecord": {
+      "title": "UserVoucherRecord",
+      "description": "Saved voucher summary synced under a user account.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "voucherNo": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "customerName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "grandTotal": {
+          "type": "number"
+        },
+        "paidAmount": {
+          "type": "number"
+        },
+        "dueAmount": {
+          "type": "number"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "voucherNo",
+        "customerName",
+        "grandTotal",
+        "paidAmount",
+        "dueAmount",
+        "date",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Tenant user profile documents with PII strictly restricted to owner and Hemal Online Service Admin."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authorized platform administrators for Hemal Online Service."
+    },
+    "/users/{userId}/vouchers/{voucherId}": {
+      "schema": { "$ref": "#/entities/UserVoucherRecord" },
+      "description": "Per-user saved voucher records guarded by parent account active status."
+    }
+  }
+}

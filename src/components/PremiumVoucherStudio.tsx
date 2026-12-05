@@ -9,13 +9,14 @@ import {
   VoucherTheme,
 } from '../types';
 import {
-  computePremiumVoucherTotals,
   formatTaka,
   generateVoucherNumber,
   getLocalIsoDate,
+  recalculateVoucherPayment,
   validatePremiumVoucher,
 } from '../utils/documentLogic';
 import { PremiumVoucherSheet } from './PremiumVoucherSheet';
+import { ProductCatalogModal } from './ProductCatalogModal';
 import {
   Check,
   Download,
@@ -24,6 +25,7 @@ import {
   RotateCcw,
   Save,
   Settings2,
+  Tag,
   Trash2,
 } from 'lucide-react';
 
@@ -33,6 +35,7 @@ interface PremiumVoucherStudioProps {
   presets: ServicePreset[];
   onChangeVoucher: (updated: PremiumVoucher) => void;
   onChangeShop: (updated: ShopProfile) => void;
+  onChangePresets: (updated: ServicePreset[]) => void;
   onSaveVoucher: (voucher: PremiumVoucher) => void;
   onPrint: () => void;
   onDownloadPrintFile: () => void;
@@ -52,6 +55,7 @@ export const PremiumVoucherStudio: React.FC<PremiumVoucherStudioProps> = ({
   presets,
   onChangeVoucher,
   onChangeShop,
+  onChangePresets,
   onSaveVoucher,
   onPrint,
   onDownloadPrintFile,
@@ -59,15 +63,28 @@ export const PremiumVoucherStudio: React.FC<PremiumVoucherStudioProps> = ({
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [savedNotice, setSavedNotice] = useState<boolean>(false);
   const [showShopEditor, setShowShopEditor] = useState<boolean>(false);
+  const [showCatalogModal, setShowCatalogModal] = useState<boolean>(false);
 
-  const updateItemsAndTotals = (nextItems: VoucherItem[], nextDiscount = voucher.discount) => {
-    const calc = computePremiumVoucherTotals(nextItems, nextDiscount);
+  const updateItemsAndTotals = (
+    nextItems: VoucherItem[],
+    nextDiscount = voucher.discount,
+    explicitPaidAmount?: number
+  ) => {
+    const calc = recalculateVoucherPayment(
+      voucher.grandTotal,
+      voucher.paidAmount,
+      nextItems,
+      nextDiscount,
+      explicitPaidAmount
+    );
     onChangeVoucher({
       ...voucher,
       items: nextItems,
       subtotal: calc.subtotal,
       discount: calc.discount,
       grandTotal: calc.grandTotal,
+      paidAmount: calc.paidAmount,
+      dueAmount: calc.dueAmount,
     });
     if (errorMsg) setErrorMsg('');
   };
@@ -82,7 +99,7 @@ export const PremiumVoucherStudio: React.FC<PremiumVoucherStudioProps> = ({
       if (idx !== index) return item;
       if (field === 'name') {
         const matched = presets.find((p) => p.name === raw);
-        if (matched && item.unitPrice === 0) {
+        if (matched) {
           return {
             ...item,
             name: raw,
@@ -164,6 +181,8 @@ export const PremiumVoucherStudio: React.FC<PremiumVoucherStudioProps> = ({
       subtotal: 0,
       discount: 0,
       grandTotal: 0,
+      paidAmount: 0,
+      dueAmount: 0,
       note: '',
       layoutMode: voucher.layoutMode,
       theme: voucher.theme,
@@ -412,14 +431,24 @@ export const PremiumVoucherStudio: React.FC<PremiumVoucherStudioProps> = ({
             </div>
           </div>
 
-          {/* Quick Service Presets */}
+          {/* Saved Product & Rate Presets */}
           <div className="space-y-2.5 pb-5 border-b border-slate-200">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-900">২. দ্রুত সেবা যোগ করুন</h2>
-              <span className="text-xs text-slate-500">ক্লিক করলে তালিকায় যুক্ত হবে</span>
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">২. সেট করা পণ্য ও দর</h2>
+                <span className="text-[11px] text-slate-500">ক্লিক করলে ভাউচারে অটোমেটিক যোগ হবে</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCatalogModal(true)}
+                className="text-xs font-semibold text-[#1E3A8A] hover:bg-blue-50 px-2.5 py-1.5 border border-[#1E3A8A]/30 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <Tag className="w-3.5 h-3.5" />
+                পণ্য ও দর সেট করুন
+              </button>
             </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              {presets.slice(0, 8).map((preset) => (
+            <div className="grid grid-cols-2 gap-1.5 max-h-[188px] overflow-y-auto pr-0.5">
+              {presets.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
@@ -508,8 +537,10 @@ export const PremiumVoucherStudio: React.FC<PremiumVoucherStudioProps> = ({
             </datalist>
           </div>
 
-          {/* Discount, Total & Notes */}
+          {/* Discount, Total (সর্বমোট), Paid (পরিশোধ), Due (বকেয়া) & Notes */}
           <div className="space-y-3.5 pb-5 border-b border-slate-200">
+            <h2 className="text-sm font-semibold text-slate-900">৪. হিসাব (সর্বমোট, পরিশোধ ও বকেয়া)</h2>
+
             <div className="flex items-center justify-between text-xs text-slate-600">
               <span>উপ-মোট (Subtotal)</span>
               <span className="font-mono-num font-semibold text-sm text-slate-900">
@@ -525,6 +556,7 @@ export const PremiumVoucherStudio: React.FC<PremiumVoucherStudioProps> = ({
                 id="v-discount"
                 type="number"
                 min="0"
+                step="any"
                 value={voucher.discount}
                 onChange={(e) => updateItemsAndTotals(voucher.items, parseFloat(e.target.value) || 0)}
                 className="w-32 bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-right text-sm font-mono-num font-semibold focus:outline-none focus:border-[#1E3A8A]"
@@ -532,12 +564,79 @@ export const PremiumVoucherStudio: React.FC<PremiumVoucherStudioProps> = ({
             </div>
 
             <div className="flex items-center justify-between pt-3 border-t border-slate-200">
-              <span className="text-sm font-bold text-slate-900">সর্বমোট পরিশোধযোগ্য বিল</span>
+              <span className="text-sm font-bold text-slate-900">সর্বমোট (Total)</span>
               <span
                 data-testid="voucher-grand-total"
-                className="text-xl font-bold font-mono-num text-[#1E3A8A]"
+                className="text-lg font-bold font-mono-num text-[#1E3A8A]"
               >
                 {formatTaka(voucher.grandTotal)}
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <label htmlFor="v-paid-amount" className="block text-xs font-semibold text-emerald-800">
+                    পরিশোধ (Paid ৳)
+                  </label>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => updateItemsAndTotals(voucher.items, voucher.discount, voucher.grandTotal)}
+                      className="text-[11px] font-medium text-emerald-700 hover:underline"
+                    >
+                      সম্পূর্ণ পরিশোধ
+                    </button>
+                    <span className="text-slate-300">·</span>
+                    <button
+                      type="button"
+                      onClick={() => updateItemsAndTotals(voucher.items, voucher.discount, 0)}
+                      className="text-[11px] font-medium text-rose-700 hover:underline"
+                    >
+                      সম্পূর্ণ বাকি (০)
+                    </button>
+                  </div>
+                </div>
+                <input
+                  id="v-paid-amount"
+                  type="number"
+                  min="0"
+                  max={voucher.grandTotal}
+                  step="any"
+                  value={voucher.paidAmount}
+                  onChange={(e) =>
+                    updateItemsAndTotals(
+                      voucher.items,
+                      voucher.discount,
+                      parseFloat(e.target.value) || 0
+                    )
+                  }
+                  className="w-32 bg-emerald-50/40 border border-emerald-300 rounded-lg px-3 py-1.5 text-right text-sm font-mono-num font-bold text-emerald-900 focus:outline-none focus:bg-white focus:border-emerald-600"
+                />
+              </div>
+            </div>
+
+            <div
+              className={`flex items-center justify-between px-3 py-2.5 rounded-lg border ${
+                voucher.dueAmount > 0
+                  ? 'bg-rose-50/70 border-rose-200'
+                  : 'bg-slate-50 border-slate-200'
+              }`}
+            >
+              <span
+                className={`text-sm font-bold ${
+                  voucher.dueAmount > 0 ? 'text-rose-800' : 'text-slate-700'
+                }`}
+              >
+                বকেয়া (Due)
+              </span>
+              <span
+                data-testid="voucher-due-amount"
+                className={`text-lg font-bold font-mono-num ${
+                  voucher.dueAmount > 0 ? 'text-rose-700' : 'text-emerald-700'
+                }`}
+              >
+                {formatTaka(voucher.dueAmount)}
               </span>
             </div>
 
@@ -676,6 +775,14 @@ export const PremiumVoucherStudio: React.FC<PremiumVoucherStudioProps> = ({
           </div>
         </div>
       </section>
+
+      {showCatalogModal && (
+        <ProductCatalogModal
+          presets={presets}
+          onChangePresets={onChangePresets}
+          onClose={() => setShowCatalogModal(false)}
+        />
+      )}
     </div>
   );
 };

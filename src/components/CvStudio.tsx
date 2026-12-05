@@ -21,6 +21,13 @@ import {
   getUpazilasForDistrict,
   parseAddressParts,
 } from '../utils/bdLocations';
+import {
+  clampSignatureScale,
+  readAndNormalizeSignatureFile,
+  SIGNATURE_MAX_SCALE,
+  SIGNATURE_MIN_SCALE,
+  validateSignatureFile,
+} from '../utils/signatureUtils';
 import { CvDocumentSheet } from './CvDocumentSheet';
 import { LocationComboInput } from './LocationComboInput';
 import {
@@ -56,9 +63,11 @@ export const CvStudio: React.FC<CvStudioProps> = ({
   onDownloadPrintFile,
 }) => {
   const [errorMsg, setErrorMsg] = useState<string>('');
+  const [signatureError, setSignatureError] = useState<string>('');
   const [savedNotice, setSavedNotice] = useState<boolean>(false);
 
   const activeCv: CvData = { ...cv, pageMode };
+  const currentSignatureScale = clampSignatureScale(activeCv.signatureScale);
 
   const setField = <K extends keyof CvData>(key: K, value: CvData[K]) => {
     onChangeCv({ ...activeCv, [key]: value });
@@ -88,16 +97,36 @@ export const CvStudio: React.FC<CvStudioProps> = ({
     reader.readAsDataURL(file);
   };
 
-  const handleSignatureUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSignatureUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Reset input value so re-selecting the same file after removal triggers onChange
+    e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        onChangeCv({ ...activeCv, signatureDataUrl: reader.result });
-      }
-    };
-    reader.readAsDataURL(file);
+
+    const validationErr = validateSignatureFile(file);
+    if (validationErr) {
+      setSignatureError(validationErr);
+      return;
+    }
+
+    setSignatureError('');
+    try {
+      const normalizedDataUrl = await readAndNormalizeSignatureFile(file);
+      onChangeCv({
+        ...activeCv,
+        signatureDataUrl: normalizedDataUrl,
+        signatureScale: clampSignatureScale(activeCv.signatureScale),
+      });
+    } catch (err) {
+      setSignatureError(
+        err instanceof Error ? err.message : 'স্বাক্ষর আপলোড করতে সমস্যা হয়েছে।'
+      );
+    }
+  };
+
+  const handleRemoveSignature = () => {
+    setSignatureError('');
+    onChangeCv({ ...activeCv, signatureDataUrl: '', signatureScale: 1 });
   };
 
   const allDistricts = getDistrictList();
@@ -278,9 +307,9 @@ export const CvStudio: React.FC<CvStudioProps> = ({
             </div>
           )}
 
-          {/* 1. Candidate Name & Photo */}
+          {/* 1. Candidate Name, Photo & Signature */}
           <div className="space-y-3.5 pb-5 border-b border-slate-200">
-            <h2 className="text-sm font-semibold text-slate-900">১. প্রার্থীর নাম ও ছবি</h2>
+            <h2 className="text-sm font-semibold text-slate-900">১. প্রার্থীর নাম, ছবি ও স্বাক্ষর</h2>
 
             <div>
               <label htmlFor="cv-full-name" className="block text-xs font-medium text-slate-600 mb-1">
@@ -312,6 +341,7 @@ export const CvStudio: React.FC<CvStudioProps> = ({
                   <ImagePlus className="w-3.5 h-3.5" />
                   ছবি আপলোড
                   <input
+                    id="cv-photo-upload"
                     type="file"
                     accept="image/*"
                     onChange={handlePhotoUpload}
@@ -329,6 +359,101 @@ export const CvStudio: React.FC<CvStudioProps> = ({
                   </button>
                 )}
               </div>
+            </div>
+
+            {/* Quick Signature Upload & Scale Control */}
+            <div className="pt-2.5 border-t border-slate-100 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="block text-xs font-medium text-slate-700">
+                    ডিজিটাল স্বাক্ষর (CV Footer Signature)
+                  </span>
+                  <span className="block text-[11px] text-slate-500">
+                    PNG / JPG / SVG — ফুটারে সঠিকভাবে স্কেল হয়ে বসবে
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <label
+                    htmlFor="cv-signature-upload-top"
+                    className="cursor-pointer px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700 flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                  >
+                    <PenTool className="w-3.5 h-3.5 text-[#1E3A8A]" />
+                    {activeCv.signatureDataUrl ? 'স্বাক্ষর পরিবর্তন' : 'স্বাক্ষর আপলোড'}
+                  </label>
+                  <input
+                    id="cv-signature-upload-top"
+                    type="file"
+                    accept="image/*"
+                    onChange={handleSignatureUpload}
+                    className="sr-only"
+                  />
+                  {activeCv.signatureDataUrl && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveSignature}
+                      aria-label="স্বাক্ষর মুছুন"
+                      className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600 transition-colors"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {signatureError && (
+                <div
+                  role="alert"
+                  className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium"
+                >
+                  {signatureError}
+                </div>
+              )}
+
+              {activeCv.signatureDataUrl && (
+                <div className="p-2.5 rounded-lg border border-slate-200 bg-[#F8FAFC] space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="w-40 flex flex-col items-center">
+                      <div className="h-9 w-full flex items-end justify-center pb-0.5 overflow-hidden">
+                        <img
+                          src={activeCv.signatureDataUrl}
+                          alt="Uploaded signature preview"
+                          referrerPolicy="no-referrer"
+                          className="max-h-8 max-w-[144px] object-contain object-bottom mix-blend-multiply"
+                        />
+                      </div>
+                      <div className="w-full border-t border-dotted border-slate-400 text-center text-[10px] text-slate-500 pt-0.5">
+                        Signature Preview
+                      </div>
+                    </div>
+                    <span className="text-[11px] text-emerald-700 font-medium whitespace-nowrap">
+                      ফুটারে যুক্ত হয়েছে
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 pt-1 border-t border-slate-200/70">
+                    <label
+                      htmlFor="cv-signature-scale-top"
+                      className="text-[11px] font-medium text-slate-600 whitespace-nowrap"
+                    >
+                      স্বাক্ষরের সাইজ
+                    </label>
+                    <input
+                      id="cv-signature-scale-top"
+                      type="range"
+                      min={SIGNATURE_MIN_SCALE}
+                      max={SIGNATURE_MAX_SCALE}
+                      step={0.05}
+                      value={currentSignatureScale}
+                      onChange={(e) => setField('signatureScale', Number(e.target.value))}
+                      aria-label="স্বাক্ষরের সাইজ"
+                      className="flex-1 accent-[#1E3A8A] h-1.5 cursor-pointer"
+                    />
+                    <span className="text-[11px] font-mono-num font-semibold text-slate-700 w-9 text-right">
+                      {Math.round(currentSignatureScale * 100)}%
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -946,27 +1071,30 @@ export const CvStudio: React.FC<CvStudioProps> = ({
             </div>
 
             {/* Footer Signature Upload */}
-            <div className="pt-2 border-t border-slate-100 space-y-2">
+            <div className="pt-2 border-t border-slate-100 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-slate-700">
                   ডিজিটাল স্বাক্ষর (ফুটারে Signature এর উপরে দেখাবে)
                 </span>
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <label className="cursor-pointer px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700 flex items-center gap-1.5 transition-colors whitespace-nowrap">
-                    <PenTool className="w-3.5 h-3.5" />
-                    স্বাক্ষর আপলোড
-                    <input
-                      id="cv-signature-upload"
-                      type="file"
-                      accept="image/*"
-                      onChange={handleSignatureUpload}
-                      className="hidden"
-                    />
+                  <label
+                    htmlFor="cv-signature-upload"
+                    className="cursor-pointer px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700 flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                  >
+                    <PenTool className="w-3.5 h-3.5 text-[#1E3A8A]" />
+                    {activeCv.signatureDataUrl ? 'স্বাক্ষর পরিবর্তন' : 'স্বাক্ষর আপলোড'}
                   </label>
+                  <input
+                    id="cv-signature-upload"
+                    type="file"
+                    accept="image/*"
+                    onChange={handleSignatureUpload}
+                    className="sr-only"
+                  />
                   {activeCv.signatureDataUrl && (
                     <button
                       type="button"
-                      onClick={() => setField('signatureDataUrl', '')}
+                      onClick={handleRemoveSignature}
                       aria-label="আপলোড করা স্বাক্ষর মুছুন"
                       className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600"
                     >
@@ -975,17 +1103,59 @@ export const CvStudio: React.FC<CvStudioProps> = ({
                   )}
                 </div>
               </div>
+
+              {signatureError && (
+                <div
+                  role="alert"
+                  className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium"
+                >
+                  {signatureError}
+                </div>
+              )}
+
               {activeCv.signatureDataUrl && (
-                <div className="p-2 rounded-lg border border-slate-200 bg-[#F8FAFC] flex items-center justify-between gap-3">
-                  <img
-                    src={activeCv.signatureDataUrl}
-                    alt="Uploaded signature preview"
-                    referrerPolicy="no-referrer"
-                    className="h-9 max-w-[160px] object-contain mix-blend-multiply"
-                  />
-                  <span className="text-[11px] text-emerald-700 font-medium">
-                    স্বাক্ষর যুক্ত হয়েছে
-                  </span>
+                <div className="p-2.5 rounded-lg border border-slate-200 bg-[#F8FAFC] space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="w-40 flex flex-col items-center">
+                      <div className="h-9 w-full flex items-end justify-center pb-0.5 overflow-hidden">
+                        <img
+                          src={activeCv.signatureDataUrl}
+                          alt="Uploaded footer signature preview"
+                          referrerPolicy="no-referrer"
+                          className="max-h-8 max-w-[144px] object-contain object-bottom mix-blend-multiply"
+                        />
+                      </div>
+                      <div className="w-full border-t border-dotted border-slate-400 text-center text-[10px] text-slate-500 pt-0.5">
+                        Signature
+                      </div>
+                    </div>
+                    <span className="text-[11px] text-emerald-700 font-medium">
+                      স্বাক্ষর যুক্ত হয়েছে
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 pt-1 border-t border-slate-200/70">
+                    <label
+                      htmlFor="cv-signature-scale"
+                      className="text-[11px] font-medium text-slate-600 whitespace-nowrap"
+                    >
+                      স্বাক্ষরের সাইজ
+                    </label>
+                    <input
+                      id="cv-signature-scale"
+                      type="range"
+                      min={SIGNATURE_MIN_SCALE}
+                      max={SIGNATURE_MAX_SCALE}
+                      step={0.05}
+                      value={currentSignatureScale}
+                      onChange={(e) => setField('signatureScale', Number(e.target.value))}
+                      aria-label="ফুটার স্বাক্ষরের সাইজ"
+                      className="flex-1 accent-[#1E3A8A] h-1.5 cursor-pointer"
+                    />
+                    <span className="text-[11px] font-mono-num font-semibold text-slate-700 w-9 text-right">
+                      {Math.round(currentSignatureScale * 100)}%
+                    </span>
+                  </div>
                 </div>
               )}
             </div>

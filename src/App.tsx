@@ -1,8 +1,21 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { ActiveWorkspace, CvData, CvPageMode, PremiumVoucher, ShopProfile } from './types';
+import { AnimatePresence } from 'motion/react';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth } from './firebase';
+import {
+  ActiveWorkspace,
+  CvData,
+  CvPageMode,
+  PremiumVoucher,
+  ServicePreset,
+  ShopProfile,
+  UserAccountProfile,
+} from './types';
 import {
   DEFAULT_CV_DATA,
+  DEFAULT_SERVICE_PRESETS,
+  DEFAULT_SHOP_PROFILE,
   generateVoucherNumber,
   getLocalIsoDate,
 } from './utils/documentLogic';
@@ -19,16 +32,25 @@ import {
   loadShopProfile,
   persistSavedCvs,
   persistSavedVouchers,
+  persistServicePresets,
   persistShopProfile,
 } from './utils/storage';
+import { buildShopProfileFromUser, isAdminRoutePath } from './utils/userAuthLogic';
+import {
+  fetchUserProfile,
+  signOutFirebaseAuth,
+  updateOwnUserProfileInFirestore,
+} from './utils/userDirectoryService';
+import { SplashIntro } from './components/SplashIntro';
+import { HomePage } from './components/HomePage';
+import { AdminPanel } from './components/AdminPanel';
 import { Navbar } from './components/Navbar';
-import { LockScreen } from './components/LockScreen';
 import { PremiumVoucherStudio } from './components/PremiumVoucherStudio';
 import { PremiumVoucherSheet } from './components/PremiumVoucherSheet';
 import { CvStudio } from './components/CvStudio';
 import { CvDocumentSheet } from './components/CvDocumentSheet';
 import { SavedArchive } from './components/SavedArchive';
-import { Download, Printer, X } from 'lucide-react';
+import { ArrowLeft, Download, Printer, ShieldCheck, X } from 'lucide-react';
 
 function createFreshVoucher(): PremiumVoucher {
   return {
@@ -46,6 +68,8 @@ function createFreshVoucher(): PremiumVoucher {
     subtotal: 130,
     discount: 0,
     grandTotal: 130,
+    paidAmount: 130,
+    dueAmount: 0,
     note: '',
     layoutMode: 'dual',
     theme: 'executive',
@@ -53,39 +77,141 @@ function createFreshVoucher(): PremiumVoucher {
   };
 }
 
+function shouldSkipSplash(): boolean {
+  if (typeof window === 'undefined') return true;
+  const params = new URLSearchParams(window.location.search);
+  return params.get('autostart') === '1';
+}
+
 export default function App() {
-  // Password asked on every fresh open/reload (no persistent bypass)
-  const [isUnlocked, setIsUnlocked] = useState<boolean>(false);
+  const [showSplash, setShowSplash] = useState<boolean>(() => !shouldSkipSplash());
+  const [isAdminRoute, setIsAdminRoute] = useState<boolean>(() =>
+    typeof window !== 'undefined'
+      ? isAdminRoutePath(window.location.pathname, window.location.hash)
+      : false
+  );
 
+  // Authenticated registered user
+  const [currentUser, setCurrentUser] = useState<UserAccountProfile | null>(null);
+  const [adminInspectingMode, setAdminInspectingMode] = useState<boolean>(false);
+  const [suspendedNotice, setSuspendedNotice] = useState<string>('');
+
+  // Per-user studio state
+  const activeUid = currentUser?.uid || '';
   const [activeWorkspace, setActiveWorkspace] = useState<ActiveWorkspace>('voucher');
-  const [shop, setShop] = useState<ShopProfile>(() => loadShopProfile());
-  const [presets] = useState(() => loadServicePresets());
-
-  const [savedVouchers, setSavedVouchers] = useState<PremiumVoucher[]>(() => loadSavedVouchers());
-  const [savedCvs, setSavedCvs] = useState<CvData[]>(() => loadSavedCvs());
-
+  const [shop, setShop] = useState<ShopProfile>(() => ({ ...DEFAULT_SHOP_PROFILE }));
+  const [presets, setPresets] = useState<ServicePreset[]>(() => [...DEFAULT_SERVICE_PRESETS]);
+  const [savedVouchers, setSavedVouchers] = useState<PremiumVoucher[]>([]);
+  const [savedCvs, setSavedCvs] = useState<CvData[]>([]);
   const [draftVoucher, setDraftVoucher] = useState<PremiumVoucher>(() => createFreshVoucher());
   const [draftCv, setDraftCv] = useState<CvData>(() => ({ ...DEFAULT_CV_DATA }));
 
-  // Which document renders inside the top-level print sheet
   const [printTarget, setPrintTarget] = useState<'voucher' | 'cv'>('voucher');
-
-  // Shown only if the host iframe sandbox blocks window.print()
   const [printHelperOpen, setPrintHelperOpen] = useState<boolean>(false);
 
+  const handleCompleteSplash = useCallback(() => {
+    setShowSplash(false);
+  }, []);
+
+  // Sync browser back/forward URL changes between / and /admin
   useEffect(() => {
-    persistShopProfile(shop);
-  }, [shop]);
+    const onPopState = () => {
+      setIsAdminRoute(isAdminRoutePath(window.location.pathname, window.location.hash));
+    };
+    window.addEventListener('popstate', onPopState);
+    window.addEventListener('hashchange', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('hashchange', onPopState);
+    };
+  }, []);
+
+  const navigateToRoute = useCallback((path: '/' | '/admin') => {
+    if (typeof window !== 'undefined' && window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+    setIsAdminRoute(path === '/admin');
+    if (path === '/admin') {
+      setAdminInspectingMode(false);
+    }
+  }, []);
+
+  // Hydrate studio data whenever the active tenant user changes
+  const activateUserStudio = useCallback(
+    (user: UserAccountProfile, fromAdminInspect = false) => {
+      setCurrentUser(user);
+      setAdminInspectingMode(fromAdminInspect);
+      setSuspendedNotice('');
+      const fallbackShop = buildShopProfileFromUser(user);
+      setShop(loadShopProfile(user.uid, fallbackShop));
+      setPresets(loadServicePresets(user.uid));
+      setSavedVouchers(loadSavedVouchers(user.uid));
+      setSavedCvs(loadSavedCvs(user.uid));
+      setDraftVoucher(createFreshVoucher());
+      setDraftCv({ ...DEFAULT_CV_DATA });
+      setActiveWorkspace('voucher');
+      setPrintTarget('voucher');
+      if (fromAdminInspect) {
+        navigateToRoute('/');
+      }
+    },
+    [navigateToRoute]
+  );
+
+  // Restore Firebase-signed-in regular user on non-admin routes
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      if (!fbUser || isAdminRoutePath(window.location.pathname, window.location.hash)) return;
+      if (!fbUser.emailVerified) return;
+      try {
+        const profile = await fetchUserProfile(fbUser.uid);
+        if (!profile) return;
+        if (profile.status === 'suspended') {
+          await signOutFirebaseAuth();
+          setCurrentUser(null);
+          setSuspendedNotice(
+            'আপনার অ্যাকাউন্টটি Hemal Online Service অ্যাডমিন কর্তৃক স্থগিত (Suspended) করা হয়েছে।'
+          );
+          return;
+        }
+        setCurrentUser((prev) => {
+          if (prev?.uid === profile.uid) return prev;
+          const fallbackShop = buildShopProfileFromUser(profile);
+          setShop(loadShopProfile(profile.uid, fallbackShop));
+          setPresets(loadServicePresets(profile.uid));
+          setSavedVouchers(loadSavedVouchers(profile.uid));
+          setSavedCvs(loadSavedCvs(profile.uid));
+          return profile;
+        });
+      } catch {
+        // Ignore silent restore errors (user can still sign in manually from Homepage)
+      }
+    });
+    return unsubscribe;
+  }, []);
+
+  // Persist user-scoped studio data
+  useEffect(() => {
+    if (!currentUser) return;
+    persistShopProfile(shop, activeUid);
+  }, [shop, activeUid, currentUser]);
 
   useEffect(() => {
-    persistSavedVouchers(savedVouchers);
-  }, [savedVouchers]);
+    if (!currentUser) return;
+    persistServicePresets(presets, activeUid);
+  }, [presets, activeUid, currentUser]);
 
   useEffect(() => {
-    persistSavedCvs(savedCvs);
-  }, [savedCvs]);
+    if (!currentUser) return;
+    persistSavedVouchers(savedVouchers, activeUid);
+  }, [savedVouchers, activeUid, currentUser]);
 
-  // Keep @page orientation always synced with the currently active printable document
+  useEffect(() => {
+    if (!currentUser) return;
+    persistSavedCvs(savedCvs, activeUid);
+  }, [savedCvs, activeUid, currentUser]);
+
+  // Keep @page orientation synced with active printable document
   const currentOrientation: PrintOrientation =
     printTarget === 'voucher' && draftVoucher.layoutMode === 'dual' ? 'landscape' : 'portrait';
 
@@ -96,25 +222,59 @@ export default function App() {
   const handleSaveVoucher = (voucher: PremiumVoucher) => {
     setSavedVouchers((prev) => {
       const idx = prev.findIndex((item) => item.id === voucher.id);
-      if (idx !== -1) {
-        const copy = [...prev];
-        copy[idx] = voucher;
-        return copy;
+      const nextList =
+        idx !== -1
+          ? prev.map((item, i) => (i === idx ? voucher : item))
+          : [voucher, ...prev];
+
+      // Sync lightweight document count to Firestore for real Firebase users
+      if (
+        currentUser?.authSource === 'firebase' &&
+        auth.currentUser?.uid === currentUser.uid &&
+        auth.currentUser?.emailVerified
+      ) {
+        updateOwnUserProfileInFirestore(currentUser.uid, {
+          voucherCount: nextList.length,
+        }).catch(() => {});
       }
-      return [voucher, ...prev];
+      return nextList;
     });
   };
 
   const handleSaveCv = (cv: CvData) => {
     setSavedCvs((prev) => {
       const idx = prev.findIndex((item) => item.id === cv.id);
-      if (idx !== -1) {
-        const copy = [...prev];
-        copy[idx] = cv;
-        return copy;
+      const nextList =
+        idx !== -1 ? prev.map((item, i) => (i === idx ? cv : item)) : [cv, ...prev];
+
+      if (
+        currentUser?.authSource === 'firebase' &&
+        auth.currentUser?.uid === currentUser.uid &&
+        auth.currentUser?.emailVerified
+      ) {
+        updateOwnUserProfileInFirestore(currentUser.uid, {
+          cvCount: nextList.length,
+        }).catch(() => {});
       }
-      return [cv, ...prev];
+      return nextList;
     });
+  };
+
+  const handleSignOut = async () => {
+    if (adminInspectingMode) {
+      setCurrentUser(null);
+      setAdminInspectingMode(false);
+      navigateToRoute('/admin');
+      return;
+    }
+    if (currentUser?.authSource === 'firebase') {
+      try {
+        await signOutFirebaseAuth();
+      } catch {
+        // ignore
+      }
+    }
+    setCurrentUser(null);
   };
 
   const executePrint = (orientation: PrintOrientation) => {
@@ -218,145 +378,187 @@ export default function App() {
     }
   };
 
-  if (!isUnlocked) {
-    return <LockScreen shop={shop} onUnlock={() => setIsUnlocked(true)} />;
-  }
-
   const currentCvPageMode: CvPageMode = activeWorkspace === 'cv-2page' ? '2-page' : '1-page';
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A]">
-      {/* Screen Application Shell */}
-      <div className="no-print min-h-screen flex flex-col">
-        <Navbar
-          activeWorkspace={activeWorkspace}
-          onSelectWorkspace={handleSelectWorkspace}
-          onLock={() => setIsUnlocked(false)}
+    <>
+      <AnimatePresence>
+        {showSplash && <SplashIntro onComplete={handleCompleteSplash} />}
+      </AnimatePresence>
+
+      {/* Separate URL Route: /admin -> Hemal Online Service Admin Control Center */}
+      {isAdminRoute ? (
+        <AdminPanel
+          onNavigateHome={() => navigateToRoute('/')}
+          onInspectUserStudio={(user) => activateUserStudio(user, true)}
         />
-
-        <main className="flex-1">
-          {activeWorkspace === 'voucher' && (
-            <PremiumVoucherStudio
-              voucher={draftVoucher}
-              shop={shop}
-              presets={presets}
-              onChangeVoucher={setDraftVoucher}
-              onChangeShop={setShop}
-              onSaveVoucher={handleSaveVoucher}
-              onPrint={() => handlePrintVoucher(draftVoucher)}
-              onDownloadPrintFile={handleDownloadVoucherPrintFile}
-            />
-          )}
-
-          {(activeWorkspace === 'cv-1page' || activeWorkspace === 'cv-2page') && (
-            <CvStudio
-              cv={draftCv}
-              pageMode={currentCvPageMode}
-              onChangePageMode={(mode) =>
-                handleSelectWorkspace(mode === '1-page' ? 'cv-1page' : 'cv-2page')
-              }
-              onChangeCv={setDraftCv}
-              onSaveCv={handleSaveCv}
-              onPrint={() => handlePrintCv(currentCvPageMode, draftCv)}
-              onDownloadPrintFile={() => handleDownloadCvPrintFile(currentCvPageMode)}
-            />
-          )}
-
-          {activeWorkspace === 'archive' && (
-            <SavedArchive
-              vouchers={savedVouchers}
-              cvs={savedCvs}
-              onLoadVoucher={handleLoadVoucherFromArchive}
-              onDeleteVoucher={(id) =>
-                setSavedVouchers((prev) => prev.filter((item) => item.id !== id))
-              }
-              onLoadCv={handleLoadCvFromArchive}
-              onDeleteCv={(id) => setSavedCvs((prev) => prev.filter((item) => item.id !== id))}
-            />
-          )}
-        </main>
-      </div>
-
-      {/* Print Helper Modal (Appears automatically if embedded preview sandbox blocks window.print) */}
-      {printHelperOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="print-helper-title"
-          className="no-print fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4"
-        >
-          <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl shadow-2xl p-6 space-y-4">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 id="print-helper-title" className="text-base font-bold text-slate-900">
-                  প্রিন্ট ডায়ালগ ব্লক হয়েছে
-                </h2>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  এই প্রিভিউ ফ্রেমটি ব্রাউজারের সরাসরি প্রিন্ট ডায়ালগ ব্লক করে রেখেছে। নিচের বাটনে
-                  ক্লিক করে A4 প্রিন্ট-রেডি ফাইলটি ডাউনলোড করে খুললেই সাথে সাথে প্রিন্ট হবে।
-                </p>
+      ) : !currentUser ? (
+        /* Public Homepage (/) -> Registration & Login */
+        <HomePage
+          onAuthenticatedUser={(user) => activateUserStudio(user, false)}
+          suspendedNotice={suspendedNotice}
+        />
+      ) : (
+        /* Authenticated Tenant User Studio Workspace */
+        <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A]">
+          <div className="no-print min-h-screen flex flex-col">
+            {adminInspectingMode && (
+              <div className="bg-[#0B162C] text-white px-6 py-2 flex items-center justify-between gap-4 text-xs">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#E8C87A]" />
+                  <span>
+                    অ্যাডমিন প্রিভিউ মোড: <strong className="text-[#E8C87A]">{currentUser.shopName}</strong>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="text-xs font-semibold text-slate-200 hover:text-white flex items-center gap-1"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  অ্যাডমিন প্যানেলে ফিরুন
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setPrintHelperOpen(false)}
-                aria-label="বন্ধ করুন"
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+            )}
 
-            <div className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1">
-              <div className="font-semibold text-slate-800">সঠিক প্রিন্ট সেটিংস:</div>
-              <div>
-                পেপার সাইজ:{' '}
-                <span className="font-semibold text-slate-900">
-                  {currentOrientation === 'landscape' ? 'A4 Landscape (আড়াআড়ি)' : 'A4 Portrait (লম্বালম্বি)'}
-                </span>
-              </div>
-              <div>মার্জিন: None · Background Graphics: চালু (On)</div>
-            </div>
+            <Navbar
+              brandName={shop.name || currentUser.shopName}
+              userPhotoUrl={currentUser.photoUrl}
+              activeWorkspace={activeWorkspace}
+              onSelectWorkspace={handleSelectWorkspace}
+              onSignOut={handleSignOut}
+            />
 
-            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setPrintHelperOpen(false);
-                  window.print();
-                }}
-                className="px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold flex items-center gap-1.5"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                আবার চেষ্টা করুন
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (printTarget === 'voucher') {
-                    handleDownloadVoucherPrintFile();
-                  } else {
-                    handleDownloadCvPrintFile(currentCvPageMode);
+            <main className="flex-1">
+              {activeWorkspace === 'voucher' && (
+                <PremiumVoucherStudio
+                  voucher={draftVoucher}
+                  shop={shop}
+                  presets={presets}
+                  onChangeVoucher={setDraftVoucher}
+                  onChangeShop={setShop}
+                  onChangePresets={setPresets}
+                  onSaveVoucher={handleSaveVoucher}
+                  onPrint={() => handlePrintVoucher(draftVoucher)}
+                  onDownloadPrintFile={handleDownloadVoucherPrintFile}
+                />
+              )}
+
+              {(activeWorkspace === 'cv-1page' || activeWorkspace === 'cv-2page') && (
+                <CvStudio
+                  cv={draftCv}
+                  pageMode={currentCvPageMode}
+                  onChangePageMode={(mode) =>
+                    handleSelectWorkspace(mode === '1-page' ? 'cv-1page' : 'cv-2page')
                   }
-                  setPrintHelperOpen(false);
-                }}
-                className="px-4 py-2 rounded-lg bg-[#1E3A8A] hover:bg-[#172D6B] text-white text-xs font-semibold flex items-center gap-1.5"
-              >
-                <Download className="w-3.5 h-3.5" />
-                প্রিন্ট-রেডি A4 ফাইল ডাউনলোড
-              </button>
+                  onChangeCv={setDraftCv}
+                  onSaveCv={handleSaveCv}
+                  onPrint={() => handlePrintCv(currentCvPageMode, draftCv)}
+                  onDownloadPrintFile={() => handleDownloadCvPrintFile(currentCvPageMode)}
+                />
+              )}
+
+              {activeWorkspace === 'archive' && (
+                <SavedArchive
+                  vouchers={savedVouchers}
+                  cvs={savedCvs}
+                  onLoadVoucher={handleLoadVoucherFromArchive}
+                  onDeleteVoucher={(id) =>
+                    setSavedVouchers((prev) => prev.filter((item) => item.id !== id))
+                  }
+                  onLoadCv={handleLoadCvFromArchive}
+                  onDeleteCv={(id) =>
+                    setSavedCvs((prev) => prev.filter((item) => item.id !== id))
+                  }
+                />
+              )}
+            </main>
+          </div>
+
+          {/* Print Helper Modal */}
+          {printHelperOpen && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="print-helper-title"
+              className="no-print fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+            >
+              <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl shadow-2xl p-6 space-y-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h2 id="print-helper-title" className="text-base font-bold text-slate-900">
+                      প্রিন্ট ডায়ালগ ব্লক হয়েছে
+                    </h2>
+                    <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                      এই প্রিভিউ ফ্রেমটি ব্রাউজারের সরাসরি প্রিন্ট ডায়ালগ ব্লক করে রেখেছে। নিচের বাটনে
+                      ক্লিক করে A4 প্রিন্ট-রেডি ফাইলটি ডাউনলোড করে খুললেই সাথে সাথে প্রিন্ট হবে।
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPrintHelperOpen(false)}
+                    aria-label="বন্ধ করুন"
+                    className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1">
+                  <div className="font-semibold text-slate-800">সঠিক প্রিন্ট সেটিংস:</div>
+                  <div>
+                    পেপার সাইজ:{' '}
+                    <span className="font-semibold text-slate-900">
+                      {currentOrientation === 'landscape'
+                        ? 'A4 Landscape (আড়াআড়ি)'
+                        : 'A4 Portrait (লম্বালম্বি)'}
+                    </span>
+                  </div>
+                  <div>মার্জিন: None · Background Graphics: চালু (On)</div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPrintHelperOpen(false);
+                      window.print();
+                    }}
+                    className="px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    আবার চেষ্টা করুন
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (printTarget === 'voucher') {
+                        handleDownloadVoucherPrintFile();
+                      } else {
+                        handleDownloadCvPrintFile(currentCvPageMode);
+                      }
+                      setPrintHelperOpen(false);
+                    }}
+                    className="px-4 py-2 rounded-lg bg-[#1E3A8A] hover:bg-[#172D6B] text-white text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    প্রিন্ট-রেডি A4 ফাইল ডাউনলোড
+                  </button>
+                </div>
+              </div>
             </div>
+          )}
+
+          {/* Dedicated Top-Level Print Container */}
+          <div id="mbc-print-sheet-root" className="hidden print:block print-only-container">
+            {printTarget === 'voucher' ? (
+              <PremiumVoucherSheet voucher={draftVoucher} shop={shop} isPrintMode />
+            ) : (
+              <CvDocumentSheet cv={{ ...draftCv, pageMode: draftCv.pageMode }} isPrintMode />
+            )}
           </div>
         </div>
       )}
-
-      {/* Dedicated Top-Level Print Container (Hidden on screen, crisp A4 on print) */}
-      <div id="mbc-print-sheet-root" className="hidden print:block print-only-container">
-        {printTarget === 'voucher' ? (
-          <PremiumVoucherSheet voucher={draftVoucher} shop={shop} isPrintMode />
-        ) : (
-          <CvDocumentSheet cv={{ ...draftCv, pageMode: draftCv.pageMode }} isPrintMode />
-        )}
-      </div>
-    </div>
+    </>
   );
 }

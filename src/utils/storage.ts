@@ -1,60 +1,49 @@
-import { CvData, PremiumVoucher, ShopProfile, ServicePreset } from '../types';
-import { DEFAULT_CV_DATA, DEFAULT_SERVICE_PRESETS, DEFAULT_SHOP_PROFILE } from './documentLogic';
+import { CvData, PremiumVoucher, ServicePreset, ShopProfile } from '../types';
+import { DEFAULT_SERVICE_PRESETS, DEFAULT_SHOP_PROFILE } from './documentLogic';
 
-const KEYS = {
-  VOUCHERS: 'mb_studio_vouchers_v3',
-  CVS: 'mb_studio_cvs_v3',
-  SHOP: 'mb_studio_shop_v3',
-  PRESETS: 'mb_studio_presets_v3',
-};
+function keysForUser(uid: string) {
+  const safe = (uid || 'guest').replace(/[^a-zA-Z0-9_\-]/g, '_');
+  return {
+    VOUCHERS: `hos_vouchers_${safe}`,
+    CVS: `hos_cvs_${safe}`,
+    SHOP: `hos_shop_${safe}`,
+    PRESETS: `hos_presets_${safe}`,
+  };
+}
 
-const SEED_VOUCHERS: PremiumVoucher[] = [
-  {
-    id: 'pv-seed-1',
-    voucherNo: 'MBC-261202-1042',
-    date: '2026-12-02',
-    customerName: 'মো: জহিরুল ইসলাম',
-    customerPhone: '01603371498',
-    customerAddress: 'সুখারী, আটপাড়া, নেত্রকোনা',
-    paymentMethod: 'নগদ (Cash)',
-    items: [
-      { id: 'i1', name: 'প্রফেশনাল সিভি তৈরি ও প্রিন্ট (২ পাতা)', qty: 2, unitPrice: 80, total: 160 },
-      { id: 'i2', name: 'পাসপোর্ট সাইজ ছবি প্রিন্ট (৪ কপি)', qty: 1, unitPrice: 50, total: 50 },
-      { id: 'i3', name: 'জাতীয় পরিচয়পত্র (NID) লেমিনেটিং', qty: 1, unitPrice: 20, total: 20 },
-    ],
-    subtotal: 230,
-    discount: 10,
-    grandTotal: 220,
-    note: 'উচ্চমানের লেজার প্রিন্ট ও ডেলিভারি সম্পন্ন',
-    layoutMode: 'dual',
-    theme: 'executive',
-    createdAt: '2026-12-02T10:15:00.000Z',
-  },
-];
+function normalizeVoucher(raw: Partial<PremiumVoucher>): PremiumVoucher {
+  const grandTotal = Math.max(0, Number(raw.grandTotal) || 0);
+  const paidAmount =
+    typeof raw.paidAmount === 'number' && Number.isFinite(raw.paidAmount)
+      ? Math.min(grandTotal, Math.max(0, raw.paidAmount))
+      : grandTotal;
+  const dueAmount =
+    typeof raw.dueAmount === 'number' && Number.isFinite(raw.dueAmount)
+      ? Math.max(0, raw.dueAmount)
+      : Math.max(0, Math.round((grandTotal - paidAmount) * 100) / 100);
 
-const SEED_CVS: CvData[] = [
-  {
-    ...DEFAULT_CV_DATA,
-    id: 'cv-seed-1',
-    pageMode: '2-page',
-    savedAt: '2026-12-02T09:30:00.000Z',
-  },
-];
+  return {
+    ...(raw as PremiumVoucher),
+    grandTotal,
+    paidAmount,
+    dueAmount,
+  };
+}
 
-export function loadSavedVouchers(): PremiumVoucher[] {
+export function loadSavedVouchers(uid: string): PremiumVoucher[] {
+  const KEYS = keysForUser(uid);
   try {
     const raw = localStorage.getItem(KEYS.VOUCHERS);
-    if (!raw) {
-      localStorage.setItem(KEYS.VOUCHERS, JSON.stringify(SEED_VOUCHERS));
-      return SEED_VOUCHERS;
-    }
-    return JSON.parse(raw);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(normalizeVoucher) : [];
   } catch {
-    return SEED_VOUCHERS;
+    return [];
   }
 }
 
-export function persistSavedVouchers(list: PremiumVoucher[]): void {
+export function persistSavedVouchers(list: PremiumVoucher[], uid: string): void {
+  const KEYS = keysForUser(uid);
   try {
     localStorage.setItem(KEYS.VOUCHERS, JSON.stringify(list));
   } catch {
@@ -62,20 +51,20 @@ export function persistSavedVouchers(list: PremiumVoucher[]): void {
   }
 }
 
-export function loadSavedCvs(): CvData[] {
+export function loadSavedCvs(uid: string): CvData[] {
+  const KEYS = keysForUser(uid);
   try {
     const raw = localStorage.getItem(KEYS.CVS);
-    if (!raw) {
-      localStorage.setItem(KEYS.CVS, JSON.stringify(SEED_CVS));
-      return SEED_CVS;
-    }
-    return JSON.parse(raw);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return SEED_CVS;
+    return [];
   }
 }
 
-export function persistSavedCvs(list: CvData[]): void {
+export function persistSavedCvs(list: CvData[], uid: string): void {
+  const KEYS = keysForUser(uid);
   try {
     localStorage.setItem(KEYS.CVS, JSON.stringify(list));
   } catch {
@@ -83,17 +72,22 @@ export function persistSavedCvs(list: CvData[]): void {
   }
 }
 
-export function loadShopProfile(): ShopProfile {
+export function loadShopProfile(
+  uid: string,
+  fallback: ShopProfile = DEFAULT_SHOP_PROFILE
+): ShopProfile {
+  const KEYS = keysForUser(uid);
   try {
     const raw = localStorage.getItem(KEYS.SHOP);
-    if (!raw) return DEFAULT_SHOP_PROFILE;
-    return { ...DEFAULT_SHOP_PROFILE, ...JSON.parse(raw) };
+    if (!raw) return fallback;
+    return { ...fallback, ...JSON.parse(raw) };
   } catch {
-    return DEFAULT_SHOP_PROFILE;
+    return fallback;
   }
 }
 
-export function persistShopProfile(profile: ShopProfile): void {
+export function persistShopProfile(profile: ShopProfile, uid: string): void {
+  const KEYS = keysForUser(uid);
   try {
     localStorage.setItem(KEYS.SHOP, JSON.stringify(profile));
   } catch {
@@ -101,7 +95,8 @@ export function persistShopProfile(profile: ShopProfile): void {
   }
 }
 
-export function loadServicePresets(): ServicePreset[] {
+export function loadServicePresets(uid: string): ServicePreset[] {
+  const KEYS = keysForUser(uid);
   try {
     const raw = localStorage.getItem(KEYS.PRESETS);
     if (!raw) return DEFAULT_SERVICE_PRESETS;
@@ -111,7 +106,8 @@ export function loadServicePresets(): ServicePreset[] {
   }
 }
 
-export function persistServicePresets(presets: ServicePreset[]): void {
+export function persistServicePresets(presets: ServicePreset[], uid: string): void {
+  const KEYS = keysForUser(uid);
   try {
     localStorage.setItem(KEYS.PRESETS, JSON.stringify(presets));
   } catch {

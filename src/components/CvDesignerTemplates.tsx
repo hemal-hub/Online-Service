@@ -1,6 +1,7 @@
 import React from 'react';
 import { CvData } from '../types';
 import { getPersonalProfileRows } from '../utils/documentLogic';
+import { CvSignatureArea } from './CvSignatureArea';
 
 interface DesignerTemplateProps {
   cv: CvData;
@@ -103,21 +104,12 @@ export const DesignerSidebarCv: React.FC<DesignerTemplateProps> = ({
           </div>
         </div>
 
-        <div className="text-center">
-          <div className={`${compact ? 'h-[26px]' : 'h-[40px]'} flex items-end justify-center pb-1`}>
-            {cv.signatureDataUrl && (
-              <img
-                src={cv.signatureDataUrl}
-                alt="Candidate signature"
-                referrerPolicy="no-referrer"
-                className={`${compact ? 'max-h-[24px]' : 'max-h-[38px]'} max-w-[130px] object-contain mix-blend-multiply`}
-              />
-            )}
-          </div>
-          <div className="border-t border-dotted border-slate-900 w-40 pt-1 font-semibold text-slate-900">
-            Signature
-          </div>
-        </div>
+        <CvSignatureArea
+          signatureDataUrl={cv.signatureDataUrl}
+          signatureScale={cv.signatureScale}
+          compact={compact}
+          narrowColumn
+        />
       </div>
     </div>
   );
@@ -861,21 +853,13 @@ export const EditorialLuxeCv: React.FC<DesignerTemplateProps> = ({
           </div>
         </div>
 
-        <div className="text-center">
-          <div className={`${compact ? 'h-[26px]' : 'h-[40px]'} flex items-end justify-center pb-1`}>
-            {cv.signatureDataUrl && (
-              <img
-                src={cv.signatureDataUrl}
-                alt="Candidate signature"
-                referrerPolicy="no-referrer"
-                className={`${compact ? 'max-h-[24px]' : 'max-h-[38px]'} max-w-[140px] object-contain mix-blend-multiply`}
-              />
-            )}
-          </div>
-          <div className="border-t border-dotted border-[#3D0C20] w-44 pt-1 font-semibold text-[#3D0C20]">
-            Signature
-          </div>
-        </div>
+        <CvSignatureArea
+          signatureDataUrl={cv.signatureDataUrl}
+          signatureScale={cv.signatureScale}
+          compact={compact}
+          lineColorClass="border-[#3D0C20]"
+          labelColorClass="text-[#3D0C20]"
+        />
       </div>
     </div>
   );

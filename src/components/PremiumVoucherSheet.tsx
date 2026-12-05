@@ -62,9 +62,31 @@ export const PremiumVoucherSheet: React.FC<PremiumVoucherSheetProps> = ({
 
   // Always guarantee an automatic date even if date field is cleared
   const resolvedDate = formatDisplayDate(voucher.date || getLocalIsoDate());
+  const paidAmount =
+    typeof voucher.paidAmount === 'number' && Number.isFinite(voucher.paidAmount)
+      ? Math.min(voucher.grandTotal, Math.max(0, voucher.paidAmount))
+      : voucher.grandTotal;
+  const dueAmount =
+    typeof voucher.dueAmount === 'number' && Number.isFinite(voucher.dueAmount)
+      ? Math.max(0, voucher.dueAmount)
+      : Math.max(0, Math.round((voucher.grandTotal - paidAmount) * 100) / 100);
+
+  const statusText =
+    dueAmount <= 0
+      ? `পরিশোধিত (${voucher.paymentMethod})`
+      : paidAmount > 0
+      ? `আংশিক পরিশোধিত (${voucher.paymentMethod})`
+      : `বকেয়া (${voucher.paymentMethod})`;
+
+  const statusColorClass =
+    dueAmount <= 0
+      ? 'text-emerald-700'
+      : paidAmount > 0
+      ? 'text-amber-700'
+      : 'text-rose-700';
 
   const renderSingleCopy = (copyLabel: string, landscapeHalf: boolean) => {
-    const minRows = landscapeHalf ? 6 : 8;
+    const minRows = landscapeHalf ? 5 : 8;
     const fillerCount = Math.max(0, minRows - displayItems.length);
 
     return (
@@ -260,11 +282,11 @@ export const PremiumVoucherSheet: React.FC<PremiumVoucherSheetProps> = ({
           </div>
         </div>
 
-        {/* Bottom Totals & Signatures */}
-        <div className={landscapeHalf ? 'px-4 pb-3.5 pt-2' : 'px-8 pb-7 pt-4'}>
-          <div className="border-t border-slate-200 pt-2.5 space-y-2.5">
+        {/* Bottom Totals (সর্বমোট, পরিশোধ, বকেয়া) & Signatures */}
+        <div className={landscapeHalf ? 'px-4 pb-3 pt-1.5' : 'px-8 pb-7 pt-4'}>
+          <div className="border-t border-slate-200 pt-2 space-y-2">
             <div className="flex items-start justify-between gap-3">
-              {/* Left: In Words & Paid Status */}
+              {/* Left: In Words & Payment Status */}
               <div className="flex-1 min-w-0 space-y-1">
                 <div className={`${landscapeHalf ? 'text-[9.5px]' : 'text-xs'} text-slate-700 leading-snug`}>
                   <span className="font-semibold text-slate-900">কথায়: </span>
@@ -276,34 +298,56 @@ export const PremiumVoucherSheet: React.FC<PremiumVoucherSheetProps> = ({
                     {voucher.note.trim()}
                   </div>
                 )}
-                <div className={`${landscapeHalf ? 'text-[9.5px]' : 'text-xs'} font-semibold text-emerald-700`}>
-                  স্ট্যাটাস: পরিশোধিত ({voucher.paymentMethod})
+                <div className={`${landscapeHalf ? 'text-[9.5px]' : 'text-xs'} font-semibold ${statusColorClass}`}>
+                  স্ট্যাটাস: {statusText}
                 </div>
               </div>
 
-              {/* Right: Financial Summary */}
-              <div className={`${landscapeHalf ? 'w-44 text-[10px]' : 'w-64 text-xs'} shrink-0 space-y-1`}>
-                <div className="flex justify-between text-slate-600 px-1.5">
-                  <span>উপ-মোট</span>
-                  <span className="font-mono-num font-medium text-slate-900">
-                    {formatTaka(voucher.subtotal)}
-                  </span>
-                </div>
+              {/* Right: Financial Summary — সর্বমোট, পরিশোধ, বকেয়া */}
+              <div className={`${landscapeHalf ? 'w-44 text-[9.5px]' : 'w-64 text-xs'} shrink-0 space-y-0.5`}>
                 {voucher.discount > 0 && (
-                  <div className="flex justify-between text-slate-600 px-1.5">
-                    <span>ছাড়</span>
-                    <span className="font-mono-num font-medium text-emerald-700">
-                      - {formatTaka(voucher.discount)}
-                    </span>
-                  </div>
+                  <>
+                    <div className="flex justify-between text-slate-600 px-1.5">
+                      <span>উপ-মোট</span>
+                      <span className="font-mono-num font-medium text-slate-900">
+                        {formatTaka(voucher.subtotal)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-slate-600 px-1.5">
+                      <span>ছাড়</span>
+                      <span className="font-mono-num font-medium text-emerald-700">
+                        - {formatTaka(voucher.discount)}
+                      </span>
+                    </div>
+                  </>
                 )}
                 <div
                   className={`${styles.totalBg} flex justify-between items-center px-2 ${
-                    landscapeHalf ? 'py-1.5 text-[11px]' : 'py-2 text-sm'
+                    landscapeHalf ? 'py-1 text-[10.5px]' : 'py-2 text-sm'
                   } font-bold`}
                 >
-                  <span>সর্বমোট বিল</span>
+                  <span>সর্বমোট</span>
                   <span className="font-mono-num">{formatTaka(voucher.grandTotal)}</span>
+                </div>
+                <div
+                  className={`flex justify-between items-center px-2 ${
+                    landscapeHalf ? 'py-0.5 text-[10px]' : 'py-1.5 text-xs'
+                  } border-x border-b border-slate-200 bg-white`}
+                >
+                  <span className="font-semibold text-emerald-800">পরিশোধ</span>
+                  <span className="font-mono-num font-bold text-emerald-800">
+                    {formatTaka(paidAmount)}
+                  </span>
+                </div>
+                <div
+                  className={`flex justify-between items-center px-2 ${
+                    landscapeHalf ? 'py-0.5 text-[10px]' : 'py-1.5 text-xs'
+                  } border-x border-b border-slate-200 ${
+                    dueAmount > 0 ? 'bg-rose-50 text-rose-700' : 'bg-[#F8FAFC] text-slate-700'
+                  } font-bold`}
+                >
+                  <span>বকেয়া</span>
+                  <span className="font-mono-num">{formatTaka(dueAmount)}</span>
                 </div>
               </div>
             </div>
@@ -312,10 +356,10 @@ export const PremiumVoucherSheet: React.FC<PremiumVoucherSheetProps> = ({
           {/* Signatures & Shop Footer */}
           <div
             className={`${
-              landscapeHalf ? 'mt-6 pt-2 text-[9px]' : 'mt-12 pt-3 text-[11px]'
-            } border-t border-slate-200 space-y-2.5`}
+              landscapeHalf ? 'mt-3.5 pt-2 text-[9px]' : 'mt-10 pt-3 text-[11px]'
+            } border-t border-slate-200 space-y-2`}
           >
-            <div className="flex items-end justify-between pt-3">
+            <div className="flex items-end justify-between pt-2.5">
               <div className="text-center">
                 <div className={`${landscapeHalf ? 'w-24' : 'w-28'} border-t border-slate-400 mb-1`} />
                 <span className="text-slate-600">গ্রাহকের স্বাক্ষর</span>

@@ -119,12 +119,15 @@ export const SavedArchive: React.FC<SavedArchiveProps> = ({
                     <th className="py-3 px-4">ভাউচার নং ও তারিখ</th>
                     <th className="py-3 px-4">গ্রাহকের তথ্য</th>
                     <th className="py-3 px-4">সেবা / বিবরণ</th>
-                    <th className="py-3 px-4 text-right">সর্বমোট বিল</th>
+                    <th className="py-3 px-4 text-right">সর্বমোট / পরিশোধ / বকেয়া</th>
                     <th className="py-3 px-4 text-right">অ্যাকশন</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
-                  {filteredVouchers.map((v) => (
+                  {filteredVouchers.map((v) => {
+                    const paid = typeof v.paidAmount === 'number' ? v.paidAmount : v.grandTotal;
+                    const due = typeof v.dueAmount === 'number' ? v.dueAmount : Math.max(0, v.grandTotal - paid);
+                    return (
                     <tr key={v.id} className="hover:bg-slate-50 transition-colors">
                       <td className="py-3 px-4 whitespace-nowrap">
                         <div className="font-mono-num font-semibold text-xs text-[#1E3A8A]">
@@ -146,8 +149,16 @@ export const SavedArchive: React.FC<SavedArchiveProps> = ({
                           .map((i) => `${i.name} (${i.qty})`)
                           .join(', ')}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono-num font-bold text-slate-900 whitespace-nowrap">
-                        {formatTaka(v.grandTotal)}
+                      <td className="py-3 px-4 text-right font-mono-num whitespace-nowrap">
+                        <div className="font-bold text-slate-900">{formatTaka(v.grandTotal)}</div>
+                        <div className="text-[11px] mt-0.5 space-x-2">
+                          <span className="text-emerald-700 font-medium">
+                            পরিশোধ: {formatTaka(paid)}
+                          </span>
+                          <span className={due > 0 ? 'text-rose-700 font-bold' : 'text-slate-500'}>
+                            বকেয়া: {formatTaka(due)}
+                          </span>
+                        </div>
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
@@ -178,7 +189,8 @@ export const SavedArchive: React.FC<SavedArchiveProps> = ({
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

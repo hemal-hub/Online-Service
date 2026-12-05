@@ -1,5 +1,25 @@
 export type ActiveWorkspace = 'voucher' | 'cv-1page' | 'cv-2page' | 'archive';
 
+export type UserAccountStatus = 'active' | 'suspended' | 'pending';
+
+export interface UserAccountProfile {
+  uid: string;
+  fullName: string;
+  shopName: string;
+  photoUrl: string;
+  mobile: string;
+  address: string;
+  email: string;
+  role: 'user';
+  status: UserAccountStatus;
+  voucherCount: number;
+  cvCount: number;
+  adminNote: string;
+  createdAt?: string;
+  updatedAt?: string;
+  authSource?: 'firebase' | 'local';
+}
+
 export type VoucherLayoutMode = 'dual' | 'single';
 export type VoucherTheme = 'executive' | 'classic' | 'minimal';
 export type PaymentMethod = 'নগদ (Cash)' | 'বিকাশ (bKash)' | 'নগদ (Nagad)' | 'রকেট (Rocket)' | 'ব্যাংক (Bank)';
@@ -34,6 +54,8 @@ export interface PremiumVoucher {
   subtotal: number;
   discount: number;
   grandTotal: number;
+  paidAmount: number;
+  dueAmount: number;
   note: string;
   layoutMode: VoucherLayoutMode;
   theme: VoucherTheme;
@@ -126,4 +148,5 @@ export interface CvData {
   declaration: string;
   dateText: string;
   signatureDataUrl: string;
+  signatureScale?: number;
 }

@@ -1,11 +1,13 @@
 import React from 'react';
 import { ActiveWorkspace } from '../types';
-import { Lock } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 
 interface NavbarProps {
+  brandName: string;
+  userPhotoUrl?: string;
   activeWorkspace: ActiveWorkspace;
   onSelectWorkspace: (ws: ActiveWorkspace) => void;
-  onLock: () => void;
+  onSignOut: () => void;
 }
 
 const NAV_ITEMS: Array<{ id: ActiveWorkspace; label: string }> = [
@@ -16,9 +18,11 @@ const NAV_ITEMS: Array<{ id: ActiveWorkspace; label: string }> = [
 ];
 
 export const Navbar: React.FC<NavbarProps> = ({
+  brandName,
+  userPhotoUrl,
   activeWorkspace,
   onSelectWorkspace,
-  onLock,
+  onSignOut,
 }) => {
   return (
     <header className="no-print sticky top-0 z-40 h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between gap-8">
@@ -26,9 +30,10 @@ export const Navbar: React.FC<NavbarProps> = ({
       <button
         type="button"
         onClick={() => onSelectWorkspace('voucher')}
-        className="text-lg font-bold tracking-tight text-[#0F172A] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] rounded"
+        className="text-lg font-extrabold tracking-tight text-[#0B162C] whitespace-nowrap shrink-0 max-w-[240px] truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] rounded"
+        title={brandName}
       >
-        মা বাবা কম্পিউটার
+        {brandName}
       </button>
 
       {/* Zone 2: Clean Single-Line Text Navigation */}
@@ -47,7 +52,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               className={`h-16 flex items-center text-sm font-semibold transition-colors whitespace-nowrap shrink-0 border-b-2 ${
                 isActive
                   ? 'border-[#1E3A8A] text-[#1E3A8A]'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
+                  : 'border-transparent text-slate-600 hover:text-[#0B162C]'
               }`}
             >
               {item.label}
@@ -56,15 +61,23 @@ export const Navbar: React.FC<NavbarProps> = ({
         })}
       </nav>
 
-      {/* Zone 3: Single Primary Action */}
-      <div className="shrink-0">
+      {/* Zone 3: Single Primary Action with User Avatar */}
+      <div className="flex items-center gap-2.5 shrink-0">
+        {userPhotoUrl && (
+          <img
+            src={userPhotoUrl}
+            alt={brandName}
+            referrerPolicy="no-referrer"
+            className="w-8 h-8 rounded-full object-cover border border-slate-200 hidden sm:block"
+          />
+        )}
         <button
           type="button"
-          onClick={onLock}
-          className="px-4 py-2 text-xs font-semibold text-white bg-[#0F172A] hover:bg-slate-800 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
+          onClick={onSignOut}
+          className="px-4 py-2 text-xs font-semibold text-white bg-[#0B162C] hover:bg-[#162849] rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
         >
-          <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-          লক করুন
+          <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+          লগআউট
         </button>
       </div>
     </header>
