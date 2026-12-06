@@ -37,6 +37,15 @@ import {
   sanitizeUserProfilePayload,
   validateRegistrationInput,
 } from './userAuthLogic';
+import {
+  computeOmrColumnChunks,
+  createDefaultOmrConfig,
+  formatOmrQuestionNumber,
+  getOmrDigitLabels,
+  getOmrOptionLabels,
+  getOmrSetLabels,
+  validateOmrConfig,
+} from './omrLogic';
 
 test('computePremiumVoucherTotals calculates subtotal, clamped discount, and grand total', () => {
   const res = computePremiumVoucherTotals(
@@ -350,4 +359,31 @@ test('userAuthLogic validates registration, enforces blueprint payload limits, a
 
   assert.equal(filterAdminUsers(sampleUsers, 'karim', 'all').length, 1);
   assert.equal(filterAdminUsers(sampleUsers, '', 'suspended').length, 1);
+});
+
+test('omrLogic distributes MCQ columns symmetrically, localizes labels, and validates config', () => {
+  const g25 = computeOmrColumnChunks(25);
+  assert.equal(g25.columnCount, 2);
+  assert.equal(g25.columns.flat().length, 25);
+
+  const g50 = computeOmrColumnChunks(50);
+  assert.equal(g50.columnCount, 3);
+  assert.equal(g50.columns.flat().length, 50);
+
+  const g100 = computeOmrColumnChunks(100);
+  assert.equal(g100.columnCount, 4);
+  assert.equal(g100.rowsPerColumn, 25);
+  assert.equal(g100.columns[3][24], 100);
+
+  assert.deepEqual(getOmrOptionLabels('en', 4), ['A', 'B', 'C', 'D']);
+  assert.deepEqual(getOmrOptionLabels('bn', 5), ['ক', 'খ', 'গ', 'ঘ', 'ঙ']);
+  assert.deepEqual(getOmrSetLabels('bn', 3), ['ক', 'খ', 'গ']);
+  assert.equal(getOmrDigitLabels('bn')[0], '০');
+  assert.equal(formatOmrQuestionNumber(7, 'bn', 100), '০০৭');
+  assert.equal(formatOmrQuestionNumber(7, 'en', 50), '07');
+
+  const cfg = createDefaultOmrConfig();
+  assert.equal(validateOmrConfig(cfg), null);
+  assert.ok(validateOmrConfig({ ...cfg, institutionName: '   ' }) !== null);
+  assert.ok(validateOmrConfig({ ...cfg, questionCount: 150 }) !== null);
 });

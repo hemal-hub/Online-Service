@@ -1,4 +1,4 @@
-export type ActiveWorkspace = 'voucher' | 'cv-1page' | 'cv-2page' | 'archive';
+export type ActiveWorkspace = 'voucher' | 'cv-1page' | 'cv-2page' | 'omr' | 'archive';
 
 export type UserAccountStatus = 'active' | 'suspended' | 'pending';
 
@@ -149,4 +149,41 @@ export interface CvData {
   dateText: string;
   signatureDataUrl: string;
   signatureScale?: number;
+}
+
+/* ---------- OMR Sheet Types ---------- */
+
+export type OmrOptionCount = 4 | 5;
+export type OmrLanguageMode = 'en' | 'bn';
+export type OmrColorTheme = 'scanner-pink' | 'classic-black' | 'royal-navy' | 'emerald-green';
+
+export interface OmrSheetConfig {
+  id: string;
+  savedAt?: string;
+  institutionName: string;
+  institutionSubtitle: string;
+  eiinOrCode: string;
+  logoDataUrl: string;
+  showLogo: boolean;
+  examTitle: string;
+  subjectName: string;
+  className: string;
+  examDate: string;
+  durationText: string;
+  fullMarks: string;
+  language: OmrLanguageMode;
+  colorTheme: OmrColorTheme;
+  questionCount: number;
+  optionCount: OmrOptionCount;
+  rollDigits: number;
+  includeRegNo: boolean;
+  regDigits: number;
+  includeSubjectCode: boolean;
+  includeSetCode: boolean;
+  setCodeCount: number;
+  showTimingMarks: boolean;
+  showInstructions: boolean;
+  instructionsText: string;
+  footerLeftLabel: string;
+  footerRightLabel: string;
 }

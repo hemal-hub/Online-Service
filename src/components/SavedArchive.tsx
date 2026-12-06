@@ -1,26 +1,40 @@
 import React, { useMemo, useState } from 'react';
-import { CvData, PremiumVoucher } from '../types';
+import { CvData, OmrSheetConfig, PremiumVoucher } from '../types';
 import { formatDisplayDate, formatTaka } from '../utils/documentLogic';
-import { FileText, Printer, Receipt, Search, Trash2, ExternalLink } from 'lucide-react';
+import {
+  CheckSquare,
+  ExternalLink,
+  FileText,
+  Printer,
+  Receipt,
+  Search,
+  Trash2,
+} from 'lucide-react';
 
 interface SavedArchiveProps {
   vouchers: PremiumVoucher[];
   cvs: CvData[];
+  omrSheets: OmrSheetConfig[];
   onLoadVoucher: (voucher: PremiumVoucher, triggerPrint?: boolean) => void;
   onDeleteVoucher: (id: string) => void;
   onLoadCv: (cv: CvData, triggerPrint?: boolean) => void;
   onDeleteCv: (id: string) => void;
+  onLoadOmr: (omr: OmrSheetConfig, triggerPrint?: boolean) => void;
+  onDeleteOmr: (id: string) => void;
 }
 
 export const SavedArchive: React.FC<SavedArchiveProps> = ({
   vouchers,
   cvs,
+  omrSheets,
   onLoadVoucher,
   onDeleteVoucher,
   onLoadCv,
   onDeleteCv,
+  onLoadOmr,
+  onDeleteOmr,
 }) => {
-  const [section, setSection] = useState<'vouchers' | 'cvs'>('vouchers');
+  const [section, setSection] = useState<'vouchers' | 'cvs' | 'omrs'>('vouchers');
   const [query, setQuery] = useState<string>('');
 
   const filteredVouchers = useMemo(() => {
@@ -45,16 +59,29 @@ export const SavedArchive: React.FC<SavedArchiveProps> = ({
     );
   }, [cvs, query]);
 
+  const filteredOmrs = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return omrSheets;
+    return omrSheets.filter(
+      (o) =>
+        o.institutionName.toLowerCase().includes(q) ||
+        o.examTitle.toLowerCase().includes(q) ||
+        o.subjectName.toLowerCase().includes(q) ||
+        o.className.toLowerCase().includes(q)
+    );
+  }, [omrSheets, query]);
+
   return (
     <div className="no-print max-w-6xl mx-auto px-6 py-8 space-y-6">
       {/* Header & Controls */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-slate-200">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-            সংরক্ষিত ভাউচার ও সিভি তালিকা
+            সংরক্ষিত ভাউচার, সিভি ও OMR তালিকা
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            মোট {vouchers.length} টি ভাউচার · {cvs.length} টি সিভি সংরক্ষিত আছে
+            মোট {vouchers.length} টি ভাউচার · {cvs.length} টি সিভি · {omrSheets.length} টি OMR শীট
+            সংরক্ষিত আছে
           </p>
         </div>
 
@@ -70,7 +97,7 @@ export const SavedArchive: React.FC<SavedArchiveProps> = ({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              প্রিমিয়াম ভাউচার ({vouchers.length})
+              ভাউচার ({vouchers.length})
             </button>
             <button
               type="button"
@@ -81,7 +108,18 @@ export const SavedArchive: React.FC<SavedArchiveProps> = ({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              সংরক্ষিত সিভি ({cvs.length})
+              সিভি ({cvs.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSection('omrs')}
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                section === 'omrs'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              OMR শীট ({omrSheets.length})
             </button>
           </div>
 
@@ -277,6 +315,84 @@ export const SavedArchive: React.FC<SavedArchiveProps> = ({
                             type="button"
                             onClick={() => onDeleteCv(c.id)}
                             aria-label={`${c.fullName} এর সিভি মুছুন`}
+                            className="p-1.5 text-slate-400 hover:text-rose-600"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* OMR Sheets Table */}
+      {section === 'omrs' && (
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          {filteredOmrs.length === 0 ? (
+            <div className="p-12 text-center space-y-2">
+              <CheckSquare className="w-8 h-8 text-slate-300 mx-auto" aria-hidden="true" />
+              <p className="text-sm font-medium text-slate-600">কোনো সংরক্ষিত OMR শীট পাওয়া যায়নি।</p>
+              <p className="text-xs text-slate-400">
+                OMR Sheet ট্যাব থেকে স্কুল বা প্রতিষ্ঠানের OMR তৈরি করে সংরক্ষণ করলে এখানে দেখাবে।
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="bg-[#F8FAFC] border-b border-slate-200 text-xs font-semibold text-slate-600">
+                    <th className="py-3 px-4">প্রতিষ্ঠানের নাম</th>
+                    <th className="py-3 px-4">পরীক্ষা ও বিষয়</th>
+                    <th className="py-3 px-4">প্রশ্ন ও ভাষা</th>
+                    <th className="py-3 px-4 text-right">অ্যাকশন</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {filteredOmrs.map((o) => (
+                    <tr key={o.id} className="hover:bg-slate-50 transition-colors">
+                      <td className="py-3 px-4">
+                        <div className="font-semibold text-slate-900">{o.institutionName}</div>
+                        <div className="text-xs text-slate-500">
+                          {o.className} {o.eiinOrCode ? `· ${o.eiinOrCode}` : ''}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-xs text-slate-600">
+                        <div className="font-semibold text-slate-800">{o.examTitle}</div>
+                        <div className="text-slate-500">
+                          {o.subjectName} · {formatDisplayDate(o.examDate)}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-xs font-mono-num text-slate-700 whitespace-nowrap">
+                        {o.questionCount} প্রশ্ন ({o.optionCount} অপশন) ·{' '}
+                        {o.language === 'bn' ? 'বাংলা' : 'English'}
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onLoadOmr(o, false)}
+                            className="px-2.5 py-1.5 rounded-md border border-slate-200 hover:bg-slate-100 text-xs font-medium text-slate-700 inline-flex items-center gap-1"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            সম্পাদনা
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onLoadOmr(o, true)}
+                            className="px-2.5 py-1.5 rounded-md bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            প্রিন্ট
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteOmr(o.id)}
+                            aria-label={`${o.institutionName} OMR শীট মুছুন`}
                             className="p-1.5 text-slate-400 hover:text-rose-600"
                           >
                             <Trash2 className="w-4 h-4" />

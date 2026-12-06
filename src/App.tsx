@@ -7,6 +7,7 @@ import {
   ActiveWorkspace,
   CvData,
   CvPageMode,
+  OmrSheetConfig,
   PremiumVoucher,
   ServicePreset,
   ShopProfile,
@@ -19,6 +20,7 @@ import {
   generateVoucherNumber,
   getLocalIsoDate,
 } from './utils/documentLogic';
+import { createDefaultOmrConfig } from './utils/omrLogic';
 import {
   applyPrintOrientation,
   downloadPrintableHtml,
@@ -28,10 +30,12 @@ import {
 import {
   clearLegacyMaBabaStorage,
   loadSavedCvs,
+  loadSavedOmrSheets,
   loadSavedVouchers,
   loadServicePresets,
   loadShopProfile,
   persistSavedCvs,
+  persistSavedOmrSheets,
   persistSavedVouchers,
   persistServicePresets,
   persistShopProfile,
@@ -50,6 +54,8 @@ import { PremiumVoucherStudio } from './components/PremiumVoucherStudio';
 import { PremiumVoucherSheet } from './components/PremiumVoucherSheet';
 import { CvStudio } from './components/CvStudio';
 import { CvDocumentSheet } from './components/CvDocumentSheet';
+import { OmrStudio } from './components/OmrStudio';
+import { OmrDocumentSheet } from './components/OmrDocumentSheet';
 import { SavedArchive } from './components/SavedArchive';
 import { ArrowLeft, Download, Printer, ShieldCheck, X } from 'lucide-react';
 
@@ -104,10 +110,12 @@ export default function App() {
   const [presets, setPresets] = useState<ServicePreset[]>(() => [...DEFAULT_SERVICE_PRESETS]);
   const [savedVouchers, setSavedVouchers] = useState<PremiumVoucher[]>([]);
   const [savedCvs, setSavedCvs] = useState<CvData[]>([]);
+  const [savedOmrSheets, setSavedOmrSheets] = useState<OmrSheetConfig[]>([]);
   const [draftVoucher, setDraftVoucher] = useState<PremiumVoucher>(() => createFreshVoucher());
   const [draftCv, setDraftCv] = useState<CvData>(() => ({ ...DEFAULT_CV_DATA }));
+  const [draftOmr, setDraftOmr] = useState<OmrSheetConfig>(() => createDefaultOmrConfig());
 
-  const [printTarget, setPrintTarget] = useState<'voucher' | 'cv'>('voucher');
+  const [printTarget, setPrintTarget] = useState<'voucher' | 'cv' | 'omr'>('voucher');
   const [printHelperOpen, setPrintHelperOpen] = useState<boolean>(false);
 
   const handleCompleteSplash = useCallback(() => {
@@ -149,8 +157,10 @@ export default function App() {
       setPresets(loadServicePresets(user.uid));
       setSavedVouchers(loadSavedVouchers(user.uid));
       setSavedCvs(loadSavedCvs(user.uid));
+      setSavedOmrSheets(loadSavedOmrSheets(user.uid));
       setDraftVoucher(createFreshVoucher());
       setDraftCv({ ...DEFAULT_CV_DATA });
+      setDraftOmr(createDefaultOmrConfig());
       setActiveWorkspace('voucher');
       setPrintTarget('voucher');
       if (fromAdminInspect) {
@@ -183,6 +193,7 @@ export default function App() {
           setPresets(loadServicePresets(profile.uid));
           setSavedVouchers(loadSavedVouchers(profile.uid));
           setSavedCvs(loadSavedCvs(profile.uid));
+          setSavedOmrSheets(loadSavedOmrSheets(profile.uid));
           return profile;
         });
       } catch {
@@ -212,6 +223,11 @@ export default function App() {
     if (!currentUser) return;
     persistSavedCvs(savedCvs, activeUid);
   }, [savedCvs, activeUid, currentUser]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    persistSavedOmrSheets(savedOmrSheets, activeUid);
+  }, [savedOmrSheets, activeUid, currentUser]);
 
   // Keep @page orientation synced with active printable document
   const currentOrientation: PrintOrientation =
@@ -259,6 +275,16 @@ export default function App() {
         }).catch(() => {});
       }
       return nextList;
+    });
+  };
+
+  const handleSaveOmr = (omr: OmrSheetConfig) => {
+    setSavedOmrSheets((prev) => {
+      const idx = prev.findIndex((item) => item.id === omr.id);
+      if (idx !== -1) {
+        return prev.map((item, i) => (i === idx ? omr : item));
+      }
+      return [omr, ...prev];
     });
   };
 
@@ -337,6 +363,30 @@ export default function App() {
     );
   };
 
+  const handlePrintOmr = (targetOmr: OmrSheetConfig = draftOmr) => {
+    flushSync(() => {
+      if (targetOmr !== draftOmr) {
+        setDraftOmr(targetOmr);
+      }
+      setPrintTarget('omr');
+    });
+    executePrint('portrait');
+  };
+
+  const handleDownloadOmrPrintFile = () => {
+    flushSync(() => {
+      setPrintTarget('omr');
+    });
+    applyPrintOrientation('portrait');
+    const safeInst = (draftOmr.institutionName || 'School').trim().replace(/\s+/g, '_');
+    downloadPrintableHtml(
+      '#mbc-print-sheet-root',
+      `OMR_${safeInst}_${draftOmr.questionCount}Q`,
+      `OMR Sheet — ${draftOmr.institutionName}`,
+      'portrait'
+    );
+  };
+
   const handleLoadVoucherFromArchive = (voucher: PremiumVoucher, triggerPrint = false) => {
     if (triggerPrint) {
       flushSync(() => {
@@ -367,6 +417,21 @@ export default function App() {
     setPrintTarget('cv');
   };
 
+  const handleLoadOmrFromArchive = (omr: OmrSheetConfig, triggerPrint = false) => {
+    if (triggerPrint) {
+      flushSync(() => {
+        setDraftOmr(omr);
+        setActiveWorkspace('omr');
+        setPrintTarget('omr');
+      });
+      executePrint('portrait');
+      return;
+    }
+    setDraftOmr(omr);
+    setActiveWorkspace('omr');
+    setPrintTarget('omr');
+  };
+
   const handleSelectWorkspace = (ws: ActiveWorkspace) => {
     setActiveWorkspace(ws);
     if (ws === 'cv-1page') {
@@ -375,6 +440,8 @@ export default function App() {
     } else if (ws === 'cv-2page') {
       setDraftCv((prev) => ({ ...prev, pageMode: '2-page' }));
       setPrintTarget('cv');
+    } else if (ws === 'omr') {
+      setPrintTarget('omr');
     } else if (ws === 'voucher') {
       setPrintTarget('voucher');
     }
@@ -460,10 +527,21 @@ export default function App() {
                 />
               )}
 
+              {activeWorkspace === 'omr' && (
+                <OmrStudio
+                  config={draftOmr}
+                  onChangeConfig={setDraftOmr}
+                  onSaveOmr={handleSaveOmr}
+                  onPrint={() => handlePrintOmr(draftOmr)}
+                  onDownloadPrintFile={handleDownloadOmrPrintFile}
+                />
+              )}
+
               {activeWorkspace === 'archive' && (
                 <SavedArchive
                   vouchers={savedVouchers}
                   cvs={savedCvs}
+                  omrSheets={savedOmrSheets}
                   onLoadVoucher={handleLoadVoucherFromArchive}
                   onDeleteVoucher={(id) =>
                     setSavedVouchers((prev) => prev.filter((item) => item.id !== id))
@@ -471,6 +549,10 @@ export default function App() {
                   onLoadCv={handleLoadCvFromArchive}
                   onDeleteCv={(id) =>
                     setSavedCvs((prev) => prev.filter((item) => item.id !== id))
+                  }
+                  onLoadOmr={handleLoadOmrFromArchive}
+                  onDeleteOmr={(id) =>
+                    setSavedOmrSheets((prev) => prev.filter((item) => item.id !== id))
                   }
                 />
               )}
@@ -536,6 +618,8 @@ export default function App() {
                     onClick={() => {
                       if (printTarget === 'voucher') {
                         handleDownloadVoucherPrintFile();
+                      } else if (printTarget === 'omr') {
+                        handleDownloadOmrPrintFile();
                       } else {
                         handleDownloadCvPrintFile(currentCvPageMode);
                       }
@@ -555,6 +639,8 @@ export default function App() {
           <div id="mbc-print-sheet-root" className="hidden print:block print-only-container">
             {printTarget === 'voucher' ? (
               <PremiumVoucherSheet voucher={draftVoucher} shop={shop} isPrintMode />
+            ) : printTarget === 'omr' ? (
+              <OmrDocumentSheet config={draftOmr} isPrintMode />
             ) : (
               <CvDocumentSheet cv={{ ...draftCv, pageMode: draftCv.pageMode }} isPrintMode />
             )}

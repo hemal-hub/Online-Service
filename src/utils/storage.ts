@@ -1,4 +1,4 @@
-import { CvData, PremiumVoucher, ServicePreset, ShopProfile } from '../types';
+import { CvData, OmrSheetConfig, PremiumVoucher, ServicePreset, ShopProfile } from '../types';
 import { DEFAULT_SERVICE_PRESETS, DEFAULT_SHOP_PROFILE } from './documentLogic';
 
 function keysForUser(uid: string) {
@@ -6,6 +6,7 @@ function keysForUser(uid: string) {
   return {
     VOUCHERS: `hos_vouchers_${safe}`,
     CVS: `hos_cvs_${safe}`,
+    OMRS: `hos_omrs_${safe}`,
     SHOP: `hos_shop_${safe}`,
     PRESETS: `hos_presets_${safe}`,
   };
@@ -123,5 +124,26 @@ export function persistServicePresets(presets: ServicePreset[], uid: string): vo
     localStorage.setItem(KEYS.PRESETS, JSON.stringify(presets));
   } catch {
     // ignore
+  }
+}
+
+export function loadSavedOmrSheets(uid: string): OmrSheetConfig[] {
+  const KEYS = keysForUser(uid);
+  try {
+    const raw = localStorage.getItem(KEYS.OMRS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function persistSavedOmrSheets(list: OmrSheetConfig[], uid: string): void {
+  const KEYS = keysForUser(uid);
+  try {
+    localStorage.setItem(KEYS.OMRS, JSON.stringify(list));
+  } catch {
+    // ignore storage quota errors
   }
 }

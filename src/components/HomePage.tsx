@@ -402,11 +402,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-                  <span>A4 ল্যান্ডস্কেপ ২ কপি প্রিন্ট</span>
+                  <span>A4 ল্যান্ডস্কেপ ২ কপি ভাউচার</span>
                   <span aria-hidden="true">·</span>
                   <span>১ ও ২ পাতার ৬টি সিভি ডিজাইন</span>
                   <span aria-hidden="true">·</span>
-                  <span>ডিজিটাল স্বাক্ষর ও ৬৪ জেলা ঠিকানা</span>
+                  <span>স্কুল-কলেজের A4 OMR Sheet</span>
                 </div>
               </div>
             </div>
@@ -486,10 +486,10 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           </div>
 
-          {/* 3-Column Hairline-Divided Capability Strip */}
+          {/* 4-Column Hairline-Divided Capability Strip */}
           <div
             id="capabilities"
-            className="grid grid-cols-1 md:grid-cols-3 border-t border-slate-200 pt-8 gap-8"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-slate-200 pt-8 gap-8"
           >
             <div className="space-y-1.5">
               <div className="text-xs font-mono-num font-bold text-[#1E3A8A]">01</div>
@@ -514,6 +514,14 @@ export const HomePage: React.FC<HomePageProps> = ({
               <p className="text-xs text-slate-600 leading-relaxed">
                 ১ পাতা ও ২ পাতার গ্রাফিক ডিজাইনার মানের সিভি, ৬৪ জেলার ঠিকানা ও ডিজিটাল স্বাক্ষর
                 আপলোড।
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-xs font-mono-num font-bold text-[#1E3A8A]">04</div>
+              <h2 className="text-sm font-bold text-[#0B162C]">স্কুল ও প্রতিষ্ঠানের OMR Sheet</h2>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                স্কুল বা কলেজের লোগো, রোল-রেজিঃ ও সেট কোড বাবলসহ ১০ থেকে ১০০ প্রশ্নের A4 OMR উত্তরপত্র।
               </p>
             </div>
           </div>

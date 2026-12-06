@@ -20,10 +20,15 @@ const localConfigModules = import.meta.glob<
 const firstLocalModule = Object.values(localConfigModules)[0];
 const localConfig: FirebaseAppletConfig = firstLocalModule?.default ?? firstLocalModule ?? {};
 
+const rawProjectId = localConfig.projectId || import.meta.env.VITE_FIREBASE_PROJECT_ID || '';
+
 const resolvedConfig = {
   apiKey: localConfig.apiKey || import.meta.env.VITE_FIREBASE_API_KEY || '',
-  authDomain: localConfig.authDomain || import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || '',
-  projectId: localConfig.projectId || import.meta.env.VITE_FIREBASE_PROJECT_ID || '',
+  authDomain:
+    localConfig.authDomain ||
+    import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ||
+    (rawProjectId ? `${rawProjectId}.firebaseapp.com` : ''),
+  projectId: rawProjectId,
   storageBucket: localConfig.storageBucket || import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || '',
   messagingSenderId:
     localConfig.messagingSenderId || import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '',
