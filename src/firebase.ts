@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import { doc, getDocFromServer, getFirestore, initializeFirestore } from 'firebase/firestore';
 
 interface FirebaseAppletConfig {
   projectId?: string;
@@ -61,10 +61,21 @@ const app = initializeApp(
       }
 );
 
-export const db =
-  IS_FIREBASE_CONFIGURED && resolvedConfig.firestoreDatabaseId !== '(default)'
-    ? getFirestore(app, resolvedConfig.firestoreDatabaseId)
-    : getFirestore(app);
+export const db = (() => {
+  const customDatabaseId =
+    IS_FIREBASE_CONFIGURED && resolvedConfig.firestoreDatabaseId !== '(default)'
+      ? resolvedConfig.firestoreDatabaseId
+      : undefined;
+  try {
+    return initializeFirestore(
+      app,
+      { experimentalAutoDetectLongPolling: true },
+      customDatabaseId
+    );
+  } catch {
+    return customDatabaseId ? getFirestore(app, customDatabaseId) : getFirestore(app);
+  }
+})();
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });

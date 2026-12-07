@@ -96,9 +96,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       }
       setUsers(list.filter((u) => u.uid !== 'ma-baba-computer'));
     } catch (err) {
-      setDirectoryError(
-        err instanceof Error ? err.message : 'ইউজার তালিকা লোড করতে সমস্যা হয়েছে।'
-      );
+      setDirectoryError(mapFirebaseAuthError(err).message);
     } finally {
       setLoadingUsers(false);
     }

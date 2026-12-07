@@ -6,6 +6,7 @@ import {
   createUserProfileInFirestore,
   fetchUserProfile,
   getFirebaseAuthProvidersConsoleUrl,
+  getFirestoreConsoleUrl,
   mapFirebaseAuthError,
   registerWithEmailAndPassword,
   signInWithEmailAndPasswordAuth,
@@ -60,6 +61,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState('');
   const [needsEmailProvider, setNeedsEmailProvider] = useState(false);
+  const [needsFirestoreSetup, setNeedsFirestoreSetup] = useState(false);
   const [infoNotice, setInfoNotice] = useState('');
 
   const [heroImgFailed, setHeroImgFailed] = useState(false);
@@ -69,6 +71,7 @@ export const HomePage: React.FC<HomePageProps> = ({
     setFormError('');
     setInfoNotice('');
     setNeedsEmailProvider(false);
+    setNeedsFirestoreSetup(false);
     const el = document.getElementById('auth-portal');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -98,6 +101,7 @@ export const HomePage: React.FC<HomePageProps> = ({
     setFormError('');
     setInfoNotice('');
     setNeedsEmailProvider(false);
+    setNeedsFirestoreSetup(false);
 
     const validationErr = validateRegistrationInput(
       { fullName, shopName, mobile, address, email, password, photoUrl },
@@ -162,6 +166,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       const mapped = mapFirebaseAuthError(err);
       setFormError(mapped.message);
       setNeedsEmailProvider(Boolean(mapped.needsEmailProviderEnable));
+      setNeedsFirestoreSetup(Boolean(mapped.needsFirestoreSetup));
     } finally {
       setBusy(false);
     }
@@ -171,6 +176,7 @@ export const HomePage: React.FC<HomePageProps> = ({
     setFormError('');
     setInfoNotice('');
     setNeedsEmailProvider(false);
+    setNeedsFirestoreSetup(false);
     setBusy(true);
     try {
       const fbUser = await signInWithGooglePopup();
@@ -216,6 +222,7 @@ export const HomePage: React.FC<HomePageProps> = ({
     } catch (err) {
       const mapped = mapFirebaseAuthError(err);
       setFormError(mapped.message);
+      setNeedsFirestoreSetup(Boolean(mapped.needsFirestoreSetup));
     } finally {
       setBusy(false);
     }
@@ -226,6 +233,7 @@ export const HomePage: React.FC<HomePageProps> = ({
     setFormError('');
     setInfoNotice('');
     setNeedsEmailProvider(false);
+    setNeedsFirestoreSetup(false);
 
     if (!loginEmail.trim() || !loginPassword.trim()) {
       setFormError('অনুগ্রহ করে ইমেইল এবং পাসওয়ার্ড উভয়ই লিখুন।');
@@ -286,13 +294,14 @@ export const HomePage: React.FC<HomePageProps> = ({
       const mapped = mapFirebaseAuthError(err);
       setFormError(mapped.message);
       setNeedsEmailProvider(Boolean(mapped.needsEmailProviderEnable));
+      setNeedsFirestoreSetup(Boolean(mapped.needsFirestoreSetup));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="no-print min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col">
+    <div className="no-print min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col overflow-x-hidden">
       {/* Strictly 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-xs border-b border-slate-200 px-6 lg:px-10">
         <div className="max-w-[1400px] mx-auto h-full flex items-center justify-between gap-8">
@@ -622,18 +631,29 @@ export const HomePage: React.FC<HomePageProps> = ({
             {formError && (
               <div
                 role="alert"
-                className="p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium space-y-2"
+                className="p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium space-y-2 break-words overflow-hidden"
               >
-                <p>{formError}</p>
+                <p className="break-words">{formError}</p>
                 {needsEmailProvider && (
                   <a
                     href={getFirebaseAuthProvidersConsoleUrl()}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-[#1E3A8A] underline"
+                    className="inline-flex items-center gap-1 font-semibold text-[#1E3A8A] underline break-all"
                   >
                     Firebase Console → Email/Password চালু করুন
-                    <ExternalLink className="w-3 h-3" />
+                    <ExternalLink className="w-3 h-3 shrink-0" />
+                  </a>
+                )}
+                {needsFirestoreSetup && (
+                  <a
+                    href={getFirestoreConsoleUrl()}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-[#1E3A8A] underline break-all"
+                  >
+                    Firebase Console → Firestore Database চেক/তৈরি করুন
+                    <ExternalLink className="w-3 h-3 shrink-0" />
                   </a>
                 )}
               </div>

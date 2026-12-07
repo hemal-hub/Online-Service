@@ -34,6 +34,7 @@ import {
   computeAdminStats,
   filterAdminUsers,
   isAdminRoutePath,
+  parseFirebaseAuthOrFirestoreError,
   sanitizeUserProfilePayload,
   validateRegistrationInput,
 } from './userAuthLogic';
@@ -386,4 +387,29 @@ test('omrLogic distributes MCQ columns symmetrically, localizes labels, and vali
   assert.equal(validateOmrConfig(cfg), null);
   assert.ok(validateOmrConfig({ ...cfg, institutionName: '   ' }) !== null);
   assert.ok(validateOmrConfig({ ...cfg, questionCount: 150 }) !== null);
+});
+
+test('parseFirebaseAuthOrFirestoreError translates raw Firestore offline & permission JSON into Bengali', () => {
+  const offlineErr = new Error(
+    JSON.stringify({
+      error: 'Failed to get document because the client is offline.',
+      operationType: 'get',
+      path: 'users/abc',
+    })
+  );
+  const mappedOffline = parseFirebaseAuthOrFirestoreError(offlineErr, true, 'online-service');
+  assert.equal(mappedOffline.needsFirestoreSetup, true);
+  assert.equal(mappedOffline.message.includes('{'), false);
+  assert.ok(mappedOffline.message.includes('online-service'));
+
+  const permErr = new Error(
+    JSON.stringify({
+      error: 'Missing or insufficient permissions.',
+      operationType: 'get',
+      path: 'users/abc',
+    })
+  );
+  const mappedPerm = parseFirebaseAuthOrFirestoreError(permErr, true, 'online-service');
+  assert.equal(mappedPerm.needsFirestoreSetup, true);
+  assert.ok(mappedPerm.message.includes('Rules'));
 });

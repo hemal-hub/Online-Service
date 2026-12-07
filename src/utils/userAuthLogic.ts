@@ -170,3 +170,108 @@ export function computeAdminStats(users: UserAccountProfile[]): AdminUserStats {
     { total: 0, active: 0, suspended: 0, pending: 0, totalVouchers: 0, totalCvs: 0 }
   );
 }
+
+export function extractInnerFirebaseErrorText(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error ?? '');
+  if (raw.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(raw) as { error?: unknown };
+      if (typeof parsed.error === 'string' && parsed.error.trim()) {
+        return parsed.error;
+      }
+    } catch {
+      // ignore invalid JSON
+    }
+  }
+  return raw;
+}
+
+export function parseFirebaseAuthOrFirestoreError(
+  error: unknown,
+  isFirebaseConfigured: boolean,
+  projectId: string
+): {
+  message: string;
+  needsEmailProviderEnable?: boolean;
+  needsFirestoreSetup?: boolean;
+} {
+  if (!isFirebaseConfigured) {
+    return {
+      message:
+        'Vercel-এ Firebase Environment Variables (VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_APP_ID) এখনো যুক্ত করা হয়নি। Vercel Project Settings → Environment Variables-এ এগুলো সেট করে রি-ডিপ্লয় করুন।',
+    };
+  }
+
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code)
+      : '';
+  const innerMessage = extractInnerFirebaseErrorText(error);
+  const lowerMsg = innerMessage.toLowerCase();
+
+  if (
+    code === 'unavailable' ||
+    lowerMsg.includes('client is offline') ||
+    lowerMsg.includes('failed to get document') ||
+    lowerMsg.includes('does not exist') ||
+    lowerMsg.includes('not_found')
+  ) {
+    return {
+      message: `Firestore Database-এর সাথে সংযোগ করা যাচ্ছে না (${projectId})। আপনার Firebase Console → Databases & Storage → Firestore Database-এ গিয়ে Database তৈরি করা আছে কিনা নিশ্চিত করুন।`,
+      needsFirestoreSetup: true,
+    };
+  }
+
+  if (
+    code === 'permission-denied' ||
+    lowerMsg.includes('missing or insufficient permissions') ||
+    lowerMsg.includes('permission-denied')
+  ) {
+    return {
+      message: `Firestore Security Rules অনুমতি দিচ্ছে না (${projectId})। Firebase Console → Firestore Database → Rules-এ গিয়ে প্রজেক্টের firestore.rules নিয়মগুলো Publish করুন।`,
+      needsFirestoreSetup: true,
+    };
+  }
+
+  if (code === 'auth/unauthorized-domain') {
+    return {
+      message:
+        'এই ডোমেইনটি Firebase Console-এ অনুমোদিত নয়। Firebase Console → Authentication → Settings → Authorized domains-এ আপনার Vercel ডোমেইনটি যুক্ত করুন।',
+    };
+  }
+  if (code === 'auth/operation-not-allowed') {
+    return {
+      message:
+        'Firebase Console-এ Email/Password সাইন-ইন এখনো চালু করা হয়নি। নিচের লিংকে ক্লিক করে Email/Password চালু করুন, অথবা এখনই Google দিয়ে অ্যাকাউন্ট তৈরি/লগইন করুন।',
+      needsEmailProviderEnable: true,
+    };
+  }
+  if (code === 'auth/email-already-in-use') {
+    return { message: 'এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট খোলা আছে। অনুগ্রহ করে লগইন করুন।' };
+  }
+  if (code === 'auth/invalid-email') {
+    return { message: 'ইমেইল ঠিকানাটি সঠিক নয়।' };
+  }
+  if (code === 'auth/weak-password') {
+    return { message: 'পাসওয়ার্ডটি দুর্বল—কমপক্ষে ৬ অক্ষরের শক্তিশালী পাসওয়ার্ড দিন।' };
+  }
+  if (
+    code === 'auth/invalid-credential' ||
+    code === 'auth/wrong-password' ||
+    code === 'auth/user-not-found'
+  ) {
+    return { message: 'ইমেইল অথবা পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।' };
+  }
+  if (code === 'auth/popup-closed-by-user') {
+    return { message: 'সাইন-ইন পপআপ বন্ধ করা হয়েছে। আবার চেষ্টা করুন।' };
+  }
+  if (code === 'auth/popup-blocked') {
+    return { message: 'ব্রাউজার পপআপ ব্লক করেছে। পপআপ অনুমতি দিয়ে আবার চেষ্টা করুন।' };
+  }
+  return {
+    message:
+      innerMessage && !innerMessage.startsWith('{')
+        ? innerMessage
+        : 'লগইন বা রেজিস্ট্রেশনে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।',
+  };
+}

@@ -31,7 +31,10 @@ import {
   OperationType,
 } from '../firebase';
 import { UserAccountProfile, UserAccountStatus } from '../types';
-import { sanitizeUserProfilePayload } from './userAuthLogic';
+import {
+  parseFirebaseAuthOrFirestoreError,
+  sanitizeUserProfilePayload,
+} from './userAuthLogic';
 
 function formatTimestamp(ts: unknown): string {
   if (ts instanceof Timestamp) {
@@ -66,6 +69,10 @@ function docToUserProfile(data: Record<string, unknown>, id: string): UserAccoun
 
 export function getFirebaseAuthProvidersConsoleUrl(): string {
   return `https://console.firebase.google.com/project/${FIREBASE_PROJECT_ID}/authentication/providers`;
+}
+
+export function getFirestoreConsoleUrl(): string {
+  return `https://console.firebase.google.com/project/${FIREBASE_PROJECT_ID}/firestore`;
 }
 
 /**
@@ -237,58 +244,7 @@ export async function signOutFirebaseAuth(): Promise<void> {
 export function mapFirebaseAuthError(error: unknown): {
   message: string;
   needsEmailProviderEnable?: boolean;
+  needsFirestoreSetup?: boolean;
 } {
-  if (!IS_FIREBASE_CONFIGURED) {
-    return {
-      message:
-        'Vercel-এ Firebase Environment Variables (VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_APP_ID) এখনো যুক্ত করা হয়নি। Vercel Project Settings → Environment Variables-এ এগুলো সেট করে রি-ডিপ্লয় করুন।',
-    };
-  }
-
-  const code =
-    typeof error === 'object' && error !== null && 'code' in error
-      ? String((error as { code?: unknown }).code)
-      : '';
-
-  if (code === 'auth/unauthorized-domain') {
-    return {
-      message:
-        'এই ডোমেইনটি Firebase Console-এ অনুমোদিত নয়। Firebase Console → Authentication → Settings → Authorized domains-এ আপনার Vercel ডোমেইনটি যুক্ত করুন।',
-    };
-  }
-  if (code === 'auth/operation-not-allowed') {
-    return {
-      message:
-        'Firebase Console-এ Email/Password সাইন-ইন এখনো চালু করা হয়নি। নিচের লিংকে ক্লিক করে Email/Password চালু করুন, অথবা এখনই Google দিয়ে অ্যাকাউন্ট তৈরি/লগইন করুন।',
-      needsEmailProviderEnable: true,
-    };
-  }
-  if (code === 'auth/email-already-in-use') {
-    return { message: 'এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট খোলা আছে। অনুগ্রহ করে লগইন করুন।' };
-  }
-  if (code === 'auth/invalid-email') {
-    return { message: 'ইমেইল ঠিকানাটি সঠিক নয়।' };
-  }
-  if (code === 'auth/weak-password') {
-    return { message: 'পাসওয়ার্ডটি দুর্বল—কমপক্ষে ৬ অক্ষরের শক্তিশালী পাসওয়ার্ড দিন।' };
-  }
-  if (
-    code === 'auth/invalid-credential' ||
-    code === 'auth/wrong-password' ||
-    code === 'auth/user-not-found'
-  ) {
-    return { message: 'ইমেইল অথবা পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।' };
-  }
-  if (code === 'auth/popup-closed-by-user') {
-    return { message: 'সাইন-ইন পপআপ বন্ধ করা হয়েছে। আবার চেষ্টা করুন।' };
-  }
-  if (code === 'auth/popup-blocked') {
-    return { message: 'ব্রাউজার পপআপ ব্লক করেছে। পপআপ অনুমতি দিয়ে আবার চেষ্টা করুন।' };
-  }
-  return {
-    message:
-      error instanceof Error
-        ? error.message
-        : 'লগইন বা রেজিস্ট্রেশনে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।',
-  };
+  return parseFirebaseAuthOrFirestoreError(error, IS_FIREBASE_CONFIGURED, FIREBASE_PROJECT_ID);
 }
