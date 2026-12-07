@@ -358,6 +358,15 @@ export const OmrDocumentSheet: React.FC<OmrDocumentSheetProps> = ({
         >
           {renderCornerMarks()}
 
+          {config.showLogo && config.logoDataUrl && (
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.06]"
+            >
+              <img src={config.logoDataUrl} alt="" className="w-[300px] h-[300px] object-contain" />
+            </div>
+          )}
+
           {/* Left Optical Vertical Timing Track (Exact Match to Photo 1) */}
           {config.showTimingMarks && (
             <div
@@ -650,6 +659,15 @@ export const OmrDocumentSheet: React.FC<OmrDocumentSheetProps> = ({
           style={{ padding: '8mm 8mm 7mm 8mm' }}
         >
           {renderCornerMarks()}
+
+          {config.showLogo && config.logoDataUrl && (
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.06]"
+            >
+              <img src={config.logoDataUrl} alt="" className="w-[300px] h-[300px] object-contain" />
+            </div>
+          )}
 
           <div className="w-full h-full flex flex-col justify-between">
             {/* UPPER HALF: Exact Match to Photo 2 (Board Written Answer Top Sheet) */}

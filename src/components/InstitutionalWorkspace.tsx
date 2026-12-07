@@ -584,7 +584,7 @@ export const InstitutionalWorkspace: React.FC<InstitutionalWorkspaceProps> = ({
                     type="button"
                     onClick={() => onChangeAdmission({ ...admission, design: d.id })}
                     title={d.subtitle}
-                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap ${
                       admission.design === d.id
                         ? 'bg-[#1E3A8A] text-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -614,8 +614,8 @@ export const InstitutionalWorkspace: React.FC<InstitutionalWorkspaceProps> = ({
               </div>
             </div>
 
-            <div className="flex-1 overflow-auto p-4 lg:p-6 flex justify-center items-start">
-              <div className="origin-top scale-[0.58] sm:scale-[0.60] 2xl:scale-[0.82] transition-transform">
+            <div className="flex-1 overflow-auto p-3 lg:p-4 flex justify-center items-start">
+              <div className="origin-top scale-[0.54] sm:scale-[0.55] 2xl:scale-[0.78]">
                 <AdmissionDocumentSheet data={admission} />
               </div>
             </div>
@@ -661,6 +661,45 @@ export const InstitutionalWorkspace: React.FC<InstitutionalWorkspaceProps> = ({
 
             <div className="space-y-3 pb-4 border-b border-slate-200">
               <h2 className="text-sm font-semibold text-slate-900">১. প্রতিষ্ঠান ও রশিদ তথ্য</h2>
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-lg border border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center shrink-0">
+                  {receipt.logoDataUrl ? (
+                    <img
+                      src={receipt.logoDataUrl}
+                      alt="লোগো"
+                      className="w-full h-full object-contain p-0.5"
+                    />
+                  ) : (
+                    <span className="text-[10px] font-bold text-slate-400">LOGO</span>
+                  )}
+                </div>
+                <label
+                  htmlFor="rec-logo-up"
+                  className="cursor-pointer flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700 flex items-center justify-center gap-1.5"
+                >
+                  <ImagePlus className="w-3.5 h-3.5 text-[#1E3A8A]" />
+                  {receipt.logoDataUrl ? 'লোগো পরিবর্তন (বামপাশে + জলছাপ)' : 'প্রতিষ্ঠান লোগো আপলোড'}
+                </label>
+                <input
+                  id="rec-logo-up"
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) =>
+                    handleUploadImage(e, (url) => onChangeReceipt({ ...receipt, logoDataUrl: url }))
+                  }
+                  className="sr-only"
+                />
+                {receipt.logoDataUrl && (
+                  <button
+                    type="button"
+                    onClick={() => onChangeReceipt({ ...receipt, logoDataUrl: '' })}
+                    aria-label="রশিদ লোগো মুছুন"
+                    className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
               <input
                 type="text"
                 placeholder="প্রতিষ্ঠানের নাম *"
@@ -838,8 +877,8 @@ export const InstitutionalWorkspace: React.FC<InstitutionalWorkspaceProps> = ({
                 </div>
               </div>
               <div className="text-xs font-semibold text-slate-700 flex justify-between pt-1">
-                <span>মোট: {formatTaka(receiptTotals.grandTotal)} ৳</span>
-                <span>বকেয়া: {formatTaka(receiptTotals.dueAmount)} ৳</span>
+                <span>মোট: {formatTaka(receiptTotals.grandTotal)}</span>
+                <span>বকেয়া: {formatTaka(receiptTotals.dueAmount)}</span>
               </div>
             </div>
 
@@ -886,7 +925,7 @@ export const InstitutionalWorkspace: React.FC<InstitutionalWorkspaceProps> = ({
                     type="button"
                     onClick={() => onChangeReceipt({ ...receipt, design: d.id })}
                     title={d.subtitle}
-                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap ${
                       receipt.design === d.id
                         ? 'bg-[#1E3A8A] text-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -916,8 +955,8 @@ export const InstitutionalWorkspace: React.FC<InstitutionalWorkspaceProps> = ({
               </div>
             </div>
 
-            <div className="flex-1 overflow-auto p-4 lg:p-6 flex justify-center items-start">
-              <div className="origin-top scale-[0.58] sm:scale-[0.60] 2xl:scale-[0.82] transition-transform">
+            <div className="flex-1 overflow-auto p-3 lg:p-4 flex justify-center items-start">
+              <div className="origin-top scale-[0.54] sm:scale-[0.55] 2xl:scale-[0.78]">
                 <FeeReceiptDocumentSheet data={receipt} />
               </div>
             </div>
@@ -982,6 +1021,48 @@ export const InstitutionalWorkspace: React.FC<InstitutionalWorkspaceProps> = ({
                     {vt.label}
                   </button>
                 ))}
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-lg border border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center shrink-0">
+                  {instVoucher.logoDataUrl ? (
+                    <img
+                      src={instVoucher.logoDataUrl}
+                      alt="লোগো"
+                      className="w-full h-full object-contain p-0.5"
+                    />
+                  ) : (
+                    <span className="text-[10px] font-bold text-slate-400">LOGO</span>
+                  )}
+                </div>
+                <label
+                  htmlFor="iv-logo-up"
+                  className="cursor-pointer flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700 flex items-center justify-center gap-1.5"
+                >
+                  <ImagePlus className="w-3.5 h-3.5 text-[#1E3A8A]" />
+                  {instVoucher.logoDataUrl ? 'লোগো পরিবর্তন (বামপাশে + জলছাপ)' : 'প্রতিষ্ঠান লোগো আপলোড'}
+                </label>
+                <input
+                  id="iv-logo-up"
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) =>
+                    handleUploadImage(e, (url) =>
+                      onChangeInstVoucher({ ...instVoucher, logoDataUrl: url })
+                    )
+                  }
+                  className="sr-only"
+                />
+                {instVoucher.logoDataUrl && (
+                  <button
+                    type="button"
+                    onClick={() => onChangeInstVoucher({ ...instVoucher, logoDataUrl: '' })}
+                    aria-label="ভাউচার লোগো মুছুন"
+                    className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
 
               <input
@@ -1161,7 +1242,7 @@ export const InstitutionalWorkspace: React.FC<InstitutionalWorkspaceProps> = ({
                 ))}
               </div>
               <div className="text-xs font-bold text-slate-900 text-right pt-1">
-                সর্বমোট: {formatTaka(instVoucherTotal)} ৳
+                সর্বমোট: {formatTaka(instVoucherTotal)}
               </div>
             </div>
 
@@ -1208,7 +1289,7 @@ export const InstitutionalWorkspace: React.FC<InstitutionalWorkspaceProps> = ({
                     type="button"
                     onClick={() => onChangeInstVoucher({ ...instVoucher, design: d.id })}
                     title={d.subtitle}
-                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap ${
                       instVoucher.design === d.id
                         ? 'bg-[#1E3A8A] text-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -1238,8 +1319,8 @@ export const InstitutionalWorkspace: React.FC<InstitutionalWorkspaceProps> = ({
               </div>
             </div>
 
-            <div className="flex-1 overflow-auto p-4 lg:p-6 flex justify-center items-start">
-              <div className="origin-top scale-[0.58] sm:scale-[0.60] 2xl:scale-[0.82] transition-transform">
+            <div className="flex-1 overflow-auto p-3 lg:p-4 flex justify-center items-start">
+              <div className="origin-top scale-[0.54] sm:scale-[0.55] 2xl:scale-[0.78]">
                 <InstVoucherDocumentSheet data={instVoucher} />
               </div>
             </div>
