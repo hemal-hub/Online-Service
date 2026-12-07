@@ -151,7 +151,47 @@ export function createDefaultAdmissionForm(): AdmissionFormData {
   };
 }
 
+export const STANDARD_FEE_ITEM_LABELS = [
+  'মাসিক বেতন / টিউশন ফি',
+  'সেশন / উন্নয়ন ফি',
+  'পরীক্ষা / নোট ফি',
+  'ভর্তি / পুনঃভর্তি ফি',
+  'অন্যান্য ফি',
+];
+
 export function createDefaultFeeReceipt(): FeeReceiptData {
+  return {
+    id: `rec-${Date.now()}`,
+    design: 'dual-sky-wave',
+    institutionName: 'Butterfly Study Point',
+    institutionAddress: 'Kulshree, Atpara, Netrokona',
+    institutionPhone: '01700-000000',
+    logoDataUrl: '',
+    receiptNo: '',
+    date: '',
+    academicMonth: '',
+    studentName: '',
+    fatherName: '',
+    className: '',
+    rollNo: '',
+    studentMobile: '',
+    paymentMethod: '',
+    items: [
+      { id: 'f1', label: '', amount: 0 },
+      { id: 'f2', label: '', amount: 0 },
+      { id: 'f3', label: '', amount: 0 },
+      { id: 'f4', label: '', amount: 0 },
+      { id: 'f5', label: '', amount: 0 },
+    ],
+    discount: 0,
+    paidAmount: 0,
+    note: '',
+    receiverName: 'আদায়কারী / ক্যাশিয়ার',
+    blankMode: true,
+  };
+}
+
+export function createSampleFilledFeeReceipt(): FeeReceiptData {
   return {
     id: `rec-${Date.now()}`,
     design: 'dual-sky-wave',
@@ -177,6 +217,7 @@ export function createDefaultFeeReceipt(): FeeReceiptData {
     paidAmount: 1300,
     note: 'সদয় পরিশোধিত',
     receiverName: 'হিসাবরক্ষক / পরিচালক',
+    blankMode: false,
   };
 }
 
@@ -249,11 +290,13 @@ export function validateFeeReceipt(data: FeeReceiptData): string | null {
   if (!data.institutionName.trim()) {
     return 'অনুগ্রহ করে প্রতিষ্ঠানের নাম লিখুন।';
   }
-  if (!data.studentName.trim()) {
-    return 'অনুগ্রহ করে শিক্ষার্থীর নাম লিখুন।';
-  }
-  if (data.items.length === 0) {
-    return 'কমপক্ষে একটি ফি আইটেম যুক্ত করুন।';
+  if (!data.blankMode) {
+    if (!data.studentName.trim()) {
+      return 'অনুগ্রহ করে শিক্ষার্থীর নাম লিখুন।';
+    }
+    if (data.items.length === 0) {
+      return 'কমপক্ষে একটি ফি আইটেম যুক্ত করুন।';
+    }
   }
   return null;
 }

@@ -282,6 +282,7 @@ export interface FeeReceiptData {
   paidAmount: number;
   note: string;
   receiverName: string;
+  blankMode?: boolean;
 }
 
 export type InstVoucherDesignId =

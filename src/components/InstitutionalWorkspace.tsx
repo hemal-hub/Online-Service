@@ -13,8 +13,10 @@ import {
   createDefaultAdmissionForm,
   createDefaultFeeReceipt,
   createDefaultInstVoucher,
+  createSampleFilledFeeReceipt,
   FEE_RECEIPT_DESIGNS,
   INST_VOUCHER_DESIGNS,
+  STANDARD_FEE_ITEM_LABELS,
   validateAdmissionForm,
   validateFeeReceipt,
   validateInstVoucher,
@@ -660,7 +662,21 @@ export const InstitutionalWorkspace: React.FC<InstitutionalWorkspaceProps> = ({
             )}
 
             <div className="space-y-3 pb-4 border-b border-slate-200">
-              <h2 className="text-sm font-semibold text-slate-900">১. প্রতিষ্ঠান ও রশিদ তথ্য</h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-slate-900">১. প্রতিষ্ঠান ও রশিদ তথ্য</h2>
+                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
+                  <input
+                    id="rec-blank-mode"
+                    type="checkbox"
+                    checked={Boolean(receipt.blankMode)}
+                    onChange={(e) =>
+                      onChangeReceipt({ ...receipt, blankMode: e.target.checked })
+                    }
+                    className="rounded border-slate-300 text-[#1E3A8A] focus:ring-[#1E3A8A]"
+                  />
+                  ব্ল্যাংক রশিদ (হাতে লেখা)
+                </label>
+              </div>
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-lg border border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center shrink-0">
                   {receipt.logoDataUrl ? (
@@ -784,21 +800,95 @@ export const InstitutionalWorkspace: React.FC<InstitutionalWorkspaceProps> = ({
                       ...receipt,
                       items: [
                         ...receipt.items,
-                        { id: `f-${Date.now()}`, label: 'অন্যান্য ফি', amount: 100 },
+                        {
+                          id: `f-${Date.now()}`,
+                          label: receipt.blankMode ? '' : 'অন্যান্য ফি',
+                          amount: receipt.blankMode ? 0 : 100,
+                        },
                       ],
                     })
                   }
                   className="text-xs font-semibold text-[#1E3A8A] flex items-center gap-1"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  আইটেম যোগ
+                  সারি যোগ
                 </button>
               </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeReceipt({
+                      ...receipt,
+                      blankMode: true,
+                      receiptNo: '',
+                      date: '',
+                      academicMonth: '',
+                      studentName: '',
+                      fatherName: '',
+                      className: '',
+                      rollNo: '',
+                      studentMobile: '',
+                      paymentMethod: '',
+                      discount: 0,
+                      paidAmount: 0,
+                      items: Array.from({ length: 5 }, (_, idx) => ({
+                        id: `fb-${Date.now()}-${idx}`,
+                        label: '',
+                        amount: 0,
+                      })),
+                    })
+                  }
+                  className="px-2 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700"
+                >
+                  সম্পূর্ণ ব্ল্যাংক (৫ সারি)
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeReceipt({
+                      ...receipt,
+                      blankMode: true,
+                      items: STANDARD_FEE_ITEM_LABELS.map((lbl, idx) => ({
+                        id: `fs-${Date.now()}-${idx}`,
+                        label: lbl,
+                        amount: 0,
+                      })),
+                    })
+                  }
+                  className="px-2 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700"
+                >
+                  ফি-এর নাম বসান (টাকা খালি)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const sample = createSampleFilledFeeReceipt();
+                    onChangeReceipt({
+                      ...sample,
+                      design: receipt.design,
+                      institutionName: receipt.institutionName || sample.institutionName,
+                      institutionAddress: receipt.institutionAddress || sample.institutionAddress,
+                      institutionPhone: receipt.institutionPhone || sample.institutionPhone,
+                      logoDataUrl: receipt.logoDataUrl,
+                    });
+                  }}
+                  className="px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-[#1E3A8A]"
+                >
+                  নমুনা পূরণ দেখুন
+                </button>
+              </div>
+
               <div className="space-y-2">
-                {receipt.items.map((item) => (
+                {receipt.items.map((item, idx) => (
                   <div key={item.id} className="flex items-center gap-2">
+                    <span className="text-[11px] font-mono-num text-slate-400 w-4 text-center shrink-0">
+                      {idx + 1}.
+                    </span>
                     <input
                       type="text"
+                      placeholder={receipt.blankMode ? 'খালি রাখুন অথবা খাতের নাম লিখুন' : 'ফি-এর বিবরণ'}
                       value={item.label}
                       onChange={(e) =>
                         onChangeReceipt({
@@ -810,22 +900,28 @@ export const InstitutionalWorkspace: React.FC<InstitutionalWorkspaceProps> = ({
                       }
                       className="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs"
                     />
-                    <input
-                      type="number"
-                      min={0}
-                      value={item.amount}
-                      onChange={(e) =>
-                        onChangeReceipt({
-                          ...receipt,
-                          items: receipt.items.map((i) =>
-                            i.id === item.id
-                              ? { ...i, amount: Math.max(0, Number(e.target.value) || 0) }
-                              : i
-                          ),
-                        })
-                      }
-                      className="w-24 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num text-right"
-                    />
+                    {receipt.blankMode ? (
+                      <span className="w-20 text-center py-1.5 px-2 rounded-lg bg-slate-50 border border-dashed border-slate-300 text-[11px] text-slate-500 shrink-0">
+                        হাতে লেখা
+                      </span>
+                    ) : (
+                      <input
+                        type="number"
+                        min={0}
+                        value={item.amount}
+                        onChange={(e) =>
+                          onChangeReceipt({
+                            ...receipt,
+                            items: receipt.items.map((i) =>
+                              i.id === item.id
+                                ? { ...i, amount: Math.max(0, Number(e.target.value) || 0) }
+                                : i
+                            ),
+                          })
+                        }
+                        className="w-24 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num text-right"
+                      />
+                    )}
                     {receipt.items.length > 1 && (
                       <button
                         type="button"
@@ -844,42 +940,51 @@ export const InstitutionalWorkspace: React.FC<InstitutionalWorkspaceProps> = ({
                   </div>
                 ))}
               </div>
-              <div className="grid grid-cols-2 gap-2.5 pt-2">
-                <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">ছাড় (টাকা)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={receipt.discount}
-                    onChange={(e) =>
-                      onChangeReceipt({
-                        ...receipt,
-                        discount: Math.max(0, Number(e.target.value) || 0),
-                      })
-                    }
-                    className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num"
-                  />
+
+              {receipt.blankMode ? (
+                <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 leading-relaxed">
+                  ব্ল্যাংক রশিদ মোড চালু আছে — প্রিন্টে পরিমাণ, সর্বমোট, জমা, বকেয়া ও কথায় সব জায়গা হাতে লেখার জন্য খালি থাকবে।
                 </div>
-                <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">জমা / পরিশোধ (টাকা)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={receipt.paidAmount}
-                    onChange={(e) =>
-                      onChangeReceipt({
-                        ...receipt,
-                        paidAmount: Math.max(0, Number(e.target.value) || 0),
-                      })
-                    }
-                    className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num"
-                  />
-                </div>
-              </div>
-              <div className="text-xs font-semibold text-slate-700 flex justify-between pt-1">
-                <span>মোট: {formatTaka(receiptTotals.grandTotal)}</span>
-                <span>বকেয়া: {formatTaka(receiptTotals.dueAmount)}</span>
-              </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 gap-2.5 pt-2">
+                    <div>
+                      <label className="block text-[11px] text-slate-600 mb-1">ছাড় (টাকা)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={receipt.discount}
+                        onChange={(e) =>
+                          onChangeReceipt({
+                            ...receipt,
+                            discount: Math.max(0, Number(e.target.value) || 0),
+                          })
+                        }
+                        className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-600 mb-1">জমা / পরিশোধ (টাকা)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={receipt.paidAmount}
+                        onChange={(e) =>
+                          onChangeReceipt({
+                            ...receipt,
+                            paidAmount: Math.max(0, Number(e.target.value) || 0),
+                          })
+                        }
+                        className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num"
+                      />
+                    </div>
+                  </div>
+                  <div className="text-xs font-semibold text-slate-700 flex justify-between pt-1">
+                    <span>মোট: {formatTaka(receiptTotals.grandTotal)}</span>
+                    <span>বকেয়া: {formatTaka(receiptTotals.dueAmount)}</span>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="flex items-center justify-end gap-2.5">

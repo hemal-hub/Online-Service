@@ -57,6 +57,7 @@ import {
   createDefaultAdmissionForm,
   createDefaultFeeReceipt,
   createDefaultInstVoucher,
+  createSampleFilledFeeReceipt,
   FEE_RECEIPT_DESIGNS,
   INST_VOUCHER_DESIGNS,
   validateAdmissionForm,
@@ -455,15 +456,21 @@ test('institutionalLogic provides 5 designs each and accurately computes totals 
   assert.equal(validateAdmissionForm(adm), null);
   assert.ok(validateAdmissionForm({ ...adm, institutionName: '   ' }) !== null);
 
-  const rec = createDefaultFeeReceipt();
-  const recTotals = computeFeeReceiptTotals(rec.items, 100, 1000);
+  const blankRec = createDefaultFeeReceipt();
+  assert.equal(blankRec.blankMode, true);
+  assert.equal(blankRec.items.length, 5);
+  assert.equal(blankRec.studentName, '');
+  assert.equal(validateFeeReceipt(blankRec), null);
+
+  const filledRec = createSampleFilledFeeReceipt();
+  const recTotals = computeFeeReceiptTotals(filledRec.items, 100, 1000);
   assert.equal(recTotals.subtotal, 1300);
   assert.equal(recTotals.discount, 100);
   assert.equal(recTotals.grandTotal, 1200);
   assert.equal(recTotals.paidAmount, 1000);
   assert.equal(recTotals.dueAmount, 200);
-  assert.equal(validateFeeReceipt(rec), null);
-  assert.ok(validateFeeReceipt({ ...rec, studentName: '  ' }) !== null);
+  assert.equal(validateFeeReceipt(filledRec), null);
+  assert.ok(validateFeeReceipt({ ...filledRec, studentName: '  ' }) !== null);
 
   const iv = createDefaultInstVoucher();
   assert.equal(computeInstVoucherTotal(iv.items), 3200);

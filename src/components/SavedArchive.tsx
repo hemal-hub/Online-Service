@@ -613,24 +613,32 @@ export const SavedArchive: React.FC<SavedArchiveProps> = ({
                       <tr key={r.id} className="hover:bg-slate-50 transition-colors">
                         <td className="py-3 px-4">
                           <div className="font-mono-num font-semibold text-xs text-[#1E3A8A]">
-                            {r.receiptNo}
+                            {r.receiptNo || (r.blankMode ? 'ব্ল্যাংক রশিদ' : '—')}
                           </div>
                           <div className="text-xs text-slate-600">{r.institutionName}</div>
                         </td>
                         <td className="py-3 px-4 text-xs">
-                          <div className="font-semibold text-slate-900">{r.studentName}</div>
+                          <div className="font-semibold text-slate-900">
+                            {r.studentName || 'ব্ল্যাংক বেতন রশিদ'}
+                          </div>
                           <div className="text-slate-500">
-                            {r.className} · রোল: {r.rollNo} · {r.academicMonth}
+                            {r.className || '—'} · রোল: {r.rollNo || '—'} · {r.academicMonth || '—'}
                           </div>
                         </td>
                         <td className="py-3 px-4 text-right font-mono-num whitespace-nowrap">
-                          <div className="font-bold text-slate-900">{formatTaka(t.grandTotal)}</div>
-                          <div className="text-[11px] space-x-2">
-                            <span className="text-emerald-700">জমা: {formatTaka(t.paidAmount)}</span>
-                            <span className={t.dueAmount > 0 ? 'text-rose-700 font-bold' : 'text-slate-400'}>
-                              বকেয়া: {formatTaka(t.dueAmount)}
-                            </span>
-                          </div>
+                          {r.blankMode ? (
+                            <span className="text-xs font-medium text-slate-500">হাতে লেখা (ব্ল্যাংক)</span>
+                          ) : (
+                            <>
+                              <div className="font-bold text-slate-900">{formatTaka(t.grandTotal)}</div>
+                              <div className="text-[11px] space-x-2">
+                                <span className="text-emerald-700">জমা: {formatTaka(t.paidAmount)}</span>
+                                <span className={t.dueAmount > 0 ? 'text-rose-700 font-bold' : 'text-slate-400'}>
+                                  বকেয়া: {formatTaka(t.dueAmount)}
+                                </span>
+                              </div>
+                            </>
+                          )}
                         </td>
                         <td className="py-3 px-4 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5">
