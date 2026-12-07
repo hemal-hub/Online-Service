@@ -14,7 +14,7 @@ const NAV_ITEMS: Array<{ id: ActiveWorkspace; label: string }> = [
   { id: 'voucher', label: 'প্রিমিয়াম ভাউচার' },
   { id: 'cv-1page', label: 'এক পাতার সিভি' },
   { id: 'cv-2page', label: 'দুই পাতার সিভি' },
-  { id: 'omr', label: 'OMR Sheet' },
+  { id: 'institutional', label: 'প্রাতিষ্ঠানিক কাজ' },
   { id: 'archive', label: 'সংরক্ষিত তালিকা' },
 ];
 

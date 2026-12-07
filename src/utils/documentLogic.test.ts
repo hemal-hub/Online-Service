@@ -50,6 +50,19 @@ import {
   getOmrSetLabels,
   validateOmrConfig,
 } from './omrLogic';
+import {
+  ADMISSION_DESIGNS,
+  computeFeeReceiptTotals,
+  computeInstVoucherTotal,
+  createDefaultAdmissionForm,
+  createDefaultFeeReceipt,
+  createDefaultInstVoucher,
+  FEE_RECEIPT_DESIGNS,
+  INST_VOUCHER_DESIGNS,
+  validateAdmissionForm,
+  validateFeeReceipt,
+  validateInstVoucher,
+} from './institutionalLogic';
 
 test('computePremiumVoucherTotals calculates subtotal, clamped discount, and grand total', () => {
   const res = computePremiumVoucherTotals(
@@ -429,4 +442,31 @@ test('parseFirebaseAuthOrFirestoreError translates raw Firestore offline & permi
   const mappedPerm = parseFirebaseAuthOrFirestoreError(permErr, true, 'online-service');
   assert.equal(mappedPerm.needsFirestoreSetup, true);
   assert.ok(mappedPerm.message.includes('Rules'));
+});
+
+test('institutionalLogic provides 5 designs each and accurately computes totals and validation', () => {
+  assert.equal(ADMISSION_DESIGNS.length, 5);
+  assert.equal(ADMISSION_DESIGNS[0].id, 'butterfly-classic');
+  assert.equal(FEE_RECEIPT_DESIGNS.length, 5);
+  assert.equal(INST_VOUCHER_DESIGNS.length, 5);
+
+  const adm = createDefaultAdmissionForm();
+  assert.equal(adm.institutionName, 'Butterfly Study Point');
+  assert.equal(validateAdmissionForm(adm), null);
+  assert.ok(validateAdmissionForm({ ...adm, institutionName: '   ' }) !== null);
+
+  const rec = createDefaultFeeReceipt();
+  const recTotals = computeFeeReceiptTotals(rec.items, 100, 1000);
+  assert.equal(recTotals.subtotal, 1300);
+  assert.equal(recTotals.discount, 100);
+  assert.equal(recTotals.grandTotal, 1200);
+  assert.equal(recTotals.paidAmount, 1000);
+  assert.equal(recTotals.dueAmount, 200);
+  assert.equal(validateFeeReceipt(rec), null);
+  assert.ok(validateFeeReceipt({ ...rec, studentName: '  ' }) !== null);
+
+  const iv = createDefaultInstVoucher();
+  assert.equal(computeInstVoucherTotal(iv.items), 3200);
+  assert.equal(validateInstVoucher(iv), null);
+  assert.ok(validateInstVoucher({ ...iv, payeeName: '' }) !== null);
 });

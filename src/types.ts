@@ -1,4 +1,4 @@
-export type ActiveWorkspace = 'voucher' | 'cv-1page' | 'cv-2page' | 'omr' | 'archive';
+export type ActiveWorkspace = 'voucher' | 'cv-1page' | 'cv-2page' | 'institutional' | 'archive';
 
 export type UserAccountStatus = 'active' | 'suspended' | 'pending';
 
@@ -155,7 +155,12 @@ export interface CvData {
 
 export type OmrOptionCount = 4 | 5;
 export type OmrLanguageMode = 'en' | 'bn';
-export type OmrColorTheme = 'scanner-pink' | 'classic-black' | 'royal-navy' | 'emerald-green';
+export type OmrColorTheme =
+  | 'scanner-pink'
+  | 'classic-black'
+  | 'royal-navy'
+  | 'emerald-green'
+  | 'crimson-gold';
 export type OmrPageMode = 'both' | 'page1' | 'page2';
 
 export interface OmrSheetConfig {
@@ -195,4 +200,124 @@ export interface OmrSheetConfig {
   showPage2MarksGrid?: boolean;
   footerLeftLabel: string;
   footerRightLabel: string;
+}
+
+/* ---------- Institutional Work (প্রাতিষ্ঠানিক কাজ) Types ---------- */
+
+export type InstitutionalTab = 'admission' | 'receipt' | 'inst-voucher' | 'omr';
+
+export type AdmissionDesignId =
+  | 'butterfly-classic'
+  | 'royal-board'
+  | 'modern-school'
+  | 'madrasah-heritage'
+  | 'coaching-compact';
+
+export interface AdmissionFormData {
+  id: string;
+  savedAt?: string;
+  design: AdmissionDesignId;
+  institutionName: string;
+  institutionAddress: string;
+  institutionPhone: string;
+  logoDataUrl: string;
+  studentPhotoDataUrl: string;
+  formSerialNo: string;
+  studentNameBn: string;
+  studentNameEn: string;
+  dateOfBirth: string;
+  religion: string;
+  fatherName: string;
+  motherName: string;
+  guardianName: string;
+  guardianRelation: string;
+  presentVillage: string;
+  presentPostOffice: string;
+  presentUpazila: string;
+  presentDistrict: string;
+  permanentVillage: string;
+  permanentPostOffice: string;
+  permanentUpazila: string;
+  permanentDistrict: string;
+  parentMobile: string;
+  desiredClass: string;
+  previousSchool: string;
+  admissionDate: string;
+  studentCopyRoll: string;
+  blankMode: boolean;
+}
+
+export type FeeReceiptDesignId =
+  | 'dual-sky-wave'
+  | 'bank-booklet'
+  | 'emerald-madrasah'
+  | 'burgundy-prestige'
+  | 'slate-minimal';
+
+export interface FeeLineItem {
+  id: string;
+  label: string;
+  amount: number;
+}
+
+export interface FeeReceiptData {
+  id: string;
+  savedAt?: string;
+  design: FeeReceiptDesignId;
+  institutionName: string;
+  institutionAddress: string;
+  institutionPhone: string;
+  logoDataUrl: string;
+  receiptNo: string;
+  date: string;
+  academicMonth: string;
+  studentName: string;
+  fatherName: string;
+  className: string;
+  rollNo: string;
+  studentMobile: string;
+  paymentMethod: string;
+  items: FeeLineItem[];
+  discount: number;
+  paidAmount: number;
+  note: string;
+  receiverName: string;
+}
+
+export type InstVoucherDesignId =
+  | 'debit-navy'
+  | 'credit-emerald'
+  | 'dual-office-copy'
+  | 'audit-ledger'
+  | 'laser-monochrome';
+
+export interface InstVoucherLine {
+  id: string;
+  description: string;
+  qty: number;
+  rate: number;
+}
+
+export interface InstVoucherData {
+  id: string;
+  savedAt?: string;
+  design: InstVoucherDesignId;
+  voucherType: 'debit' | 'credit';
+  institutionName: string;
+  institutionAddress: string;
+  institutionPhone: string;
+  logoDataUrl: string;
+  voucherNo: string;
+  date: string;
+  departmentHead: string;
+  payeeName: string;
+  payeeDesignation: string;
+  payeeMobile: string;
+  paymentMethod: string;
+  referenceNo: string;
+  items: InstVoucherLine[];
+  note: string;
+  preparedByLabel: string;
+  accountantLabel: string;
+  approvedByLabel: string;
 }

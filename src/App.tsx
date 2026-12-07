@@ -5,8 +5,12 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from './firebase';
 import {
   ActiveWorkspace,
+  AdmissionFormData,
   CvData,
   CvPageMode,
+  FeeReceiptData,
+  InstitutionalTab,
+  InstVoucherData,
   OmrSheetConfig,
   PremiumVoucher,
   ServicePreset,
@@ -20,6 +24,11 @@ import {
   generateVoucherNumber,
   getLocalIsoDate,
 } from './utils/documentLogic';
+import {
+  createDefaultAdmissionForm,
+  createDefaultFeeReceipt,
+  createDefaultInstVoucher,
+} from './utils/institutionalLogic';
 import { createDefaultOmrConfig } from './utils/omrLogic';
 import {
   applyPrintOrientation,
@@ -29,13 +38,19 @@ import {
 } from './utils/printDocument';
 import {
   clearLegacyMaBabaStorage,
+  loadSavedAdmissions,
   loadSavedCvs,
+  loadSavedInstVouchers,
   loadSavedOmrSheets,
+  loadSavedReceipts,
   loadSavedVouchers,
   loadServicePresets,
   loadShopProfile,
+  persistSavedAdmissions,
   persistSavedCvs,
+  persistSavedInstVouchers,
   persistSavedOmrSheets,
+  persistSavedReceipts,
   persistSavedVouchers,
   persistServicePresets,
   persistShopProfile,
@@ -54,7 +69,10 @@ import { PremiumVoucherStudio } from './components/PremiumVoucherStudio';
 import { PremiumVoucherSheet } from './components/PremiumVoucherSheet';
 import { CvStudio } from './components/CvStudio';
 import { CvDocumentSheet } from './components/CvDocumentSheet';
-import { OmrStudio } from './components/OmrStudio';
+import { InstitutionalWorkspace } from './components/InstitutionalWorkspace';
+import { AdmissionDocumentSheet } from './components/AdmissionDocumentSheet';
+import { FeeReceiptDocumentSheet } from './components/FeeReceiptDocumentSheet';
+import { InstVoucherDocumentSheet } from './components/InstVoucherDocumentSheet';
 import { OmrDocumentSheet } from './components/OmrDocumentSheet';
 import { SavedArchive } from './components/SavedArchive';
 import { ArrowLeft, Download, Printer, ShieldCheck, X } from 'lucide-react';
@@ -106,16 +124,29 @@ export default function App() {
   // Per-user studio state
   const activeUid = currentUser?.uid || '';
   const [activeWorkspace, setActiveWorkspace] = useState<ActiveWorkspace>('voucher');
+  const [institutionalTab, setInstitutionalTab] = useState<InstitutionalTab>('admission');
   const [shop, setShop] = useState<ShopProfile>(() => ({ ...DEFAULT_SHOP_PROFILE }));
   const [presets, setPresets] = useState<ServicePreset[]>(() => [...DEFAULT_SERVICE_PRESETS]);
   const [savedVouchers, setSavedVouchers] = useState<PremiumVoucher[]>([]);
   const [savedCvs, setSavedCvs] = useState<CvData[]>([]);
+  const [savedAdmissions, setSavedAdmissions] = useState<AdmissionFormData[]>([]);
+  const [savedReceipts, setSavedReceipts] = useState<FeeReceiptData[]>([]);
+  const [savedInstVouchers, setSavedInstVouchers] = useState<InstVoucherData[]>([]);
   const [savedOmrSheets, setSavedOmrSheets] = useState<OmrSheetConfig[]>([]);
   const [draftVoucher, setDraftVoucher] = useState<PremiumVoucher>(() => createFreshVoucher());
   const [draftCv, setDraftCv] = useState<CvData>(() => ({ ...DEFAULT_CV_DATA }));
+  const [draftAdmission, setDraftAdmission] = useState<AdmissionFormData>(() =>
+    createDefaultAdmissionForm()
+  );
+  const [draftReceipt, setDraftReceipt] = useState<FeeReceiptData>(() => createDefaultFeeReceipt());
+  const [draftInstVoucher, setDraftInstVoucher] = useState<InstVoucherData>(() =>
+    createDefaultInstVoucher()
+  );
   const [draftOmr, setDraftOmr] = useState<OmrSheetConfig>(() => createDefaultOmrConfig());
 
-  const [printTarget, setPrintTarget] = useState<'voucher' | 'cv' | 'omr'>('voucher');
+  const [printTarget, setPrintTarget] = useState<
+    'voucher' | 'cv' | 'admission' | 'receipt' | 'inst-voucher' | 'omr'
+  >('voucher');
   const [printHelperOpen, setPrintHelperOpen] = useState<boolean>(false);
 
   const handleCompleteSplash = useCallback(() => {
@@ -157,11 +188,18 @@ export default function App() {
       setPresets(loadServicePresets(user.uid));
       setSavedVouchers(loadSavedVouchers(user.uid));
       setSavedCvs(loadSavedCvs(user.uid));
+      setSavedAdmissions(loadSavedAdmissions(user.uid));
+      setSavedReceipts(loadSavedReceipts(user.uid));
+      setSavedInstVouchers(loadSavedInstVouchers(user.uid));
       setSavedOmrSheets(loadSavedOmrSheets(user.uid));
       setDraftVoucher(createFreshVoucher());
       setDraftCv({ ...DEFAULT_CV_DATA });
+      setDraftAdmission(createDefaultAdmissionForm());
+      setDraftReceipt(createDefaultFeeReceipt());
+      setDraftInstVoucher(createDefaultInstVoucher());
       setDraftOmr(createDefaultOmrConfig());
       setActiveWorkspace('voucher');
+      setInstitutionalTab('admission');
       setPrintTarget('voucher');
       if (fromAdminInspect) {
         navigateToRoute('/');
@@ -193,6 +231,9 @@ export default function App() {
           setPresets(loadServicePresets(profile.uid));
           setSavedVouchers(loadSavedVouchers(profile.uid));
           setSavedCvs(loadSavedCvs(profile.uid));
+          setSavedAdmissions(loadSavedAdmissions(profile.uid));
+          setSavedReceipts(loadSavedReceipts(profile.uid));
+          setSavedInstVouchers(loadSavedInstVouchers(profile.uid));
           setSavedOmrSheets(loadSavedOmrSheets(profile.uid));
           return profile;
         });
@@ -223,6 +264,21 @@ export default function App() {
     if (!currentUser) return;
     persistSavedCvs(savedCvs, activeUid);
   }, [savedCvs, activeUid, currentUser]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    persistSavedAdmissions(savedAdmissions, activeUid);
+  }, [savedAdmissions, activeUid, currentUser]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    persistSavedReceipts(savedReceipts, activeUid);
+  }, [savedReceipts, activeUid, currentUser]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    persistSavedInstVouchers(savedInstVouchers, activeUid);
+  }, [savedInstVouchers, activeUid, currentUser]);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -285,6 +341,30 @@ export default function App() {
         return prev.map((item, i) => (i === idx ? omr : item));
       }
       return [omr, ...prev];
+    });
+  };
+
+  const handleSaveAdmission = (adm: AdmissionFormData) => {
+    setSavedAdmissions((prev) => {
+      const idx = prev.findIndex((item) => item.id === adm.id);
+      if (idx !== -1) return prev.map((item, i) => (i === idx ? adm : item));
+      return [adm, ...prev];
+    });
+  };
+
+  const handleSaveReceipt = (rec: FeeReceiptData) => {
+    setSavedReceipts((prev) => {
+      const idx = prev.findIndex((item) => item.id === rec.id);
+      if (idx !== -1) return prev.map((item, i) => (i === idx ? rec : item));
+      return [rec, ...prev];
+    });
+  };
+
+  const handleSaveInstVoucher = (iv: InstVoucherData) => {
+    setSavedInstVouchers((prev) => {
+      const idx = prev.findIndex((item) => item.id === iv.id);
+      if (idx !== -1) return prev.map((item, i) => (i === idx ? iv : item));
+      return [iv, ...prev];
     });
   };
 
@@ -363,6 +443,64 @@ export default function App() {
     );
   };
 
+  const handlePrintAdmission = (targetAdm: AdmissionFormData = draftAdmission) => {
+    flushSync(() => {
+      if (targetAdm !== draftAdmission) setDraftAdmission(targetAdm);
+      setPrintTarget('admission');
+    });
+    executePrint('portrait');
+  };
+
+  const handleDownloadAdmissionPrintFile = () => {
+    flushSync(() => setPrintTarget('admission'));
+    applyPrintOrientation('portrait');
+    const safeInst = (draftAdmission.institutionName || 'Admission').trim().replace(/\s+/g, '_');
+    downloadPrintableHtml(
+      '#mbc-print-sheet-root',
+      `Admission_${safeInst}`,
+      `Admission Form — ${draftAdmission.institutionName}`,
+      'portrait'
+    );
+  };
+
+  const handlePrintReceipt = (targetRec: FeeReceiptData = draftReceipt) => {
+    flushSync(() => {
+      if (targetRec !== draftReceipt) setDraftReceipt(targetRec);
+      setPrintTarget('receipt');
+    });
+    executePrint('portrait');
+  };
+
+  const handleDownloadReceiptPrintFile = () => {
+    flushSync(() => setPrintTarget('receipt'));
+    applyPrintOrientation('portrait');
+    downloadPrintableHtml(
+      '#mbc-print-sheet-root',
+      `FeeReceipt_${draftReceipt.receiptNo}`,
+      `Fee Receipt — ${draftReceipt.institutionName}`,
+      'portrait'
+    );
+  };
+
+  const handlePrintInstVoucher = (targetIv: InstVoucherData = draftInstVoucher) => {
+    flushSync(() => {
+      if (targetIv !== draftInstVoucher) setDraftInstVoucher(targetIv);
+      setPrintTarget('inst-voucher');
+    });
+    executePrint('portrait');
+  };
+
+  const handleDownloadInstVoucherPrintFile = () => {
+    flushSync(() => setPrintTarget('inst-voucher'));
+    applyPrintOrientation('portrait');
+    downloadPrintableHtml(
+      '#mbc-print-sheet-root',
+      `InstVoucher_${draftInstVoucher.voucherNo}`,
+      `Voucher — ${draftInstVoucher.institutionName}`,
+      'portrait'
+    );
+  };
+
   const handlePrintOmr = (targetOmr: OmrSheetConfig = draftOmr) => {
     flushSync(() => {
       if (targetOmr !== draftOmr) {
@@ -417,19 +555,77 @@ export default function App() {
     setPrintTarget('cv');
   };
 
+  const handleLoadAdmissionFromArchive = (adm: AdmissionFormData, triggerPrint = false) => {
+    if (triggerPrint) {
+      flushSync(() => {
+        setDraftAdmission(adm);
+        setActiveWorkspace('institutional');
+        setInstitutionalTab('admission');
+        setPrintTarget('admission');
+      });
+      executePrint('portrait');
+      return;
+    }
+    setDraftAdmission(adm);
+    setActiveWorkspace('institutional');
+    setInstitutionalTab('admission');
+    setPrintTarget('admission');
+  };
+
+  const handleLoadReceiptFromArchive = (rec: FeeReceiptData, triggerPrint = false) => {
+    if (triggerPrint) {
+      flushSync(() => {
+        setDraftReceipt(rec);
+        setActiveWorkspace('institutional');
+        setInstitutionalTab('receipt');
+        setPrintTarget('receipt');
+      });
+      executePrint('portrait');
+      return;
+    }
+    setDraftReceipt(rec);
+    setActiveWorkspace('institutional');
+    setInstitutionalTab('receipt');
+    setPrintTarget('receipt');
+  };
+
+  const handleLoadInstVoucherFromArchive = (iv: InstVoucherData, triggerPrint = false) => {
+    if (triggerPrint) {
+      flushSync(() => {
+        setDraftInstVoucher(iv);
+        setActiveWorkspace('institutional');
+        setInstitutionalTab('inst-voucher');
+        setPrintTarget('inst-voucher');
+      });
+      executePrint('portrait');
+      return;
+    }
+    setDraftInstVoucher(iv);
+    setActiveWorkspace('institutional');
+    setInstitutionalTab('inst-voucher');
+    setPrintTarget('inst-voucher');
+  };
+
   const handleLoadOmrFromArchive = (omr: OmrSheetConfig, triggerPrint = false) => {
     if (triggerPrint) {
       flushSync(() => {
         setDraftOmr(omr);
-        setActiveWorkspace('omr');
+        setActiveWorkspace('institutional');
+        setInstitutionalTab('omr');
         setPrintTarget('omr');
       });
       executePrint('portrait');
       return;
     }
     setDraftOmr(omr);
-    setActiveWorkspace('omr');
+    setActiveWorkspace('institutional');
+    setInstitutionalTab('omr');
     setPrintTarget('omr');
+  };
+
+  const handleSelectInstitutionalTab = (tab: InstitutionalTab) => {
+    setInstitutionalTab(tab);
+    setPrintTarget(tab);
   };
 
   const handleSelectWorkspace = (ws: ActiveWorkspace) => {
@@ -440,8 +636,8 @@ export default function App() {
     } else if (ws === 'cv-2page') {
       setDraftCv((prev) => ({ ...prev, pageMode: '2-page' }));
       setPrintTarget('cv');
-    } else if (ws === 'omr') {
-      setPrintTarget('omr');
+    } else if (ws === 'institutional') {
+      setPrintTarget(institutionalTab);
     } else if (ws === 'voucher') {
       setPrintTarget('voucher');
     }
@@ -527,13 +723,30 @@ export default function App() {
                 />
               )}
 
-              {activeWorkspace === 'omr' && (
-                <OmrStudio
-                  config={draftOmr}
-                  onChangeConfig={setDraftOmr}
+              {activeWorkspace === 'institutional' && (
+                <InstitutionalWorkspace
+                  activeTab={institutionalTab}
+                  onSelectTab={handleSelectInstitutionalTab}
+                  admission={draftAdmission}
+                  onChangeAdmission={setDraftAdmission}
+                  onSaveAdmission={handleSaveAdmission}
+                  onPrintAdmission={() => handlePrintAdmission(draftAdmission)}
+                  onDownloadAdmission={handleDownloadAdmissionPrintFile}
+                  receipt={draftReceipt}
+                  onChangeReceipt={setDraftReceipt}
+                  onSaveReceipt={handleSaveReceipt}
+                  onPrintReceipt={() => handlePrintReceipt(draftReceipt)}
+                  onDownloadReceipt={handleDownloadReceiptPrintFile}
+                  instVoucher={draftInstVoucher}
+                  onChangeInstVoucher={setDraftInstVoucher}
+                  onSaveInstVoucher={handleSaveInstVoucher}
+                  onPrintInstVoucher={() => handlePrintInstVoucher(draftInstVoucher)}
+                  onDownloadInstVoucher={handleDownloadInstVoucherPrintFile}
+                  omrConfig={draftOmr}
+                  onChangeOmrConfig={setDraftOmr}
                   onSaveOmr={handleSaveOmr}
-                  onPrint={() => handlePrintOmr(draftOmr)}
-                  onDownloadPrintFile={handleDownloadOmrPrintFile}
+                  onPrintOmr={() => handlePrintOmr(draftOmr)}
+                  onDownloadOmr={handleDownloadOmrPrintFile}
                 />
               )}
 
@@ -541,6 +754,9 @@ export default function App() {
                 <SavedArchive
                   vouchers={savedVouchers}
                   cvs={savedCvs}
+                  admissions={savedAdmissions}
+                  receipts={savedReceipts}
+                  instVouchers={savedInstVouchers}
                   omrSheets={savedOmrSheets}
                   onLoadVoucher={handleLoadVoucherFromArchive}
                   onDeleteVoucher={(id) =>
@@ -549,6 +765,18 @@ export default function App() {
                   onLoadCv={handleLoadCvFromArchive}
                   onDeleteCv={(id) =>
                     setSavedCvs((prev) => prev.filter((item) => item.id !== id))
+                  }
+                  onLoadAdmission={handleLoadAdmissionFromArchive}
+                  onDeleteAdmission={(id) =>
+                    setSavedAdmissions((prev) => prev.filter((item) => item.id !== id))
+                  }
+                  onLoadReceipt={handleLoadReceiptFromArchive}
+                  onDeleteReceipt={(id) =>
+                    setSavedReceipts((prev) => prev.filter((item) => item.id !== id))
+                  }
+                  onLoadInstVoucher={handleLoadInstVoucherFromArchive}
+                  onDeleteInstVoucher={(id) =>
+                    setSavedInstVouchers((prev) => prev.filter((item) => item.id !== id))
                   }
                   onLoadOmr={handleLoadOmrFromArchive}
                   onDeleteOmr={(id) =>
@@ -618,6 +846,12 @@ export default function App() {
                     onClick={() => {
                       if (printTarget === 'voucher') {
                         handleDownloadVoucherPrintFile();
+                      } else if (printTarget === 'admission') {
+                        handleDownloadAdmissionPrintFile();
+                      } else if (printTarget === 'receipt') {
+                        handleDownloadReceiptPrintFile();
+                      } else if (printTarget === 'inst-voucher') {
+                        handleDownloadInstVoucherPrintFile();
                       } else if (printTarget === 'omr') {
                         handleDownloadOmrPrintFile();
                       } else {
@@ -639,6 +873,12 @@ export default function App() {
           <div id="mbc-print-sheet-root" className="hidden print:block print-only-container">
             {printTarget === 'voucher' ? (
               <PremiumVoucherSheet voucher={draftVoucher} shop={shop} isPrintMode />
+            ) : printTarget === 'admission' ? (
+              <AdmissionDocumentSheet data={draftAdmission} isPrintMode />
+            ) : printTarget === 'receipt' ? (
+              <FeeReceiptDocumentSheet data={draftReceipt} isPrintMode />
+            ) : printTarget === 'inst-voucher' ? (
+              <InstVoucherDocumentSheet data={draftInstVoucher} isPrintMode />
             ) : printTarget === 'omr' ? (
               <OmrDocumentSheet config={draftOmr} isPrintMode />
             ) : (

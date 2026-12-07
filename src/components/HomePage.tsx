@@ -415,7 +415,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <span aria-hidden="true">·</span>
                   <span>১ ও ২ পাতার ৬টি সিভি ডিজাইন</span>
                   <span aria-hidden="true">·</span>
-                  <span>স্কুল-কলেজের A4 OMR Sheet</span>
+                  <span>প্রাতিষ্ঠানিক কাজ (ভর্তি ফরম, বেতন রশিদ, ভাউচার ও OMR)</span>
                 </div>
               </div>
             </div>
@@ -528,9 +528,9 @@ export const HomePage: React.FC<HomePageProps> = ({
 
             <div className="space-y-1.5">
               <div className="text-xs font-mono-num font-bold text-[#1E3A8A]">04</div>
-              <h2 className="text-sm font-bold text-[#0B162C]">স্কুল ও প্রতিষ্ঠানের OMR Sheet</h2>
+              <h2 className="text-sm font-bold text-[#0B162C]">প্রাতিষ্ঠানিক কাজ ও OMR Sheet</h2>
               <p className="text-xs text-slate-600 leading-relaxed">
-                স্কুল বা কলেজের লোগো, রোল-রেজিঃ ও সেট কোড বাবলসহ ১০ থেকে ১০০ প্রশ্নের A4 OMR উত্তরপত্র।
+                ভর্তি ফরম, বেতন রশিদ, প্রতিষ্ঠানের ভাউচার এবং ২ পাতার OMR Sheet—প্রতিটি বিভাগে ৫টি করে প্রিন্ট-রেডি A4 ডিজাইন।
               </p>
             </div>
           </div>

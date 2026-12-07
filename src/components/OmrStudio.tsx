@@ -32,10 +32,11 @@ interface OmrStudioProps {
 }
 
 const COLOR_OPTIONS: Array<{ id: OmrColorTheme; label: string }> = [
-  { id: 'scanner-pink', label: 'স্ক্যানার পিংক' },
-  { id: 'classic-black', label: 'ব্ল্যাক (লেজার)' },
-  { id: 'royal-navy', label: 'রয়্যাল নেভি' },
-  { id: 'emerald-green', label: 'এমেরাল্ড' },
+  { id: 'scanner-pink', label: '১. স্ক্যানার পিংক' },
+  { id: 'classic-black', label: '২. ব্ল্যাক লেজার' },
+  { id: 'royal-navy', label: '৩. রয়্যাল নেভি' },
+  { id: 'emerald-green', label: '৪. এমেরাল্ড' },
+  { id: 'crimson-gold', label: '৫. ক্রিমসন গোল্ড' },
 ];
 
 export const OmrStudio: React.FC<OmrStudioProps> = ({

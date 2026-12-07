@@ -1,9 +1,18 @@
 import React, { useMemo, useState } from 'react';
-import { CvData, OmrSheetConfig, PremiumVoucher } from '../types';
+import {
+  AdmissionFormData,
+  CvData,
+  FeeReceiptData,
+  InstVoucherData,
+  OmrSheetConfig,
+  PremiumVoucher,
+} from '../types';
 import { formatDisplayDate, formatTaka } from '../utils/documentLogic';
+import { computeFeeReceiptTotals, computeInstVoucherTotal } from '../utils/institutionalLogic';
 import {
   CheckSquare,
   ExternalLink,
+  FileSpreadsheet,
   FileText,
   Printer,
   Receipt,
@@ -14,11 +23,20 @@ import {
 interface SavedArchiveProps {
   vouchers: PremiumVoucher[];
   cvs: CvData[];
+  admissions: AdmissionFormData[];
+  receipts: FeeReceiptData[];
+  instVouchers: InstVoucherData[];
   omrSheets: OmrSheetConfig[];
   onLoadVoucher: (voucher: PremiumVoucher, triggerPrint?: boolean) => void;
   onDeleteVoucher: (id: string) => void;
   onLoadCv: (cv: CvData, triggerPrint?: boolean) => void;
   onDeleteCv: (id: string) => void;
+  onLoadAdmission: (adm: AdmissionFormData, triggerPrint?: boolean) => void;
+  onDeleteAdmission: (id: string) => void;
+  onLoadReceipt: (rec: FeeReceiptData, triggerPrint?: boolean) => void;
+  onDeleteReceipt: (id: string) => void;
+  onLoadInstVoucher: (iv: InstVoucherData, triggerPrint?: boolean) => void;
+  onDeleteInstVoucher: (id: string) => void;
   onLoadOmr: (omr: OmrSheetConfig, triggerPrint?: boolean) => void;
   onDeleteOmr: (id: string) => void;
 }
@@ -26,15 +44,26 @@ interface SavedArchiveProps {
 export const SavedArchive: React.FC<SavedArchiveProps> = ({
   vouchers,
   cvs,
+  admissions,
+  receipts,
+  instVouchers,
   omrSheets,
   onLoadVoucher,
   onDeleteVoucher,
   onLoadCv,
   onDeleteCv,
+  onLoadAdmission,
+  onDeleteAdmission,
+  onLoadReceipt,
+  onDeleteReceipt,
+  onLoadInstVoucher,
+  onDeleteInstVoucher,
   onLoadOmr,
   onDeleteOmr,
 }) => {
-  const [section, setSection] = useState<'vouchers' | 'cvs' | 'omrs'>('vouchers');
+  const [section, setSection] = useState<
+    'vouchers' | 'cvs' | 'admissions' | 'receipts' | 'inst-vouchers' | 'omrs'
+  >('vouchers');
   const [query, setQuery] = useState<string>('');
 
   const filteredVouchers = useMemo(() => {
@@ -59,6 +88,43 @@ export const SavedArchive: React.FC<SavedArchiveProps> = ({
     );
   }, [cvs, query]);
 
+  const filteredAdmissions = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return admissions;
+    return admissions.filter(
+      (a) =>
+        a.institutionName.toLowerCase().includes(q) ||
+        a.studentNameBn.toLowerCase().includes(q) ||
+        a.studentNameEn.toLowerCase().includes(q) ||
+        a.formSerialNo.toLowerCase().includes(q) ||
+        a.parentMobile.includes(q)
+    );
+  }, [admissions, query]);
+
+  const filteredReceipts = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return receipts;
+    return receipts.filter(
+      (r) =>
+        r.institutionName.toLowerCase().includes(q) ||
+        r.studentName.toLowerCase().includes(q) ||
+        r.receiptNo.toLowerCase().includes(q) ||
+        r.studentMobile.includes(q)
+    );
+  }, [receipts, query]);
+
+  const filteredInstVouchers = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return instVouchers;
+    return instVouchers.filter(
+      (iv) =>
+        iv.institutionName.toLowerCase().includes(q) ||
+        iv.payeeName.toLowerCase().includes(q) ||
+        iv.voucherNo.toLowerCase().includes(q) ||
+        iv.departmentHead.toLowerCase().includes(q)
+    );
+  }, [instVouchers, query]);
+
   const filteredOmrs = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return omrSheets;
@@ -74,24 +140,24 @@ export const SavedArchive: React.FC<SavedArchiveProps> = ({
   return (
     <div className="no-print max-w-6xl mx-auto px-6 py-8 space-y-6">
       {/* Header & Controls */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-slate-200">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-6 border-b border-slate-200">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-            সংরক্ষিত ভাউচার, সিভি ও OMR তালিকা
+            সংরক্ষিত ডকুমেন্ট আর্কাইভ
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            মোট {vouchers.length} টি ভাউচার · {cvs.length} টি সিভি · {omrSheets.length} টি OMR শীট
-            সংরক্ষিত আছে
+            ভাউচার {vouchers.length} · সিভি {cvs.length} · ভর্তি ফরম {admissions.length} · বেতন রশিদ{' '}
+            {receipts.length} · প্রতিষ্ঠান ভাউচার {instVouchers.length} · OMR {omrSheets.length}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           {/* Segmented Filter */}
-          <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
             <button
               type="button"
               onClick={() => setSection('vouchers')}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                 section === 'vouchers'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -102,7 +168,7 @@ export const SavedArchive: React.FC<SavedArchiveProps> = ({
             <button
               type="button"
               onClick={() => setSection('cvs')}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                 section === 'cvs'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -112,8 +178,41 @@ export const SavedArchive: React.FC<SavedArchiveProps> = ({
             </button>
             <button
               type="button"
+              onClick={() => setSection('admissions')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                section === 'admissions'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              ভর্তি ফরম ({admissions.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSection('receipts')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                section === 'receipts'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              বেতন রশিদ ({receipts.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSection('inst-vouchers')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                section === 'inst-vouchers'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              প্রতিষ্ঠান ভাউচার ({instVouchers.length})
+            </button>
+            <button
+              type="button"
               onClick={() => setSection('omrs')}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                 section === 'omrs'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -393,6 +492,250 @@ export const SavedArchive: React.FC<SavedArchiveProps> = ({
                             type="button"
                             onClick={() => onDeleteOmr(o.id)}
                             aria-label={`${o.institutionName} OMR শীট মুছুন`}
+                            className="p-1.5 text-slate-400 hover:text-rose-600"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+      {/* Admission Forms Table */}
+      {section === 'admissions' && (
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          {filteredAdmissions.length === 0 ? (
+            <div className="p-12 text-center space-y-2">
+              <FileText className="w-8 h-8 text-slate-300 mx-auto" aria-hidden="true" />
+              <p className="text-sm font-medium text-slate-600">কোনো সংরক্ষিত ভর্তি ফরম পাওয়া যায়নি।</p>
+              <p className="text-xs text-slate-400">
+                প্রাতিষ্ঠানিক কাজ → ভর্তি ফরম থেকে সংরক্ষণ করলে এখানে দেখাবে।
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="bg-[#F8FAFC] border-b border-slate-200 text-xs font-semibold text-slate-600">
+                    <th className="py-3 px-4">প্রতিষ্ঠান ও ফরম নং</th>
+                    <th className="py-3 px-4">শিক্ষার্থীর নাম</th>
+                    <th className="py-3 px-4">শ্রেণি ও মোবাইল</th>
+                    <th className="py-3 px-4 text-right">অ্যাকশন</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {filteredAdmissions.map((a) => (
+                    <tr key={a.id} className="hover:bg-slate-50 transition-colors">
+                      <td className="py-3 px-4">
+                        <div className="font-semibold text-slate-900">{a.institutionName}</div>
+                        <div className="text-xs text-slate-500 font-mono-num">
+                          {a.formSerialNo || '—'} · {formatDisplayDate(a.admissionDate)}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-xs text-slate-700">
+                        <div className="font-semibold text-slate-900">
+                          {a.studentNameBn || a.studentNameEn || 'খালি ফরম'}
+                        </div>
+                        <div className="text-slate-500">পিতা: {a.fatherName || '—'}</div>
+                      </td>
+                      <td className="py-3 px-4 text-xs text-slate-600">
+                        <div>{a.desiredClass || '—'}</div>
+                        <div className="font-mono-num text-slate-400">{a.parentMobile || '—'}</div>
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onLoadAdmission(a, false)}
+                            className="px-2.5 py-1.5 rounded-md border border-slate-200 hover:bg-slate-100 text-xs font-medium text-slate-700 inline-flex items-center gap-1"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            সম্পাদনা
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onLoadAdmission(a, true)}
+                            className="px-2.5 py-1.5 rounded-md bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            প্রিন্ট
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteAdmission(a.id)}
+                            aria-label={`${a.institutionName} ভর্তি ফরম মুছুন`}
+                            className="p-1.5 text-slate-400 hover:text-rose-600"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Fee Receipts Table */}
+      {section === 'receipts' && (
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          {filteredReceipts.length === 0 ? (
+            <div className="p-12 text-center space-y-2">
+              <Receipt className="w-8 h-8 text-slate-300 mx-auto" aria-hidden="true" />
+              <p className="text-sm font-medium text-slate-600">কোনো সংরক্ষিত বেতন রশিদ পাওয়া যায়নি।</p>
+              <p className="text-xs text-slate-400">
+                প্রাতিষ্ঠানিক কাজ → বেতন রশিদ থেকে সংরক্ষণ করলে এখানে দেখাবে।
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="bg-[#F8FAFC] border-b border-slate-200 text-xs font-semibold text-slate-600">
+                    <th className="py-3 px-4">রশিদ নং ও প্রতিষ্ঠান</th>
+                    <th className="py-3 px-4">শিক্ষার্থী</th>
+                    <th className="py-3 px-4 text-right">মোট / জমা / বকেয়া</th>
+                    <th className="py-3 px-4 text-right">অ্যাকশন</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {filteredReceipts.map((r) => {
+                    const t = computeFeeReceiptTotals(r.items, r.discount, r.paidAmount);
+                    return (
+                      <tr key={r.id} className="hover:bg-slate-50 transition-colors">
+                        <td className="py-3 px-4">
+                          <div className="font-mono-num font-semibold text-xs text-[#1E3A8A]">
+                            {r.receiptNo}
+                          </div>
+                          <div className="text-xs text-slate-600">{r.institutionName}</div>
+                        </td>
+                        <td className="py-3 px-4 text-xs">
+                          <div className="font-semibold text-slate-900">{r.studentName}</div>
+                          <div className="text-slate-500">
+                            {r.className} · রোল: {r.rollNo} · {r.academicMonth}
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono-num whitespace-nowrap">
+                          <div className="font-bold text-slate-900">{formatTaka(t.grandTotal)}</div>
+                          <div className="text-[11px] space-x-2">
+                            <span className="text-emerald-700">জমা: {formatTaka(t.paidAmount)}</span>
+                            <span className={t.dueAmount > 0 ? 'text-rose-700 font-bold' : 'text-slate-400'}>
+                              বকেয়া: {formatTaka(t.dueAmount)}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => onLoadReceipt(r, false)}
+                              className="px-2.5 py-1.5 rounded-md border border-slate-200 hover:bg-slate-100 text-xs font-medium text-slate-700 inline-flex items-center gap-1"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              সম্পাদনা
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onLoadReceipt(r, true)}
+                              className="px-2.5 py-1.5 rounded-md bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                              প্রিন্ট
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDeleteReceipt(r.id)}
+                              aria-label={`${r.receiptNo} মুছুন`}
+                              className="p-1.5 text-slate-400 hover:text-rose-600"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Institutional Vouchers Table */}
+      {section === 'inst-vouchers' && (
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          {filteredInstVouchers.length === 0 ? (
+            <div className="p-12 text-center space-y-2">
+              <FileSpreadsheet className="w-8 h-8 text-slate-300 mx-auto" aria-hidden="true" />
+              <p className="text-sm font-medium text-slate-600">
+                কোনো সংরক্ষিত প্রাতিষ্ঠানিক ভাউচার পাওয়া যায়নি।
+              </p>
+              <p className="text-xs text-slate-400">
+                প্রাতিষ্ঠানিক কাজ → প্রতিষ্ঠানের ভাউচার থেকে সংরক্ষণ করলে এখানে দেখাবে।
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="bg-[#F8FAFC] border-b border-slate-200 text-xs font-semibold text-slate-600">
+                    <th className="py-3 px-4">ভাউচার নং ও ধরন</th>
+                    <th className="py-3 px-4">প্রতিষ্ঠান ও প্রাপক</th>
+                    <th className="py-3 px-4 text-right">মোট টাকা</th>
+                    <th className="py-3 px-4 text-right">অ্যাকশন</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {filteredInstVouchers.map((iv) => (
+                    <tr key={iv.id} className="hover:bg-slate-50 transition-colors">
+                      <td className="py-3 px-4">
+                        <div className="font-mono-num font-semibold text-xs text-[#1E3A8A]">
+                          {iv.voucherNo} · {iv.voucherType === 'credit' ? 'ক্রেডিট' : 'ডেবিট'}
+                        </div>
+                        <div className="text-xs text-slate-500 font-mono-num">
+                          {formatDisplayDate(iv.date)}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-xs">
+                        <div className="font-semibold text-slate-900">{iv.institutionName}</div>
+                        <div className="text-slate-500">
+                          প্রাপক: {iv.payeeName} · {iv.departmentHead}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono-num font-bold text-slate-900 whitespace-nowrap">
+                        {formatTaka(computeInstVoucherTotal(iv.items))}
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onLoadInstVoucher(iv, false)}
+                            className="px-2.5 py-1.5 rounded-md border border-slate-200 hover:bg-slate-100 text-xs font-medium text-slate-700 inline-flex items-center gap-1"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            সম্পাদনা
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onLoadInstVoucher(iv, true)}
+                            className="px-2.5 py-1.5 rounded-md bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            প্রিন্ট
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteInstVoucher(iv.id)}
+                            aria-label={`${iv.voucherNo} মুছুন`}
                             className="p-1.5 text-slate-400 hover:text-rose-600"
                           >
                             <Trash2 className="w-4 h-4" />

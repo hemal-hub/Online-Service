@@ -1,4 +1,13 @@
-import { CvData, OmrSheetConfig, PremiumVoucher, ServicePreset, ShopProfile } from '../types';
+import {
+  AdmissionFormData,
+  CvData,
+  FeeReceiptData,
+  InstVoucherData,
+  OmrSheetConfig,
+  PremiumVoucher,
+  ServicePreset,
+  ShopProfile,
+} from '../types';
 import { DEFAULT_SERVICE_PRESETS, DEFAULT_SHOP_PROFILE } from './documentLogic';
 
 function keysForUser(uid: string) {
@@ -7,6 +16,9 @@ function keysForUser(uid: string) {
     VOUCHERS: `hos_vouchers_${safe}`,
     CVS: `hos_cvs_${safe}`,
     OMRS: `hos_omrs_${safe}`,
+    ADMISSIONS: `hos_admissions_${safe}`,
+    RECEIPTS: `hos_receipts_${safe}`,
+    INST_VOUCHERS: `hos_inst_vouchers_${safe}`,
     SHOP: `hos_shop_${safe}`,
     PRESETS: `hos_presets_${safe}`,
   };
@@ -143,6 +155,69 @@ export function persistSavedOmrSheets(list: OmrSheetConfig[], uid: string): void
   const KEYS = keysForUser(uid);
   try {
     localStorage.setItem(KEYS.OMRS, JSON.stringify(list));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function loadSavedAdmissions(uid: string): AdmissionFormData[] {
+  const KEYS = keysForUser(uid);
+  try {
+    const raw = localStorage.getItem(KEYS.ADMISSIONS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function persistSavedAdmissions(list: AdmissionFormData[], uid: string): void {
+  const KEYS = keysForUser(uid);
+  try {
+    localStorage.setItem(KEYS.ADMISSIONS, JSON.stringify(list));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function loadSavedReceipts(uid: string): FeeReceiptData[] {
+  const KEYS = keysForUser(uid);
+  try {
+    const raw = localStorage.getItem(KEYS.RECEIPTS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function persistSavedReceipts(list: FeeReceiptData[], uid: string): void {
+  const KEYS = keysForUser(uid);
+  try {
+    localStorage.setItem(KEYS.RECEIPTS, JSON.stringify(list));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function loadSavedInstVouchers(uid: string): InstVoucherData[] {
+  const KEYS = keysForUser(uid);
+  try {
+    const raw = localStorage.getItem(KEYS.INST_VOUCHERS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function persistSavedInstVouchers(list: InstVoucherData[], uid: string): void {
+  const KEYS = keysForUser(uid);
+  try {
+    localStorage.setItem(KEYS.INST_VOUCHERS, JSON.stringify(list));
   } catch {
     // ignore storage quota errors
   }

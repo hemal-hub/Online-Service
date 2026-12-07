@@ -69,6 +69,16 @@ const PALETTES: Record<OmrColorTheme, PaletteSpec> = {
     bubbleStroke: '#059669',
     outerBorder: '#065F46',
   },
+  'crimson-gold': {
+    primary: '#991B1B',
+    bannerBg: '#991B1B',
+    bannerText: '#FEF3C7',
+    boxHeaderBg: '#FEF3C7',
+    tintBg: '#FFFBF5',
+    softBorder: '#FCD34D',
+    bubbleStroke: '#B91C1C',
+    outerBorder: '#7F1D1D',
+  },
 };
 
 export const OmrDocumentSheet: React.FC<OmrDocumentSheetProps> = ({
