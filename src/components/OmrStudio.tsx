@@ -3,6 +3,7 @@ import {
   OmrColorTheme,
   OmrLanguageMode,
   OmrOptionCount,
+  OmrPageMode,
   OmrSheetConfig,
 } from '../types';
 import {
@@ -106,10 +107,10 @@ export const OmrStudio: React.FC<OmrStudioProps> = ({
           <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-200">
             <div>
               <h1 className="text-lg font-bold text-slate-900 tracking-tight">
-                OMR Sheet স্টুডিও
+                OMR Sheet স্টুডিও (২ পাতা)
               </h1>
               <p className="text-xs text-slate-500 mt-0.5">
-                স্কুল, কলেজ ও কোচিং পরীক্ষার A4 OMR উত্তরপত্র তৈরি করুন
+                পাতা ১: নৈর্ব্যক্তিক (MCQ) ও পাতা ২: সৃজনশীল/লিখিত বোর্ড স্টাইল OMR
               </p>
             </div>
             <button
@@ -246,18 +247,60 @@ export const OmrStudio: React.FC<OmrStudioProps> = ({
           <div className="space-y-3 pb-5 border-b border-slate-200">
             <h2 className="text-sm font-semibold text-slate-900">২. পরীক্ষার তথ্য</h2>
 
-            <div>
-              <label htmlFor="omr-exam-title" className="block text-xs font-medium text-slate-600 mb-1">
-                পরীক্ষার নাম *
-              </label>
-              <input
-                id="omr-exam-title"
-                type="text"
-                value={config.examTitle}
-                onChange={(e) => setField('examTitle', e.target.value)}
-                placeholder="যেমন: অর্ধ-বার্ষিক / বার্ষিক পরীক্ষা - ২০২৬"
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#1E3A8A]"
-              />
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="col-span-2">
+                <label htmlFor="omr-exam-title" className="block text-xs font-medium text-slate-600 mb-1">
+                  পরীক্ষার নাম *
+                </label>
+                <input
+                  id="omr-exam-title"
+                  type="text"
+                  value={config.examTitle}
+                  onChange={(e) => setField('examTitle', e.target.value)}
+                  placeholder="যেমন: এস.এস.সি / এইচ.এস.সি পরীক্ষা"
+                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+              <div>
+                <label htmlFor="omr-exam-year" className="block text-xs font-medium text-slate-600 mb-1">
+                  সাল (৪ ঘর)
+                </label>
+                <input
+                  id="omr-exam-year"
+                  type="text"
+                  maxLength={4}
+                  value={config.examYear ?? '2026'}
+                  onChange={(e) => setField('examYear', e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label htmlFor="omr-p1-sub" className="block text-xs font-medium text-slate-600 mb-1">
+                  পাতা ১ উপ-শিরোনাম
+                </label>
+                <input
+                  id="omr-p1-sub"
+                  type="text"
+                  value={config.page1Subtitle ?? 'নৈর্ব্যক্তিক অভীক্ষার উত্তরপত্র'}
+                  onChange={(e) => setField('page1Subtitle', e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
+              <div>
+                <label htmlFor="omr-litho" className="block text-xs font-medium text-slate-600 mb-1">
+                  Litho Code (পাতা ২)
+                </label>
+                <input
+                  id="omr-litho"
+                  type="text"
+                  value={config.lithoCode ?? '1400000032'}
+                  onChange={(e) => setField('lithoCode', e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num focus:outline-none focus:border-[#1E3A8A]"
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
@@ -309,7 +352,7 @@ export const OmrStudio: React.FC<OmrStudioProps> = ({
                   type="text"
                   value={config.durationText}
                   onChange={(e) => setField('durationText', e.target.value)}
-                  placeholder="৪০ মিনিট"
+                  placeholder="৩০ মিনিট"
                   className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
                 />
               </div>
@@ -322,7 +365,7 @@ export const OmrStudio: React.FC<OmrStudioProps> = ({
                   type="text"
                   value={config.fullMarks}
                   onChange={(e) => setField('fullMarks', e.target.value)}
-                  placeholder="৪০"
+                  placeholder="৩০"
                   className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num focus:outline-none focus:border-[#1E3A8A]"
                 />
               </div>
@@ -449,33 +492,85 @@ export const OmrStudio: React.FC<OmrStudioProps> = ({
                 />
                 স্ক্যানার টাইমিং মার্ক
               </label>
+
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={config.includeExtraSheetsBox !== false}
+                  onChange={(e) => setField('includeExtraSheetsBox', e.target.checked)}
+                  className="rounded border-slate-300 text-[#1E3A8A]"
+                />
+                অতিরিক্ত উত্তরপত্র (পাতা ২)
+              </label>
+
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={config.showPage2MarksGrid !== false}
+                  onChange={(e) => setField('showPage2MarksGrid', e.target.checked)}
+                  className="rounded border-slate-300 text-[#1E3A8A]"
+                />
+                নম্বর প্রদান সারণি (পাতা ২)
+              </label>
+            </div>
+
+            <div>
+              <label htmlFor="omr-p2-exams" className="block text-xs font-medium text-slate-600 mb-1">
+                পাতা ২ পরীক্ষা অপশন (কমা দিয়ে লিখুন)
+              </label>
+              <input
+                id="omr-p2-exams"
+                type="text"
+                value={(config.page2ExamTypes || ['জেএসসি', 'এসএসসি', 'এইচএসসি']).join(', ')}
+                onChange={(e) =>
+                  setField(
+                    'page2ExamTypes',
+                    e.target.value
+                      .split(',')
+                      .map((s) => s.trim())
+                      .filter(Boolean)
+                  )
+                }
+                placeholder="জেএসসি, এসএসসি, এইচএসসি"
+                className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+              />
             </div>
           </div>
 
           {/* 4. Instructions & Footer */}
           <div className="space-y-3 pb-4 border-b border-slate-200">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-900">৪. নির্দেশনাবলি ও স্বাক্ষর</h2>
-              <label className="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={config.showInstructions}
-                  onChange={(e) => setField('showInstructions', e.target.checked)}
-                  className="rounded border-slate-300 text-[#1E3A8A]"
-                />
-                নির্দেশনা দেখান
-              </label>
+              <h2 className="text-sm font-semibold text-slate-900">৪. সতর্কবার্তা ও নির্দেশনাবলি</h2>
             </div>
 
-            {config.showInstructions && (
-              <textarea
-                rows={2}
-                aria-label="পরীক্ষার্থীদের নির্দেশনা"
+            <div>
+              <label htmlFor="omr-warning-banner" className="block text-xs font-medium text-slate-600 mb-1">
+                উপরের রঙিন সতর্কবার্তা
+              </label>
+              <input
+                id="omr-warning-banner"
+                type="text"
+                value={
+                  config.warningBannerText ??
+                  'উত্তরপত্রে নির্ধারিত স্থান ব্যতীত কোনো অবাঞ্ছিত দাগ দেয়া বা কোনো কিছু লেখা যাবে না'
+                }
+                onChange={(e) => setField('warningBannerText', e.target.value)}
+                className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="omr-instruction-line" className="block text-xs font-medium text-slate-600 mb-1">
+                বৃত্ত ভরাট নির্দেশনা
+              </label>
+              <input
+                id="omr-instruction-line"
+                type="text"
                 value={config.instructionsText}
                 onChange={(e) => setField('instructionsText', e.target.value)}
                 className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
               />
-            )}
+            </div>
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
@@ -531,7 +626,31 @@ export const OmrStudio: React.FC<OmrStudioProps> = ({
       <section className="flex-1 bg-[#E8EDF3] flex flex-col xl:h-[calc(100vh-64px)] overflow-hidden">
         {/* Preview Toolbar */}
         <div className="bg-white border-b border-slate-200 px-6 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Page Mode Switcher (2 Pages / Page 1 / Page 2) */}
+            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+              {(
+                [
+                  { id: 'both', label: 'উভয় পাতা (২ পাতা)' },
+                  { id: 'page1', label: 'পাতা ১ (MCQ)' },
+                  { id: 'page2', label: 'পাতা ২ (লিখিত)' },
+                ] as Array<{ id: OmrPageMode; label: string }>
+              ).map((pm) => (
+                <button
+                  key={pm.id}
+                  type="button"
+                  onClick={() => setField('pageMode', pm.id)}
+                  className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                    (config.pageMode || 'both') === pm.id
+                      ? 'bg-[#1E3A8A] text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {pm.label}
+                </button>
+              ))}
+            </div>
+
             {/* Language Switcher */}
             <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
               {(

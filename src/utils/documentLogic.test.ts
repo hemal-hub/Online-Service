@@ -39,9 +39,12 @@ import {
   validateRegistrationInput,
 } from './userAuthLogic';
 import {
+  computeLithoPattern,
   computeOmrColumnChunks,
+  computePage1McqSplit,
   createDefaultOmrConfig,
   formatOmrQuestionNumber,
+  formatOmrYearBoxes,
   getOmrDigitLabels,
   getOmrOptionLabels,
   getOmrSetLabels,
@@ -380,10 +383,24 @@ test('omrLogic distributes MCQ columns symmetrically, localizes labels, and vali
   assert.deepEqual(getOmrOptionLabels('bn', 5), ['ক', 'খ', 'গ', 'ঘ', 'ঙ']);
   assert.deepEqual(getOmrSetLabels('bn', 3), ['ক', 'খ', 'গ']);
   assert.equal(getOmrDigitLabels('bn')[0], '০');
-  assert.equal(formatOmrQuestionNumber(7, 'bn', 100), '০০৭');
-  assert.equal(formatOmrQuestionNumber(7, 'en', 50), '07');
+  assert.equal(formatOmrQuestionNumber(7, 'bn', 100), '৭');
+  assert.equal(formatOmrQuestionNumber(7, 'en', 50), '7');
+
+  assert.deepEqual(formatOmrYearBoxes('2026', 'bn'), ['২', '০', '২', '৬']);
+  assert.equal(computeLithoPattern('1400000032').length, 24);
+
+  const split30 = computePage1McqSplit(30);
+  assert.equal(split30.topColumns.length, 2);
+  assert.equal(split30.topColumns[0].length, 15);
+  assert.equal(split30.bottomColumns.length, 0);
+
+  const split100 = computePage1McqSplit(100);
+  assert.equal(split100.topColumns.flat().length, 36);
+  assert.equal(split100.bottomColumns.flat().length, 64);
+  assert.equal(split100.bottomColumns[3].slice(-1)[0], 100);
 
   const cfg = createDefaultOmrConfig();
+  assert.equal(cfg.pageMode, 'both');
   assert.equal(validateOmrConfig(cfg), null);
   assert.ok(validateOmrConfig({ ...cfg, institutionName: '   ' }) !== null);
   assert.ok(validateOmrConfig({ ...cfg, questionCount: 150 }) !== null);

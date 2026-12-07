@@ -156,16 +156,20 @@ export interface CvData {
 export type OmrOptionCount = 4 | 5;
 export type OmrLanguageMode = 'en' | 'bn';
 export type OmrColorTheme = 'scanner-pink' | 'classic-black' | 'royal-navy' | 'emerald-green';
+export type OmrPageMode = 'both' | 'page1' | 'page2';
 
 export interface OmrSheetConfig {
   id: string;
   savedAt?: string;
+  pageMode?: OmrPageMode;
   institutionName: string;
   institutionSubtitle: string;
   eiinOrCode: string;
   logoDataUrl: string;
   showLogo: boolean;
   examTitle: string;
+  examYear?: string;
+  page1Subtitle?: string;
   subjectName: string;
   className: string;
   examDate: string;
@@ -184,6 +188,11 @@ export interface OmrSheetConfig {
   showTimingMarks: boolean;
   showInstructions: boolean;
   instructionsText: string;
+  warningBannerText?: string;
+  lithoCode?: string;
+  page2ExamTypes?: string[];
+  includeExtraSheetsBox?: boolean;
+  showPage2MarksGrid?: boolean;
   footerLeftLabel: string;
   footerRightLabel: string;
 }
