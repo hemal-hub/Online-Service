@@ -313,7 +313,7 @@ export const InstitutionalWorkspace: React.FC<InstitutionalWorkspaceProps> = ({
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
-                <div>
+                <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 mb-1">ঠিকানা</label>
                   <input
                     type="text"
@@ -322,6 +322,21 @@ export const InstitutionalWorkspace: React.FC<InstitutionalWorkspaceProps> = ({
                       onChangeAdmission({ ...admission, institutionAddress: e.target.value })
                     }
                     className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="adm-inst-phone" className="block text-xs font-medium text-slate-600 mb-1">
+                    প্রতিষ্ঠানের মোবাইল নম্বর
+                  </label>
+                  <input
+                    id="adm-inst-phone"
+                    type="text"
+                    placeholder="017XX-XXXXXX"
+                    value={admission.institutionPhone}
+                    onChange={(e) =>
+                      onChangeAdmission({ ...admission, institutionPhone: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num focus:outline-none focus:border-[#1E3A8A]"
                   />
                 </div>
                 <div>
@@ -724,35 +739,72 @@ export const InstitutionalWorkspace: React.FC<InstitutionalWorkspaceProps> = ({
                 className="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-sm"
               />
               <div className="grid grid-cols-2 gap-2.5">
-                <input
-                  type="text"
-                  placeholder="ঠিকানা"
-                  value={receipt.institutionAddress}
-                  onChange={(e) =>
-                    onChangeReceipt({ ...receipt, institutionAddress: e.target.value })
-                  }
-                  className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs"
-                />
-                <input
-                  type="text"
-                  placeholder="রশিদ নং"
-                  value={receipt.receiptNo}
-                  onChange={(e) => onChangeReceipt({ ...receipt, receiptNo: e.target.value })}
-                  className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num"
-                />
-                <input
-                  type="date"
-                  value={receipt.date}
-                  onChange={(e) => onChangeReceipt({ ...receipt, date: e.target.value })}
-                  className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num"
-                />
-                <input
-                  type="text"
-                  placeholder="মাস/সেশন"
-                  value={receipt.academicMonth}
-                  onChange={(e) => onChangeReceipt({ ...receipt, academicMonth: e.target.value })}
-                  className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs"
-                />
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">ঠিকানা</label>
+                  <input
+                    type="text"
+                    placeholder="ঠিকানা"
+                    value={receipt.institutionAddress}
+                    onChange={(e) =>
+                      onChangeReceipt({ ...receipt, institutionAddress: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="rec-inst-phone" className="block text-[11px] font-medium text-slate-600 mb-1">
+                    প্রতিষ্ঠানের মোবাইল নম্বর
+                  </label>
+                  <input
+                    id="rec-inst-phone"
+                    type="text"
+                    placeholder="যেমন: 017XX-XXXXXX"
+                    value={receipt.institutionPhone}
+                    onChange={(e) =>
+                      onChangeReceipt({ ...receipt, institutionPhone: e.target.value })
+                    }
+                    className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">রশিদ নং</label>
+                  <input
+                    type="text"
+                    placeholder="রশিদ নং"
+                    value={receipt.receiptNo}
+                    onChange={(e) => onChangeReceipt({ ...receipt, receiptNo: e.target.value })}
+                    className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">তারিখ</label>
+                  <input
+                    type="date"
+                    value={receipt.date}
+                    onChange={(e) => onChangeReceipt({ ...receipt, date: e.target.value })}
+                    className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">মাস/সেশন</label>
+                  <input
+                    type="text"
+                    placeholder="মাস/সেশন"
+                    value={receipt.academicMonth}
+                    onChange={(e) => onChangeReceipt({ ...receipt, academicMonth: e.target.value })}
+                    className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">আদায়কারী / ক্যাশিয়ার</label>
+                  <input
+                    type="text"
+                    placeholder="আদায়কারী / ক্যাশিয়ার"
+                    value={receipt.receiverName}
+                    onChange={(e) => onChangeReceipt({ ...receipt, receiverName: e.target.value })}
+                    className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs"
+                  />
+                </div>
               </div>
             </div>
 
@@ -786,6 +838,21 @@ export const InstitutionalWorkspace: React.FC<InstitutionalWorkspaceProps> = ({
                   value={receipt.rollNo}
                   onChange={(e) => onChangeReceipt({ ...receipt, rollNo: e.target.value })}
                   className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num"
+                />
+                <input
+                  type="text"
+                  aria-label="শিক্ষার্থীর মোবাইল নম্বর"
+                  placeholder="শিক্ষার্থীর মোবাইল নম্বর"
+                  value={receipt.studentMobile}
+                  onChange={(e) => onChangeReceipt({ ...receipt, studentMobile: e.target.value })}
+                  className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num"
+                />
+                <input
+                  type="text"
+                  placeholder="পরিশোধের মাধ্যম (যেমন: নগদ)"
+                  value={receipt.paymentMethod}
+                  onChange={(e) => onChangeReceipt({ ...receipt, paymentMethod: e.target.value })}
+                  className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs"
                 />
               </div>
             </div>
@@ -1191,6 +1258,16 @@ export const InstitutionalWorkspace: React.FC<InstitutionalWorkspaceProps> = ({
                 />
                 <input
                   type="text"
+                  aria-label="ভাউচার প্রতিষ্ঠানের মোবাইল নম্বর"
+                  placeholder="প্রতিষ্ঠানের মোবাইল (যেমন: 017XX-XXXXXX)"
+                  value={instVoucher.institutionPhone}
+                  onChange={(e) =>
+                    onChangeInstVoucher({ ...instVoucher, institutionPhone: e.target.value })
+                  }
+                  className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono-num"
+                />
+                <input
+                  type="text"
                   placeholder="ভাউচার নং"
                   value={instVoucher.voucherNo}
                   onChange={(e) =>
@@ -1211,7 +1288,7 @@ export const InstitutionalWorkspace: React.FC<InstitutionalWorkspaceProps> = ({
                   onChange={(e) =>
                     onChangeInstVoucher({ ...instVoucher, departmentHead: e.target.value })
                   }
-                  className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs"
+                  className="col-span-2 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs"
                 />
               </div>
             </div>

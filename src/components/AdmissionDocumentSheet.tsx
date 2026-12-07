@@ -492,7 +492,10 @@ export const AdmissionDocumentSheet: React.FC<AdmissionDocumentSheetProps> = ({
               </div>
               <div className="min-w-0">
                 <h1 className="text-[24px] font-extrabold tracking-tight truncate">{data.institutionName || 'প্রতিষ্ঠানের নাম'}</h1>
-                <p className="text-[11px] text-teal-50 truncate">{data.institutionAddress} · {data.institutionPhone}</p>
+                <p className="text-[11px] text-teal-50 truncate">
+                  {data.institutionAddress}
+                  {data.institutionPhone ? ` · মোবাইল: ${data.institutionPhone}` : ''}
+                </p>
                 <div className="mt-1.5 inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-white/20 text-[10px] font-bold tracking-wider uppercase">
                   <span>STUDENT ENROLMENT FORM</span>
                   <span>·</span>
@@ -780,7 +783,10 @@ export const AdmissionDocumentSheet: React.FC<AdmissionDocumentSheetProps> = ({
               COACHING &amp; ACADEMIC ADMISSION
             </div>
             <h1 className="text-[22px] font-extrabold leading-tight truncate">{data.institutionName || 'প্রতিষ্ঠানের নাম'}</h1>
-            <p className="text-[11px] text-indigo-100 truncate">{data.institutionAddress} · {data.institutionPhone}</p>
+            <p className="text-[11px] text-indigo-100 truncate">
+              {data.institutionAddress}
+              {data.institutionPhone ? ` · মোবাইল: ${data.institutionPhone}` : ''}
+            </p>
           </div>
         </div>
 

@@ -85,7 +85,10 @@ export const InstVoucherDocumentSheet: React.FC<InstVoucherDocumentSheetProps> =
               </div>
               <div className="min-w-0">
                 <h1 className="text-[22px] font-extrabold leading-tight truncate">{data.institutionName}</h1>
-                <p className="text-[11px] text-blue-100 truncate">{data.institutionAddress} · {data.institutionPhone}</p>
+                <p className="text-[11px] text-blue-100 truncate">
+                  {data.institutionAddress}
+                  {data.institutionPhone ? ` · মোবাইল: ${data.institutionPhone}` : ''}
+                </p>
               </div>
             </div>
             <div className="relative z-10 text-right shrink-0">
@@ -210,7 +213,10 @@ export const InstVoucherDocumentSheet: React.FC<InstVoucherDocumentSheetProps> =
                 <h1 className="font-cv-serif text-[22px] font-extrabold text-[#064E3B] truncate mt-1">
                   {data.institutionName}
                 </h1>
-                <p className="text-[11px] text-slate-600 truncate">{data.institutionAddress} · {data.institutionPhone}</p>
+                <p className="text-[11px] text-slate-600 truncate">
+                  {data.institutionAddress}
+                  {data.institutionPhone ? ` · মোবাইল: ${data.institutionPhone}` : ''}
+                </p>
               </div>
             </div>
             <div className="w-20 h-20 rounded-full border-2 border-dashed border-[#065F46] bg-[#ECFDF5]/60 flex flex-col items-center justify-center text-center shrink-0">
@@ -304,7 +310,10 @@ export const InstVoucherDocumentSheet: React.FC<InstVoucherDocumentSheetProps> =
             </div>
             <div className="min-w-0">
               <h2 className="text-[17px] font-extrabold leading-tight truncate">{data.institutionName}</h2>
-              <p className="text-[10px] text-sky-100 truncate">{data.institutionAddress} · {data.institutionPhone}</p>
+              <p className="text-[10px] text-sky-100 truncate">
+                {data.institutionAddress}
+                {data.institutionPhone ? ` · মোবাইল: ${data.institutionPhone}` : ''}
+              </p>
             </div>
           </div>
           <div className="relative z-10 text-right shrink-0">
@@ -416,7 +425,10 @@ export const InstVoucherDocumentSheet: React.FC<InstVoucherDocumentSheetProps> =
               </div>
               <div className="min-w-0">
                 <h1 className="font-cv-serif text-[22px] font-extrabold text-[#881337] truncate">{data.institutionName}</h1>
-                <p className="text-[11px] text-slate-600 truncate">{data.institutionAddress} · {data.institutionPhone}</p>
+                <p className="text-[11px] text-slate-600 truncate">
+                  {data.institutionAddress}
+                  {data.institutionPhone ? ` · মোবাইল: ${data.institutionPhone}` : ''}
+                </p>
               </div>
             </div>
             <div className="border-2 border-[#881337] px-3 py-1.5 text-right shrink-0 bg-[#FFF1F2]">
@@ -522,7 +534,10 @@ export const InstVoucherDocumentSheet: React.FC<InstVoucherDocumentSheetProps> =
             </div>
             <div className="min-w-0">
               <h1 className="text-[22px] font-black tracking-tight text-[#0F172A] truncate">{data.institutionName}</h1>
-              <p className="text-[11px] text-slate-600 truncate">{data.institutionAddress} · {data.institutionPhone}</p>
+              <p className="text-[11px] text-slate-600 truncate">
+                {data.institutionAddress}
+                {data.institutionPhone ? ` · মোবাইল: ${data.institutionPhone}` : ''}
+              </p>
             </div>
           </div>
 

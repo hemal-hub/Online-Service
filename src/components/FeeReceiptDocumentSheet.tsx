@@ -238,7 +238,8 @@ export const FeeReceiptDocumentSheet: React.FC<FeeReceiptDocumentSheetProps> = (
                     {data.institutionName || 'শিক্ষা প্রতিষ্ঠানের নাম'}
                   </h2>
                   <p className="text-[10px] text-slate-600 truncate">
-                    {data.institutionAddress} · ফোন: {data.institutionPhone}
+                    {data.institutionAddress}
+                    {data.institutionPhone ? ` · মোবাইল: ${data.institutionPhone}` : ''}
                   </p>
                 </div>
               </div>
@@ -365,7 +366,10 @@ export const FeeReceiptDocumentSheet: React.FC<FeeReceiptDocumentSheetProps> = (
                 <h2 className="font-cv-serif text-[18px] font-extrabold text-[#064E3B] truncate">
                   {data.institutionName || 'শিক্ষা প্রতিষ্ঠানের নাম'}
                 </h2>
-                <p className="text-[10px] text-slate-600 truncate">{data.institutionAddress} · {data.institutionPhone}</p>
+                <p className="text-[10px] text-slate-600 truncate">
+                  {data.institutionAddress}
+                  {data.institutionPhone ? ` · মোবাইল: ${data.institutionPhone}` : ''}
+                </p>
               </div>
             </div>
             <div className="text-right shrink-0">
@@ -464,7 +468,10 @@ export const FeeReceiptDocumentSheet: React.FC<FeeReceiptDocumentSheetProps> = (
               </div>
               <div className="min-w-0">
                 <h2 className="font-cv-serif text-[18px] font-extrabold truncate">{data.institutionName || 'কলেজ / প্রতিষ্ঠানের নাম'}</h2>
-                <p className="text-[10px] text-rose-100 truncate">{data.institutionAddress} · {data.institutionPhone}</p>
+                <p className="text-[10px] text-rose-100 truncate">
+                  {data.institutionAddress}
+                  {data.institutionPhone ? ` · মোবাইল: ${data.institutionPhone}` : ''}
+                </p>
               </div>
             </div>
             <div className="relative z-10 text-right shrink-0">
@@ -561,7 +568,10 @@ export const FeeReceiptDocumentSheet: React.FC<FeeReceiptDocumentSheetProps> = (
               <h2 className="text-[18px] font-black tracking-tight text-[#0F172A] truncate">
                 {data.institutionName || 'প্রতিষ্ঠানের নাম'}
               </h2>
-              <p className="text-[10px] text-slate-600 truncate">{data.institutionAddress} · {data.institutionPhone}</p>
+              <p className="text-[10px] text-slate-600 truncate">
+                {data.institutionAddress}
+                {data.institutionPhone ? ` · মোবাইল: ${data.institutionPhone}` : ''}
+              </p>
             </div>
           </div>
 
