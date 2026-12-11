@@ -91,11 +91,215 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidBannerConfig(data) {
+      return data.keys().hasAll([
+          'id', 'badgeText', 'headline', 'subtitle', 'ctaLabel',
+          'imageUrl', 'enabled', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'badgeText', 'headline', 'subtitle', 'ctaLabel',
+          'imageUrl', 'enabled', 'updatedAt'
+        ])
+        && data.id is string && data.id == 'banner'
+        && data.badgeText is string && data.badgeText.size() <= 100
+        && data.headline is string && data.headline.size() >= 2 && data.headline.size() <= 160
+        && data.subtitle is string && data.subtitle.size() <= 400
+        && data.ctaLabel is string && data.ctaLabel.size() <= 60
+        && data.imageUrl is string && data.imageUrl.size() <= 450000
+        && data.enabled is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPromptItem(data, promptId) {
+      return data.keys().hasAll([
+          'id', 'subject', 'title', 'promptText', 'previewImageUrl',
+          'isPublished', 'createdByEmail', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'subject', 'title', 'promptText', 'previewImageUrl',
+          'isPublished', 'createdByEmail', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == promptId
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.promptText is string && data.promptText.size() >= 2 && data.promptText.size() <= 8000
+        && data.previewImageUrl is string && data.previewImageUrl.size() <= 250000
+        && data.isPublished is bool
+        && data.createdByEmail is string && data.createdByEmail.size() <= 150
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatThread(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'userName', 'shopName', 'userEmail', 'userPhotoUrl',
+          'lastMessage', 'lastSenderRole', 'unreadByAdmin', 'unreadByUser',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'userName', 'shopName', 'userEmail', 'userPhotoUrl',
+          'lastMessage', 'lastSenderRole', 'unreadByAdmin', 'unreadByUser',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId) && data.userId == userId
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100
+        && data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 120
+        && data.userEmail is string && data.userEmail.size() <= 150
+        && data.userPhotoUrl is string && data.userPhotoUrl.size() <= 65000
+        && data.lastMessage is string && data.lastMessage.size() <= 500
+        && data.lastSenderRole is string && data.lastSenderRole in ['user', 'admin']
+        && data.unreadByAdmin is number && data.unreadByAdmin >= 0 && data.unreadByAdmin <= 10000
+        && data.unreadByUser is number && data.unreadByUser >= 0 && data.unreadByUser <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, userId, messageId) {
+      return data.keys().hasAll([
+          'id', 'threadUserId', 'senderId', 'senderRole', 'senderName',
+          'text', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'threadUserId', 'senderId', 'senderRole', 'senderName',
+          'text', 'createdAt'
+        ])
+        && isValidId(data.id) && data.id == messageId
+        && isValidId(data.threadUserId) && data.threadUserId == userId
+        && isValidId(data.senderId)
+        && data.senderRole is string && data.senderRole in ['user', 'admin']
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 2000
+        && data.createdAt is timestamp;
+    }
+
     // ---------- Collection: /admins/{adminId} ----------
     match /admins/{adminId} {
       allow get: if isSignedIn() && isValidId(adminId) && (isOwner(adminId) || isAdmin());
       allow list: if isAdmin();
       allow create, update, delete: if false;
+    }
+
+    // ---------- Collection: /settings/{settingId} (Public Website Banner) ----------
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'banner' || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'banner'
+        && isValidBannerConfig(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'banner'
+        && isValidBannerConfig(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'badgeText', 'headline', 'subtitle', 'ctaLabel',
+          'imageUrl', 'enabled', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    // ---------- Collection: /prompts/{promptId} (Admin Prompts Library) ----------
+    match /prompts/{promptId} {
+      allow get: if isValidId(promptId) && (
+        isAdmin() ||
+        (isSignedIn() && resource.data.isPublished == true)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.isPublished == true);
+
+      allow create: if isAdmin()
+        && isValidId(promptId)
+        && isValidPromptItem(incoming(), promptId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(promptId)
+        && isValidPromptItem(incoming(), promptId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'subject', 'title', 'promptText', 'previewImageUrl',
+          'isPublished', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(promptId);
+    }
+
+    // ---------- Collection: /chats/{userId} (Chat With Admin) ----------
+    match /chats/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isValidChatThread(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isVerifiedUser() && isOwner(userId))
+        );
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidChatThread(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'userName', 'shopName', 'userEmail', 'userPhotoUrl',
+              'lastMessage', 'lastSenderRole', 'unreadByAdmin', 'unreadByUser', 'updatedAt'
+            ])
+          ) ||
+          (
+            isVerifiedUser()
+            && isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'userName', 'shopName', 'userPhotoUrl',
+              'lastMessage', 'lastSenderRole', 'unreadByAdmin', 'unreadByUser', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // ---------- Subcollection: /chats/{userId}/messages/{messageId} ----------
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(messageId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (
+          (isOwner(userId) && resource.data.threadUserId == request.auth.uid) ||
+          isAdmin()
+        );
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming(), userId, messageId)
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/chats/$(userId))
+          && (
+            (isAdmin() && incoming().senderRole == 'admin') ||
+            (
+              isVerifiedUser()
+              && isOwner(userId)
+              && incoming().senderRole == 'user'
+              && incoming().senderId == request.auth.uid
+            )
+          );
+
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(messageId);
+      }
     }
 
     // ---------- Collection: /users/{userId} (PII Isolated) ----------

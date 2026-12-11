@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
-import { UserAccountProfile } from '../types';
+import React, { useEffect, useState } from 'react';
+import { SiteBannerConfig, UserAccountProfile } from '../types';
 import { validateRegistrationInput } from '../utils/userAuthLogic';
 import { compressAvatarFile, validateAvatarFile } from '../utils/avatarUtils';
+import { createDefaultSiteBanner } from '../utils/communityLogic';
+import { fetchSiteBanner } from '../utils/communityService';
+import { WebsiteBanner } from './WebsiteBanner';
 import {
   createUserProfileInFirestore,
   fetchUserProfile,
@@ -65,6 +68,17 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [infoNotice, setInfoNotice] = useState('');
 
   const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const [siteBanner, setSiteBanner] = useState<SiteBannerConfig>(() => createDefaultSiteBanner());
+
+  useEffect(() => {
+    let active = true;
+    fetchSiteBanner().then((loaded) => {
+      if (active) setSiteBanner(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const scrollToAuth = (tab: 'register' | 'login') => {
     setAuthTab(tab);
@@ -367,6 +381,12 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         </div>
       )}
+
+      {/* Admin-Editable Website Spotlight Banner */}
+      <WebsiteBanner
+        banner={siteBanner}
+        onPrimaryAction={() => scrollToAuth('register')}
+      />
 
       {/* Hero Section — Balanced 2-Column Editorial Split */}
       <section className="px-6 lg:px-10 pt-10 pb-12 lg:pt-14 lg:pb-16 border-b border-slate-200 bg-white">

@@ -15,6 +15,10 @@ import {
   signInWithGooglePopup,
   signOutFirebaseAuth,
 } from '../utils/userDirectoryService';
+import { subscribeAdminChatThreads } from '../utils/communityService';
+import { AdminBannerManager } from './AdminBannerManager';
+import { AdminPromptsManager } from './AdminPromptsManager';
+import { AdminChatInbox } from './AdminChatInbox';
 import {
   ArrowLeft,
   Ban,
@@ -22,12 +26,15 @@ import {
   CheckCircle2,
   ExternalLink,
   Eye,
+  Image as ImageIcon,
   LogOut,
+  MessageSquare,
   Pencil,
   Plus,
   RefreshCw,
   Search,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Users,
   X,
@@ -58,7 +65,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
 
-  // Users Directory State
+  // Active Admin Section & Users Directory State
+  const [adminSection, setAdminSection] = useState<'users' | 'chat' | 'prompts' | 'banner'>('users');
+  const [unreadChatTotal, setUnreadChatTotal] = useState<number>(0);
   const [users, setUsers] = useState<UserAccountProfile[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [directoryError, setDirectoryError] = useState('');
@@ -121,6 +130,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       loadDirectory();
     }
   }, [authReady, isAdmin, loadDirectory]);
+
+  useEffect(() => {
+    if (!authReady || !isAdmin) return;
+    const unsub = subscribeAdminChatThreads(
+      (threads) => {
+        const total = threads.reduce((sum, t) => sum + Math.max(0, t.unreadByAdmin || 0), 0);
+        setUnreadChatTotal(total);
+      },
+      () => {}
+    );
+    return unsub;
+  }, [authReady, isAdmin]);
 
   const showToast = (msg: string) => {
     setActionNotice(msg);
@@ -488,6 +509,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
 
           <nav aria-label="অ্যাডমিন মেনু" className="p-3 space-y-1">
+            <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              ইউজার ম্যানেজমেন্ট
+            </div>
             {(
               [
                 { id: 'all', label: 'সকল ইউজার', count: stats.total },
@@ -496,12 +520,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 { id: 'pending', label: 'অপেক্ষমাণ', count: stats.pending },
               ] as Array<{ id: 'all' | UserAccountStatus; label: string; count: number }>
             ).map((item) => {
-              const active = statusFilter === item.id;
+              const active = adminSection === 'users' && statusFilter === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setStatusFilter(item.id)}
+                  onClick={() => {
+                    setAdminSection('users');
+                    setStatusFilter(item.id);
+                  }}
                   className={`w-full px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors ${
                     active
                       ? 'bg-[#1E3A8A] text-white'
@@ -516,6 +543,60 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </button>
               );
             })}
+
+            <div className="pt-4 pb-1 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              সাপোর্ট ও কনটেন্ট
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setAdminSection('chat')}
+              className={`w-full px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors ${
+                adminSection === 'chat'
+                  ? 'bg-[#1E3A8A] text-white'
+                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <MessageSquare className="w-3.5 h-3.5" />
+                Chat With Admin
+              </span>
+              {unreadChatTotal > 0 && (
+                <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold font-mono-num">
+                  {unreadChatTotal}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAdminSection('prompts')}
+              className={`w-full px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors ${
+                adminSection === 'prompts'
+                  ? 'bg-[#1E3A8A] text-white'
+                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <Sparkles className="w-3.5 h-3.5" />
+                Prompts ম্যানেজার
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAdminSection('banner')}
+              className={`w-full px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors ${
+                adminSection === 'banner'
+                  ? 'bg-[#1E3A8A] text-white'
+                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <ImageIcon className="w-3.5 h-3.5" />
+                ওয়েবসাইট ব্যানার
+              </span>
+            </button>
           </nav>
         </div>
 
@@ -547,59 +628,41 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           <div className="text-xs sm:text-sm font-semibold text-slate-500 truncate">
             <span>Hemal Online Service</span>
             <span className="mx-2 text-slate-300">/</span>
-            <span className="text-[#0B162C]">ইউজার কন্ট্রোল প্যানেল</span>
+            <span className="text-[#0B162C]">
+              {adminSection === 'users'
+                ? 'ইউজার কন্ট্রোল প্যানেল'
+                : adminSection === 'chat'
+                  ? 'Chat With Admin ইনবক্স'
+                  : adminSection === 'prompts'
+                    ? 'Prompts আপলোড ও ম্যানেজমেন্ট'
+                    : 'ওয়েবসাইট ব্যানার সেটিংস'}
+            </span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={loadDirectory}
-              disabled={loadingUsers}
-              className="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loadingUsers ? 'animate-spin' : ''}`} />
-              রিফ্রেশ
-            </button>
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="px-4 py-2 rounded-lg bg-[#1E3A8A] hover:bg-[#172D6B] text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              নতুন ইউজার যোগ করুন
-            </button>
-          </div>
+          {adminSection === 'users' && (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={loadDirectory}
+                disabled={loadingUsers}
+                className="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingUsers ? 'animate-spin' : ''}`} />
+                রিফ্রেশ
+              </button>
+              <button
+                type="button"
+                onClick={openCreateModal}
+                className="px-4 py-2 rounded-lg bg-[#1E3A8A] hover:bg-[#172D6B] text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                নতুন ইউজার যোগ করুন
+              </button>
+            </div>
+          )}
         </header>
 
         <main className="flex-1 p-6 space-y-6 max-w-[1360px] w-full mx-auto">
-          {/* 4-Metric Hairline KPI Bar */}
-          <div className="bg-white border border-slate-200 rounded-xl grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
-            <div className="p-5">
-              <div className="text-xs font-medium text-slate-500">মোট নিবন্ধিত ইউজার</div>
-              <div className="text-2xl font-extrabold font-mono-num text-[#0B162C] mt-1">
-                {stats.total}
-              </div>
-            </div>
-            <div className="p-5">
-              <div className="text-xs font-medium text-slate-500">সক্রিয় অ্যাকাউন্ট</div>
-              <div className="text-2xl font-extrabold font-mono-num text-emerald-700 mt-1">
-                {stats.active}
-              </div>
-            </div>
-            <div className="p-5">
-              <div className="text-xs font-medium text-slate-500">স্থগিত / অপেক্ষমাণ</div>
-              <div className="text-2xl font-extrabold font-mono-num text-rose-700 mt-1">
-                {stats.suspended + stats.pending}
-              </div>
-            </div>
-            <div className="p-5">
-              <div className="text-xs font-medium text-slate-500">মোট ভাউচার / সিভি</div>
-              <div className="text-2xl font-extrabold font-mono-num text-[#1E3A8A] mt-1">
-                {stats.totalVouchers} / {stats.totalCvs}
-              </div>
-            </div>
-          </div>
-
           {actionNotice && (
             <div
               role="status"
@@ -609,6 +672,45 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               {actionNotice}
             </div>
           )}
+
+          {adminSection === 'chat' ? (
+            <AdminChatInbox adminUid={fbUser?.uid || 'admin'} />
+          ) : adminSection === 'prompts' ? (
+            <AdminPromptsManager
+              adminEmail={fbUser?.email || ADMIN_OWNER_EMAIL}
+              onNotice={showToast}
+            />
+          ) : adminSection === 'banner' ? (
+            <AdminBannerManager onSavedNotice={showToast} />
+          ) : (
+            <>
+              {/* 4-Metric Hairline KPI Bar */}
+              <div className="bg-white border border-slate-200 rounded-xl grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
+                <div className="p-5">
+                  <div className="text-xs font-medium text-slate-500">মোট নিবন্ধিত ইউজার</div>
+                  <div className="text-2xl font-extrabold font-mono-num text-[#0B162C] mt-1">
+                    {stats.total}
+                  </div>
+                </div>
+                <div className="p-5">
+                  <div className="text-xs font-medium text-slate-500">সক্রিয় অ্যাকাউন্ট</div>
+                  <div className="text-2xl font-extrabold font-mono-num text-emerald-700 mt-1">
+                    {stats.active}
+                  </div>
+                </div>
+                <div className="p-5">
+                  <div className="text-xs font-medium text-slate-500">স্থগিত / অপেক্ষমাণ</div>
+                  <div className="text-2xl font-extrabold font-mono-num text-rose-700 mt-1">
+                    {stats.suspended + stats.pending}
+                  </div>
+                </div>
+                <div className="p-5">
+                  <div className="text-xs font-medium text-slate-500">মোট ভাউচার / সিভি</div>
+                  <div className="text-2xl font-extrabold font-mono-num text-[#1E3A8A] mt-1">
+                    {stats.totalVouchers} / {stats.totalCvs}
+                  </div>
+                </div>
+              </div>
 
           {directoryError && (
             <div
@@ -794,6 +896,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             )}
           </div>
+            </>
+          )}
         </main>
       </div>
 

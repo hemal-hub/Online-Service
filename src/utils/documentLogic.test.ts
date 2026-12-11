@@ -64,6 +64,20 @@ import {
   validateFeeReceipt,
   validateInstVoucher,
 } from './institutionalLogic';
+import {
+  createDefaultSiteBanner,
+  DEFAULT_BANNER_IMAGE_PATH,
+  extractPromptSubjects,
+  filterPrompts,
+  sanitizeBannerPayload,
+  sanitizeChatMessageText,
+  sanitizePromptPayload,
+  sortChatThreadsByRecent,
+  validateBannerInput,
+  validateChatMessageText,
+  validatePromptInput,
+  validateSafeImageSource,
+} from './communityLogic';
 
 test('computePremiumVoucherTotals calculates subtotal, clamped discount, and grand total', () => {
   const res = computePremiumVoucherTotals(
@@ -477,3 +491,103 @@ test('institutionalLogic provides 5 designs each and accurately computes totals 
   assert.equal(validateInstVoucher(iv), null);
   assert.ok(validateInstVoucher({ ...iv, payeeName: '' }) !== null);
 });
+
+test('communityLogic validates safe banner images, filters prompts by subject, and sorts chat threads', () => {
+  const defaultBanner = createDefaultSiteBanner();
+  assert.equal(defaultBanner.imageUrl, DEFAULT_BANNER_IMAGE_PATH);
+  assert.equal(defaultBanner.enabled, true);
+  assert.equal(validateBannerInput(defaultBanner), null);
+
+  // Blocks unsafe XSS image URLs
+  assert.equal(validateSafeImageSource('javascript:alert(1)'), false);
+  assert.equal(validateSafeImageSource('data:text/html;base64,PHNjcmlwdD4='), false);
+  assert.equal(validateSafeImageSource('https://example.com/banner.jpg'), true);
+  assert.equal(validateSafeImageSource(DEFAULT_BANNER_IMAGE_PATH), true);
+  assert.ok(validateBannerInput({ ...defaultBanner, imageUrl: 'javascript:alert(1)' }) !== null);
+
+  const cleanBanner = sanitizeBannerPayload({
+    ...defaultBanner,
+    headline: 'A'.repeat(250),
+    imageUrl: 'javascript:evil()',
+  });
+  assert.equal(cleanBanner.headline.length, 160);
+  assert.equal(cleanBanner.imageUrl, DEFAULT_BANNER_IMAGE_PATH);
+
+  // Prompt validation & subject filtering
+  assert.ok(
+    validatePromptInput({
+      subject: '',
+      title: 'Passport Photo Prompt',
+      promptText: 'Generate crisp studio portrait...',
+      previewImageUrl: '',
+    }) !== null
+  );
+  assert.equal(
+    validatePromptInput({
+      subject: 'ফটো এডিটিং',
+      title: 'পাসপোর্ট ছবি এডিট',
+      promptText: 'Studio formal suit background white',
+      previewImageUrl: '',
+    }),
+    null
+  );
+
+  const samplePrompts = [
+    sanitizePromptPayload({
+      id: 'p@1',
+      subject: 'ফটো এডিটিং',
+      title: 'পাসপোর্ট ছবি ব্যাকগ্রাউন্ড',
+      promptText: 'Make formal white studio portrait',
+      previewImageUrl: '',
+      isPublished: true,
+      createdByEmail: 'admin@example.com',
+    }),
+    sanitizePromptPayload({
+      id: 'p-2',
+      subject: 'ভিজিটিং কার্ড',
+      title: 'মডার্ন বিজনেস কার্ড',
+      promptText: 'Minimalist navy gold visiting card',
+      previewImageUrl: '',
+      isPublished: true,
+      createdByEmail: 'admin@example.com',
+    }),
+  ];
+  assert.equal(samplePrompts[0].id, 'p-1');
+  assert.equal(extractPromptSubjects(samplePrompts).length, 2);
+  assert.equal(filterPrompts(samplePrompts, '', 'ভিজিটিং কার্ড').length, 1);
+  assert.equal(filterPrompts(samplePrompts, 'white', 'all').length, 1);
+
+  // Chat validation & recent thread sorting
+  assert.ok(validateChatMessageText('   ') !== null);
+  assert.equal(validateChatMessageText('হ্যালো এডমিন'), null);
+  assert.equal(sanitizeChatMessageText('  সালাম  '), 'সালাম');
+
+  const sorted = sortChatThreadsByRecent([
+    {
+      userId: 'u1',
+      userName: 'A',
+      shopName: 'Shop A',
+      userEmail: 'a@test.com',
+      userPhotoUrl: '',
+      lastMessage: 'Old',
+      lastSenderRole: 'user',
+      unreadByAdmin: 0,
+      unreadByUser: 0,
+      updatedAt: '2026-12-10T08:00:00.000Z',
+    },
+    {
+      userId: 'u2',
+      userName: 'B',
+      shopName: 'Shop B',
+      userEmail: 'b@test.com',
+      userPhotoUrl: '',
+      lastMessage: 'New',
+      lastSenderRole: 'user',
+      unreadByAdmin: 2,
+      unreadByUser: 0,
+      updatedAt: '2026-12-11T09:00:00.000Z',
+    },
+  ]);
+  assert.equal(sorted[0].userId, 'u2');
+});
+

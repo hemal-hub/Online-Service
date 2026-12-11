@@ -74,7 +74,10 @@ import { AdmissionDocumentSheet } from './components/AdmissionDocumentSheet';
 import { FeeReceiptDocumentSheet } from './components/FeeReceiptDocumentSheet';
 import { InstVoucherDocumentSheet } from './components/InstVoucherDocumentSheet';
 import { OmrDocumentSheet } from './components/OmrDocumentSheet';
+import { PromptsView } from './components/PromptsView';
+import { ChatWithAdminView } from './components/ChatWithAdminView';
 import { SavedArchive } from './components/SavedArchive';
+import { subscribeUserChatThread } from './utils/communityService';
 import { ArrowLeft, Download, Printer, ShieldCheck, X } from 'lucide-react';
 
 function createFreshVoucher(): PremiumVoucher {
@@ -120,6 +123,7 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<UserAccountProfile | null>(null);
   const [adminInspectingMode, setAdminInspectingMode] = useState<boolean>(false);
   const [suspendedNotice, setSuspendedNotice] = useState<string>('');
+  const [unreadAdminChatCount, setUnreadAdminChatCount] = useState<number>(0);
 
   // Per-user studio state
   const activeUid = currentUser?.uid || '';
@@ -243,6 +247,22 @@ export default function App() {
     });
     return unsubscribe;
   }, []);
+
+  // Track unread replies from Admin for Navbar badge
+  useEffect(() => {
+    if (!activeUid) {
+      setUnreadAdminChatCount(0);
+      return;
+    }
+    const unsub = subscribeUserChatThread(
+      activeUid,
+      (thread) => {
+        setUnreadAdminChatCount(thread?.unreadByUser || 0);
+      },
+      () => {}
+    );
+    return unsub;
+  }, [activeUid]);
 
   // Persist user-scoped studio data
   useEffect(() => {
@@ -690,6 +710,7 @@ export default function App() {
               brandName={shop.name || currentUser.shopName}
               userPhotoUrl={currentUser.photoUrl}
               activeWorkspace={activeWorkspace}
+              unreadAdminChatCount={unreadAdminChatCount}
               onSelectWorkspace={handleSelectWorkspace}
               onSignOut={handleSignOut}
             />
@@ -748,6 +769,12 @@ export default function App() {
                   onPrintOmr={() => handlePrintOmr(draftOmr)}
                   onDownloadOmr={handleDownloadOmrPrintFile}
                 />
+              )}
+
+              {activeWorkspace === 'prompts' && <PromptsView />}
+
+              {activeWorkspace === 'chat-admin' && (
+                <ChatWithAdminView currentUser={currentUser} />
               )}
 
               {activeWorkspace === 'archive' && (

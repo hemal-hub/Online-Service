@@ -1,4 +1,60 @@
-export type ActiveWorkspace = 'voucher' | 'cv-1page' | 'cv-2page' | 'institutional' | 'archive';
+export type ActiveWorkspace =
+  | 'voucher'
+  | 'cv-1page'
+  | 'cv-2page'
+  | 'institutional'
+  | 'prompts'
+  | 'chat-admin'
+  | 'archive';
+
+export type ChatSenderRole = 'user' | 'admin';
+
+export interface SiteBannerConfig {
+  id: 'banner';
+  badgeText: string;
+  headline: string;
+  subtitle: string;
+  ctaLabel: string;
+  imageUrl: string;
+  enabled: boolean;
+  updatedAt?: string;
+}
+
+export interface PromptItem {
+  id: string;
+  subject: string;
+  title: string;
+  promptText: string;
+  previewImageUrl: string;
+  isPublished: boolean;
+  createdByEmail: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface AdminChatThread {
+  userId: string;
+  userName: string;
+  shopName: string;
+  userEmail: string;
+  userPhotoUrl: string;
+  lastMessage: string;
+  lastSenderRole: ChatSenderRole;
+  unreadByAdmin: number;
+  unreadByUser: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface AdminChatMessage {
+  id: string;
+  threadUserId: string;
+  senderId: string;
+  senderRole: ChatSenderRole;
+  senderName: string;
+  text: string;
+  createdAt?: string;
+}
 
 export type UserAccountStatus = 'active' | 'suspended' | 'pending';
 

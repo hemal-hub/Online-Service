@@ -175,6 +175,226 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "SiteBannerConfig": {
+      "title": "SiteBannerConfig",
+      "description": "Public homepage featured banner editable from the Admin panel.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": ["banner"]
+        },
+        "badgeText": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "headline": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "ctaLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 450000
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "badgeText",
+        "headline",
+        "subtitle",
+        "ctaLabel",
+        "imageUrl",
+        "enabled",
+        "updatedAt"
+      ]
+    },
+    "PromptRecord": {
+      "title": "PromptRecord",
+      "description": "Admin-uploaded AI prompt entry categorized by subject for registered users.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "promptText": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 8000
+        },
+        "previewImageUrl": {
+          "type": "string",
+          "maxLength": 250000
+        },
+        "isPublished": {
+          "type": "boolean"
+        },
+        "createdByEmail": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "subject",
+        "title",
+        "promptText",
+        "previewImageUrl",
+        "isPublished",
+        "createdByEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminChatThread": {
+      "title": "AdminChatThread",
+      "description": "Per-user support chat thread metadata between a registered user and Admin.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "shopName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "userEmail": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "userPhotoUrl": {
+          "type": "string",
+          "maxLength": 65000
+        },
+        "lastMessage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "lastSenderRole": {
+          "type": "string",
+          "enum": ["user", "admin"]
+        },
+        "unreadByAdmin": {
+          "type": "number"
+        },
+        "unreadByUser": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "userName",
+        "shopName",
+        "userEmail",
+        "userPhotoUrl",
+        "lastMessage",
+        "lastSenderRole",
+        "unreadByAdmin",
+        "unreadByUser",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminChatMessage": {
+      "title": "AdminChatMessage",
+      "description": "Individual message inside a user-to-admin support chat thread.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "threadUserId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["user", "admin"]
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "threadUserId",
+        "senderId",
+        "senderRole",
+        "senderName",
+        "text",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -189,6 +409,22 @@
     "/users/{userId}/vouchers/{voucherId}": {
       "schema": { "$ref": "#/entities/UserVoucherRecord" },
       "description": "Per-user saved voucher records guarded by parent account active status."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteBannerConfig" },
+      "description": "Public website banner configuration document (/settings/banner), writable only by Admin."
+    },
+    "/prompts/{promptId}": {
+      "schema": { "$ref": "#/entities/PromptRecord" },
+      "description": "Admin-managed prompt library items readable by signed-in users when published."
+    },
+    "/chats/{userId}": {
+      "schema": { "$ref": "#/entities/AdminChatThread" },
+      "description": "Support chat threads between individual users and Admin."
+    },
+    "/chats/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/AdminChatMessage" },
+      "description": "Chat messages inside a user support thread, guarded by parent thread existence."
     }
   }
 }
