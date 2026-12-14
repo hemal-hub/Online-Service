@@ -2,12 +2,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { AnimatePresence } from 'motion/react';
 import { onAuthStateChanged } from 'firebase/auth';
-import { auth } from './firebase';
+import { auth, IS_FIREBASE_CONFIGURED } from './firebase';
 import {
   ActiveWorkspace,
   AdmissionFormData,
   CvData,
   CvPageMode,
+  ExamRoutineData,
   FeeReceiptData,
   InstitutionalTab,
   InstVoucherData,
@@ -26,6 +27,7 @@ import {
 } from './utils/documentLogic';
 import {
   createDefaultAdmissionForm,
+  createDefaultExamRoutine,
   createDefaultFeeReceipt,
   createDefaultInstVoucher,
 } from './utils/institutionalLogic';
@@ -40,6 +42,7 @@ import {
   clearLegacyMaBabaStorage,
   loadSavedAdmissions,
   loadSavedCvs,
+  loadSavedExamRoutines,
   loadSavedInstVouchers,
   loadSavedOmrSheets,
   loadSavedReceipts,
@@ -48,6 +51,7 @@ import {
   loadShopProfile,
   persistSavedAdmissions,
   persistSavedCvs,
+  persistSavedExamRoutines,
   persistSavedInstVouchers,
   persistSavedOmrSheets,
   persistSavedReceipts,
@@ -71,6 +75,7 @@ import { CvStudio } from './components/CvStudio';
 import { CvDocumentSheet } from './components/CvDocumentSheet';
 import { InstitutionalWorkspace } from './components/InstitutionalWorkspace';
 import { AdmissionDocumentSheet } from './components/AdmissionDocumentSheet';
+import { ExamRoutineDocumentSheet } from './components/ExamRoutineDocumentSheet';
 import { FeeReceiptDocumentSheet } from './components/FeeReceiptDocumentSheet';
 import { InstVoucherDocumentSheet } from './components/InstVoucherDocumentSheet';
 import { OmrDocumentSheet } from './components/OmrDocumentSheet';
@@ -119,8 +124,34 @@ export default function App() {
       : false
   );
 
-  // Authenticated registered user
-  const [currentUser, setCurrentUser] = useState<UserAccountProfile | null>(null);
+  // Authenticated registered user (allows ?autostart=1 preview strictly on localhost or when Firebase is unconfigured)
+  const [currentUser, setCurrentUser] = useState<UserAccountProfile | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const isLocalPreviewHost =
+      window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    if (
+      (!IS_FIREBASE_CONFIGURED || isLocalPreviewHost) &&
+      new URLSearchParams(window.location.search).get('autostart') === '1' &&
+      !isAdminRoutePath(window.location.pathname, window.location.hash)
+    ) {
+      return {
+        uid: 'demo-local-studio',
+        fullName: 'হিমেল আহমেদ',
+        shopName: 'Hemal Online Service',
+        photoUrl: '',
+        mobile: '01700-000000',
+        address: 'চট্টগ্রাম, বাংলাদেশ',
+        email: 'demo@hemalservice.local',
+        role: 'user',
+        status: 'active',
+        voucherCount: 0,
+        cvCount: 0,
+        adminNote: '',
+        authSource: 'local',
+      };
+    }
+    return null;
+  });
   const [adminInspectingMode, setAdminInspectingMode] = useState<boolean>(false);
   const [suspendedNotice, setSuspendedNotice] = useState<string>('');
   const [unreadAdminChatCount, setUnreadAdminChatCount] = useState<number>(0);
@@ -137,6 +168,7 @@ export default function App() {
   const [savedReceipts, setSavedReceipts] = useState<FeeReceiptData[]>([]);
   const [savedInstVouchers, setSavedInstVouchers] = useState<InstVoucherData[]>([]);
   const [savedOmrSheets, setSavedOmrSheets] = useState<OmrSheetConfig[]>([]);
+  const [savedExamRoutines, setSavedExamRoutines] = useState<ExamRoutineData[]>([]);
   const [draftVoucher, setDraftVoucher] = useState<PremiumVoucher>(() => createFreshVoucher());
   const [draftCv, setDraftCv] = useState<CvData>(() => ({ ...DEFAULT_CV_DATA }));
   const [draftAdmission, setDraftAdmission] = useState<AdmissionFormData>(() =>
@@ -147,9 +179,12 @@ export default function App() {
     createDefaultInstVoucher()
   );
   const [draftOmr, setDraftOmr] = useState<OmrSheetConfig>(() => createDefaultOmrConfig());
+  const [draftExamRoutine, setDraftExamRoutine] = useState<ExamRoutineData>(() =>
+    createDefaultExamRoutine()
+  );
 
   const [printTarget, setPrintTarget] = useState<
-    'voucher' | 'cv' | 'admission' | 'receipt' | 'inst-voucher' | 'omr'
+    'voucher' | 'cv' | 'admission' | 'receipt' | 'inst-voucher' | 'omr' | 'exam-routine'
   >('voucher');
   const [printHelperOpen, setPrintHelperOpen] = useState<boolean>(false);
 
@@ -196,12 +231,14 @@ export default function App() {
       setSavedReceipts(loadSavedReceipts(user.uid));
       setSavedInstVouchers(loadSavedInstVouchers(user.uid));
       setSavedOmrSheets(loadSavedOmrSheets(user.uid));
+      setSavedExamRoutines(loadSavedExamRoutines(user.uid));
       setDraftVoucher(createFreshVoucher());
       setDraftCv({ ...DEFAULT_CV_DATA });
       setDraftAdmission(createDefaultAdmissionForm());
       setDraftReceipt(createDefaultFeeReceipt());
       setDraftInstVoucher(createDefaultInstVoucher());
       setDraftOmr(createDefaultOmrConfig());
+      setDraftExamRoutine(createDefaultExamRoutine());
       setActiveWorkspace('voucher');
       setInstitutionalTab('admission');
       setPrintTarget('voucher');
@@ -239,6 +276,7 @@ export default function App() {
           setSavedReceipts(loadSavedReceipts(profile.uid));
           setSavedInstVouchers(loadSavedInstVouchers(profile.uid));
           setSavedOmrSheets(loadSavedOmrSheets(profile.uid));
+          setSavedExamRoutines(loadSavedExamRoutines(profile.uid));
           return profile;
         });
       } catch {
@@ -304,6 +342,11 @@ export default function App() {
     if (!currentUser) return;
     persistSavedOmrSheets(savedOmrSheets, activeUid);
   }, [savedOmrSheets, activeUid, currentUser]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    persistSavedExamRoutines(savedExamRoutines, activeUid);
+  }, [savedExamRoutines, activeUid, currentUser]);
 
   // Keep @page orientation synced with active printable document
   const currentOrientation: PrintOrientation =
@@ -385,6 +428,14 @@ export default function App() {
       const idx = prev.findIndex((item) => item.id === iv.id);
       if (idx !== -1) return prev.map((item, i) => (i === idx ? iv : item));
       return [iv, ...prev];
+    });
+  };
+
+  const handleSaveExamRoutine = (er: ExamRoutineData) => {
+    setSavedExamRoutines((prev) => {
+      const idx = prev.findIndex((item) => item.id === er.id);
+      if (idx !== -1) return prev.map((item, i) => (i === idx ? er : item));
+      return [er, ...prev];
     });
   };
 
@@ -545,6 +596,30 @@ export default function App() {
     );
   };
 
+  const handlePrintExamRoutine = (targetEr: ExamRoutineData = draftExamRoutine) => {
+    flushSync(() => {
+      if (targetEr !== draftExamRoutine) {
+        setDraftExamRoutine(targetEr);
+      }
+      setPrintTarget('exam-routine');
+    });
+    executePrint('portrait');
+  };
+
+  const handleDownloadExamRoutinePrintFile = () => {
+    flushSync(() => {
+      setPrintTarget('exam-routine');
+    });
+    applyPrintOrientation('portrait');
+    const safeTitle = (draftExamRoutine.examTitle || 'ExamRoutine').trim().replace(/\s+/g, '_');
+    downloadPrintableHtml(
+      '#mbc-print-sheet-root',
+      `ExamRoutine_${safeTitle}`,
+      `Exam Routine — ${draftExamRoutine.institutionNameBn || draftExamRoutine.institutionNameEn}`,
+      'portrait'
+    );
+  };
+
   const handleLoadVoucherFromArchive = (voucher: PremiumVoucher, triggerPrint = false) => {
     if (triggerPrint) {
       flushSync(() => {
@@ -641,6 +716,23 @@ export default function App() {
     setActiveWorkspace('institutional');
     setInstitutionalTab('omr');
     setPrintTarget('omr');
+  };
+
+  const handleLoadExamRoutineFromArchive = (er: ExamRoutineData, triggerPrint = false) => {
+    if (triggerPrint) {
+      flushSync(() => {
+        setDraftExamRoutine(er);
+        setActiveWorkspace('institutional');
+        setInstitutionalTab('exam-routine');
+        setPrintTarget('exam-routine');
+      });
+      executePrint('portrait');
+      return;
+    }
+    setDraftExamRoutine(er);
+    setActiveWorkspace('institutional');
+    setInstitutionalTab('exam-routine');
+    setPrintTarget('exam-routine');
   };
 
   const handleSelectInstitutionalTab = (tab: InstitutionalTab) => {
@@ -768,6 +860,11 @@ export default function App() {
                   onSaveOmr={handleSaveOmr}
                   onPrintOmr={() => handlePrintOmr(draftOmr)}
                   onDownloadOmr={handleDownloadOmrPrintFile}
+                  examRoutine={draftExamRoutine}
+                  onChangeExamRoutine={setDraftExamRoutine}
+                  onSaveExamRoutine={handleSaveExamRoutine}
+                  onPrintExamRoutine={() => handlePrintExamRoutine(draftExamRoutine)}
+                  onDownloadExamRoutine={handleDownloadExamRoutinePrintFile}
                 />
               )}
 
@@ -785,6 +882,7 @@ export default function App() {
                   receipts={savedReceipts}
                   instVouchers={savedInstVouchers}
                   omrSheets={savedOmrSheets}
+                  examRoutines={savedExamRoutines}
                   onLoadVoucher={handleLoadVoucherFromArchive}
                   onDeleteVoucher={(id) =>
                     setSavedVouchers((prev) => prev.filter((item) => item.id !== id))
@@ -808,6 +906,10 @@ export default function App() {
                   onLoadOmr={handleLoadOmrFromArchive}
                   onDeleteOmr={(id) =>
                     setSavedOmrSheets((prev) => prev.filter((item) => item.id !== id))
+                  }
+                  onLoadExamRoutine={handleLoadExamRoutineFromArchive}
+                  onDeleteExamRoutine={(id) =>
+                    setSavedExamRoutines((prev) => prev.filter((item) => item.id !== id))
                   }
                 />
               )}
@@ -881,6 +983,8 @@ export default function App() {
                         handleDownloadInstVoucherPrintFile();
                       } else if (printTarget === 'omr') {
                         handleDownloadOmrPrintFile();
+                      } else if (printTarget === 'exam-routine') {
+                        handleDownloadExamRoutinePrintFile();
                       } else {
                         handleDownloadCvPrintFile(currentCvPageMode);
                       }
@@ -908,6 +1012,8 @@ export default function App() {
               <InstVoucherDocumentSheet data={draftInstVoucher} isPrintMode />
             ) : printTarget === 'omr' ? (
               <OmrDocumentSheet config={draftOmr} isPrintMode />
+            ) : printTarget === 'exam-routine' ? (
+              <ExamRoutineDocumentSheet data={draftExamRoutine} isPrintMode />
             ) : (
               <CvDocumentSheet cv={{ ...draftCv, pageMode: draftCv.pageMode }} isPrintMode />
             )}

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   AdmissionFormData,
   CvData,
+  ExamRoutineData,
   FeeReceiptData,
   InstVoucherData,
   OmrSheetConfig,
@@ -10,6 +11,7 @@ import {
 import { formatDisplayDate, formatTaka } from '../utils/documentLogic';
 import { computeFeeReceiptTotals, computeInstVoucherTotal } from '../utils/institutionalLogic';
 import {
+  CalendarDays,
   CheckSquare,
   ExternalLink,
   FileSpreadsheet,
@@ -27,6 +29,7 @@ interface SavedArchiveProps {
   receipts: FeeReceiptData[];
   instVouchers: InstVoucherData[];
   omrSheets: OmrSheetConfig[];
+  examRoutines: ExamRoutineData[];
   onLoadVoucher: (voucher: PremiumVoucher, triggerPrint?: boolean) => void;
   onDeleteVoucher: (id: string) => void;
   onLoadCv: (cv: CvData, triggerPrint?: boolean) => void;
@@ -39,6 +42,8 @@ interface SavedArchiveProps {
   onDeleteInstVoucher: (id: string) => void;
   onLoadOmr: (omr: OmrSheetConfig, triggerPrint?: boolean) => void;
   onDeleteOmr: (id: string) => void;
+  onLoadExamRoutine: (er: ExamRoutineData, triggerPrint?: boolean) => void;
+  onDeleteExamRoutine: (id: string) => void;
 }
 
 export const SavedArchive: React.FC<SavedArchiveProps> = ({
@@ -48,6 +53,7 @@ export const SavedArchive: React.FC<SavedArchiveProps> = ({
   receipts,
   instVouchers,
   omrSheets,
+  examRoutines,
   onLoadVoucher,
   onDeleteVoucher,
   onLoadCv,
@@ -60,9 +66,11 @@ export const SavedArchive: React.FC<SavedArchiveProps> = ({
   onDeleteInstVoucher,
   onLoadOmr,
   onDeleteOmr,
+  onLoadExamRoutine,
+  onDeleteExamRoutine,
 }) => {
   const [section, setSection] = useState<
-    'vouchers' | 'cvs' | 'admissions' | 'receipts' | 'inst-vouchers' | 'omrs'
+    'vouchers' | 'cvs' | 'admissions' | 'receipts' | 'inst-vouchers' | 'omrs' | 'exam-routines'
   >('vouchers');
   const [query, setQuery] = useState<string>('');
 
@@ -137,6 +145,18 @@ export const SavedArchive: React.FC<SavedArchiveProps> = ({
     );
   }, [omrSheets, query]);
 
+  const filteredExamRoutines = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return examRoutines;
+    return examRoutines.filter(
+      (er) =>
+        er.institutionNameBn.toLowerCase().includes(q) ||
+        er.institutionNameEn.toLowerCase().includes(q) ||
+        er.examTitle.toLowerCase().includes(q) ||
+        er.controllerName.toLowerCase().includes(q)
+    );
+  }, [examRoutines, query]);
+
   return (
     <div className="no-print max-w-6xl mx-auto px-6 py-8 space-y-6">
       {/* Header & Controls */}
@@ -147,7 +167,8 @@ export const SavedArchive: React.FC<SavedArchiveProps> = ({
           </h1>
           <p className="text-sm text-slate-500 mt-1">
             ভাউচার {vouchers.length} · সিভি {cvs.length} · ভর্তি ফরম {admissions.length} · বেতন রশিদ{' '}
-            {receipts.length} · প্রতিষ্ঠান ভাউচার {instVouchers.length} · OMR {omrSheets.length}
+            {receipts.length} · প্রতিষ্ঠান ভাউচার {instVouchers.length} · OMR {omrSheets.length} · রুটিন{' '}
+            {examRoutines.length}
           </p>
         </div>
 
@@ -219,6 +240,17 @@ export const SavedArchive: React.FC<SavedArchiveProps> = ({
               }`}
             >
               OMR শীট ({omrSheets.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSection('exam-routines')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                section === 'exam-routines'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              পরীক্ষার রুটিন ({examRoutines.length})
             </button>
           </div>
 
@@ -744,6 +776,83 @@ export const SavedArchive: React.FC<SavedArchiveProps> = ({
                             type="button"
                             onClick={() => onDeleteInstVoucher(iv.id)}
                             aria-label={`${iv.voucherNo} মুছুন`}
+                            className="p-1.5 text-slate-400 hover:text-rose-600"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Exam Routines Table */}
+      {section === 'exam-routines' && (
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          {filteredExamRoutines.length === 0 ? (
+            <div className="p-12 text-center space-y-2">
+              <CalendarDays className="w-8 h-8 text-slate-300 mx-auto" aria-hidden="true" />
+              <p className="text-sm font-medium text-slate-600">
+                কোনো সংরক্ষিত পরীক্ষার রুটিন পাওয়া যায়নি।
+              </p>
+              <p className="text-xs text-slate-400">
+                প্রাতিষ্ঠানিক কাজ → পরীক্ষার রুটিন থেকে সংরক্ষণ করলে এখানে দেখাবে।
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="bg-[#F8FAFC] border-b border-slate-200 text-xs font-semibold text-slate-600">
+                    <th className="py-3 px-4">প্রতিষ্ঠান / বোর্ড</th>
+                    <th className="py-3 px-4">পরীক্ষার শিরোনাম</th>
+                    <th className="py-3 px-4">সারি ও পরীক্ষা নিয়ন্ত্রক</th>
+                    <th className="py-3 px-4 text-right">অ্যাকশন</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {filteredExamRoutines.map((er) => (
+                    <tr key={er.id} className="hover:bg-slate-50 transition-colors">
+                      <td className="py-3 px-4">
+                        <div className="font-semibold text-slate-900">
+                          {er.institutionNameBn || er.institutionNameEn}
+                        </div>
+                        <div className="text-xs text-slate-500">{er.websiteOrPhone || er.addressBn}</div>
+                      </td>
+                      <td className="py-3 px-4 text-xs">
+                        <div className="font-semibold text-slate-800">{er.examTitle}</div>
+                        <div className="text-slate-500">{er.routineBadgeText}</div>
+                      </td>
+                      <td className="py-3 px-4 text-xs text-slate-600">
+                        <div>{er.rows.length} দিন · {er.controllerName}</div>
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onLoadExamRoutine(er, false)}
+                            className="px-2.5 py-1.5 rounded-md border border-slate-200 hover:bg-slate-100 text-xs font-medium text-slate-700 inline-flex items-center gap-1"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            সম্পাদনা
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onLoadExamRoutine(er, true)}
+                            className="px-2.5 py-1.5 rounded-md bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-medium inline-flex items-center gap-1"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            প্রিন্ট
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteExamRoutine(er.id)}
+                            aria-label={`${er.examTitle} মুছুন`}
                             className="p-1.5 text-slate-400 hover:text-rose-600"
                           >
                             <Trash2 className="w-4 h-4" />

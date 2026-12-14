@@ -260,7 +260,7 @@ export interface OmrSheetConfig {
 
 /* ---------- Institutional Work (প্রাতিষ্ঠানিক কাজ) Types ---------- */
 
-export type InstitutionalTab = 'admission' | 'receipt' | 'inst-voucher' | 'omr';
+export type InstitutionalTab = 'admission' | 'receipt' | 'inst-voucher' | 'omr' | 'exam-routine';
 
 export type AdmissionDesignId =
   | 'butterfly-classic'
@@ -377,4 +377,47 @@ export interface InstVoucherData {
   preparedByLabel: string;
   accountantLabel: string;
   approvedByLabel: string;
+}
+
+export type ExamRoutineDesignId =
+  | 'noorani-board'
+  | 'royal-academy'
+  | 'madrasah-emerald'
+  | 'modern-teal'
+  | 'classic-ledger';
+
+export interface ExamRoutineRow {
+  id: string;
+  dateText: string;
+  dayName: string;
+  morningSubject: string;
+  afternoonSubject: string;
+  afternoonTag: string;
+}
+
+export interface ExamRoutineData {
+  id: string;
+  savedAt?: string;
+  design: ExamRoutineDesignId;
+  arabicHeader: string;
+  institutionNameBn: string;
+  addressBn: string;
+  institutionNameEn: string;
+  addressEn: string;
+  websiteOrPhone: string;
+  logoDataUrl: string;
+  showWatermark: boolean;
+  examTitle: string;
+  routineBadgeText: string;
+  showAfternoonColumn: boolean;
+  colDateLabel: string;
+  colDayLabel: string;
+  colMorningLabel: string;
+  colAfternoonLabel: string;
+  rows: ExamRoutineRow[];
+  instructionsHeading: string;
+  instructions: string[];
+  controllerTitle: string;
+  controllerName: string;
+  signatureDataUrl: string;
 }

@@ -55,12 +55,16 @@ import {
   computeFeeReceiptTotals,
   computeInstVoucherTotal,
   createDefaultAdmissionForm,
+  createDefaultExamRoutine,
   createDefaultFeeReceipt,
   createDefaultInstVoucher,
   createSampleFilledFeeReceipt,
+  createSchoolSampleExamRoutine,
+  EXAM_ROUTINE_DESIGNS,
   FEE_RECEIPT_DESIGNS,
   INST_VOUCHER_DESIGNS,
   validateAdmissionForm,
+  validateExamRoutine,
   validateFeeReceipt,
   validateInstVoucher,
 } from './institutionalLogic';
@@ -590,4 +594,28 @@ test('communityLogic validates safe banner images, filters prompts by subject, a
   ]);
   assert.equal(sorted[0].userId, 'u2');
 });
+
+test('examRoutine provides 5 designs, exact Noorani Board 1448 Hijri defaults, and validation', () => {
+  assert.equal(EXAM_ROUTINE_DESIGNS.length, 5);
+  assert.equal(EXAM_ROUTINE_DESIGNS[0].id, 'noorani-board');
+
+  const def = createDefaultExamRoutine();
+  assert.equal(def.design, 'noorani-board');
+  assert.equal(def.rows.length, 5);
+  assert.equal(def.instructions.length, 9);
+  assert.equal(def.websiteOrPhone, 'www.nooraniboardctg.com');
+  assert.equal(def.controllerName, 'মুফতী মুহাম্মদ আলী');
+  assert.equal(validateExamRoutine(def), null);
+
+  const school = createSchoolSampleExamRoutine();
+  assert.equal(school.design, 'royal-academy');
+  assert.equal(validateExamRoutine(school), null);
+
+  assert.ok(
+    validateExamRoutine({ ...def, institutionNameBn: ' ', institutionNameEn: ' ' }) !== null
+  );
+  assert.ok(validateExamRoutine({ ...def, examTitle: '' }) !== null);
+  assert.ok(validateExamRoutine({ ...def, rows: [] }) !== null);
+});
+
 

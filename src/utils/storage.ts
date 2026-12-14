@@ -1,6 +1,7 @@
 import {
   AdmissionFormData,
   CvData,
+  ExamRoutineData,
   FeeReceiptData,
   InstVoucherData,
   OmrSheetConfig,
@@ -19,6 +20,7 @@ function keysForUser(uid: string) {
     ADMISSIONS: `hos_admissions_${safe}`,
     RECEIPTS: `hos_receipts_${safe}`,
     INST_VOUCHERS: `hos_inst_vouchers_${safe}`,
+    EXAM_ROUTINES: `hos_exam_routines_${safe}`,
     SHOP: `hos_shop_${safe}`,
     PRESETS: `hos_presets_${safe}`,
   };
@@ -218,6 +220,27 @@ export function persistSavedInstVouchers(list: InstVoucherData[], uid: string): 
   const KEYS = keysForUser(uid);
   try {
     localStorage.setItem(KEYS.INST_VOUCHERS, JSON.stringify(list));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function loadSavedExamRoutines(uid: string): ExamRoutineData[] {
+  const KEYS = keysForUser(uid);
+  try {
+    const raw = localStorage.getItem(KEYS.EXAM_ROUTINES);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function persistSavedExamRoutines(list: ExamRoutineData[], uid: string): void {
+  const KEYS = keysForUser(uid);
+  try {
+    localStorage.setItem(KEYS.EXAM_ROUTINES, JSON.stringify(list));
   } catch {
     // ignore storage quota errors
   }
