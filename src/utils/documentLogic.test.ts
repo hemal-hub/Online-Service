@@ -82,6 +82,14 @@ import {
   validatePromptInput,
   validateSafeImageSource,
 } from './communityLogic';
+import {
+  addMonthsToShortDate,
+  clampDateMakerConfig,
+  createDefaultDateMakerConfig,
+  DATE_MAKER_PRESETS,
+  formatIsoToShortDdMmYy,
+  getTotalDateMakerStickers,
+} from './dateMakerLogic';
 
 test('computePremiumVoucherTotals calculates subtotal, clamped discount, and grand total', () => {
   const res = computePremiumVoucherTotals(
@@ -618,4 +626,26 @@ test('examRoutine provides 5 designs, exact Noorani Board 1448 Hijri defaults, a
   assert.ok(validateExamRoutine({ ...def, rows: [] }) !== null);
 });
 
+test('dateMakerLogic matches 5x17 PDF grid defaults, calculates expiry dates, and clamps bounds', () => {
+  const def = createDefaultDateMakerConfig();
+  assert.equal(def.label1, 'MFG');
+  assert.equal(def.date1, '01-01-27');
+  assert.equal(def.label2, 'Exp');
+  assert.equal(def.date2, '01-02-27');
+  assert.equal(def.columns, 5);
+  assert.equal(def.rows, 17);
+  assert.equal(getTotalDateMakerStickers(def), 85);
+  assert.equal(DATE_MAKER_PRESETS.length >= 4, true);
+
+  // Date arithmetic & formatting
+  assert.equal(formatIsoToShortDdMmYy('2027-01-01'), '01-01-27');
+  assert.equal(addMonthsToShortDate('01-01-27', 1), '01-02-27');
+  assert.equal(addMonthsToShortDate('15-06-26', 12), '15-06-27');
+
+  // Clamping out-of-range grid inputs
+  const clamped = clampDateMakerConfig({ columns: 99, rows: 1, fontSizePt: 100 });
+  assert.equal(clamped.columns, 8);
+  assert.equal(clamped.rows, 4);
+  assert.equal(clamped.fontSizePt, 18);
+});
 

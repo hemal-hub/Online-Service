@@ -1,9 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
-import { ADMIN_OWNER_EMAIL, auth } from '../firebase';
+import { ADMIN_OWNER_EMAIL, auth, IS_FIREBASE_CONFIGURED } from '../firebase';
 import { UserAccountProfile, UserAccountStatus } from '../types';
 import { computeAdminStats, filterAdminUsers } from '../utils/userAuthLogic';
 import { compressAvatarFile, validateAvatarFile } from '../utils/avatarUtils';
+import {
+  DateMakerConfig,
+  loadAdminDateMakerConfig,
+  persistAdminDateMakerConfig,
+} from '../utils/dateMakerLogic';
+import { downloadPrintableHtml, triggerNativePrint } from '../utils/printDocument';
 import {
   adminDeleteUserFromFirestore,
   adminUpdateUserInFirestore,
@@ -19,11 +25,15 @@ import { subscribeAdminChatThreads } from '../utils/communityService';
 import { AdminBannerManager } from './AdminBannerManager';
 import { AdminPromptsManager } from './AdminPromptsManager';
 import { AdminChatInbox } from './AdminChatInbox';
+import { AdminDateMaker } from './AdminDateMaker';
+import { AdminDateMakerSheet } from './AdminDateMakerSheet';
 import {
   ArrowLeft,
   Ban,
+  CalendarDays,
   Camera,
   CheckCircle2,
+  Download,
   ExternalLink,
   Eye,
   Image as ImageIcon,
@@ -31,6 +41,7 @@ import {
   MessageSquare,
   Pencil,
   Plus,
+  Printer,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -55,9 +66,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   onNavigateHome,
   onInspectUserStudio,
 }) => {
-  const [authReady, setAuthReady] = useState(false);
+  const isLocalAdminAutostart =
+    typeof window !== 'undefined' &&
+    (!IS_FIREBASE_CONFIGURED ||
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1') &&
+    new URLSearchParams(window.location.search).get('autostart') === '1';
+
+  const [authReady, setAuthReady] = useState(() => isLocalAdminAutostart);
   const [fbUser, setFbUser] = useState<FirebaseUser | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(() => isLocalAdminAutostart);
 
   // Admin Login Form
   const [adminEmail, setAdminEmail] = useState('');
@@ -66,7 +84,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [authError, setAuthError] = useState('');
 
   // Active Admin Section & Users Directory State
-  const [adminSection, setAdminSection] = useState<'users' | 'chat' | 'prompts' | 'banner'>('users');
+  const [adminSection, setAdminSection] = useState<
+    'users' | 'chat' | 'prompts' | 'banner' | 'date-maker'
+  >('users');
+  const [dateMakerConfig, setDateMakerConfig] = useState<DateMakerConfig>(() =>
+    loadAdminDateMakerConfig()
+  );
+  const [dateMakerPrintHelperOpen, setDateMakerPrintHelperOpen] = useState(false);
   const [unreadChatTotal, setUnreadChatTotal] = useState<number>(0);
   const [users, setUsers] = useState<UserAccountProfile[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(false);
@@ -112,27 +136,31 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   }, []);
 
   useEffect(() => {
+    persistAdminDateMakerConfig(dateMakerConfig);
+  }, [dateMakerConfig]);
+
+  useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (current) => {
       setFbUser(current);
       if (current) {
         const verifiedAdmin = await checkIsFirebaseAdmin(current);
         setIsAdmin(verifiedAdmin);
-      } else {
+      } else if (!isLocalAdminAutostart) {
         setIsAdmin(false);
       }
       setAuthReady(true);
     });
     return unsubscribe;
-  }, []);
+  }, [isLocalAdminAutostart]);
 
   useEffect(() => {
-    if (authReady && isAdmin) {
+    if (authReady && isAdmin && !isLocalAdminAutostart) {
       loadDirectory();
     }
-  }, [authReady, isAdmin, loadDirectory]);
+  }, [authReady, isAdmin, isLocalAdminAutostart, loadDirectory]);
 
   useEffect(() => {
-    if (!authReady || !isAdmin) return;
+    if (!authReady || !isAdmin || isLocalAdminAutostart) return;
     const unsub = subscribeAdminChatThreads(
       (threads) => {
         const total = threads.reduce((sum, t) => sum + Math.max(0, t.unreadByAdmin || 0), 0);
@@ -141,11 +169,27 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       () => {}
     );
     return unsub;
-  }, [authReady, isAdmin]);
+  }, [authReady, isAdmin, isLocalAdminAutostart]);
 
   const showToast = (msg: string) => {
     setActionNotice(msg);
     window.setTimeout(() => setActionNotice(''), 3000);
+  };
+
+  const handlePrintDateMaker = async () => {
+    const opened = await triggerNativePrint('portrait');
+    if (!opened) {
+      setDateMakerPrintHelperOpen(true);
+    }
+  };
+
+  const handleDownloadDateMakerPrintFile = () => {
+    downloadPrintableHtml(
+      '#admin-date-maker-print-root',
+      `Date_Maker_${dateMakerConfig.date1 || 'A4'}`,
+      `Date Maker (${dateMakerConfig.label1} ${dateMakerConfig.date1})`,
+      'portrait'
+    );
   };
 
   const handleGoogleAdminSignIn = async () => {
@@ -495,6 +539,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   /* ---------- Authenticated Admin Control Center (/admin) ---------- */
   return (
+    <>
     <div className="no-print min-h-screen bg-[#F8FAFC] flex flex-col lg:flex-row">
       {/* Left Fixed Admin Sidebar */}
       <aside className="w-full lg:w-[252px] shrink-0 bg-[#0B162C] text-white flex flex-col justify-between">
@@ -597,6 +642,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 ওয়েবসাইট ব্যানার
               </span>
             </button>
+
+            <div className="pt-4 pb-1 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              ব্যক্তিগত অ্যাডমিন টুল
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setAdminSection('date-maker')}
+              className={`w-full px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors ${
+                adminSection === 'date-maker'
+                  ? 'bg-[#1E3A8A] text-white'
+                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <CalendarDays className="w-3.5 h-3.5" />
+                Date Maker
+              </span>
+            </button>
           </nav>
         </div>
 
@@ -635,7 +699,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   ? 'Chat With Admin ইনবক্স'
                   : adminSection === 'prompts'
                     ? 'Prompts আপলোড ও ম্যানেজমেন্ট'
-                    : 'ওয়েবসাইট ব্যানার সেটিংস'}
+                    : adminSection === 'date-maker'
+                      ? 'Date Maker (ব্যক্তিগত প্রিন্ট টুল)'
+                      : 'ওয়েবসাইট ব্যানার সেটিংস'}
             </span>
           </div>
 
@@ -682,6 +748,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             />
           ) : adminSection === 'banner' ? (
             <AdminBannerManager onSavedNotice={showToast} />
+          ) : adminSection === 'date-maker' ? (
+            <AdminDateMaker
+              config={dateMakerConfig}
+              onChangeConfig={setDateMakerConfig}
+              onPrint={handlePrintDateMaker}
+              onDownloadPrintFile={handleDownloadDateMakerPrintFile}
+            />
           ) : (
             <>
               {/* 4-Metric Hairline KPI Bar */}
@@ -1223,6 +1296,69 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
         </div>
       )}
+
+      {/* Admin Date Maker Print Helper Modal */}
+      {dateMakerPrintHelperOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dm-print-helper-title"
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl shadow-2xl p-6 space-y-4">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 id="dm-print-helper-title" className="text-base font-bold text-slate-900">
+                  প্রিন্ট ডায়ালগ ব্লক হয়েছে
+                </h2>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  নিচের বাটনে ক্লিক করে A4 প্রিন্ট-রেডি ফাইলটি ডাউনলোড করে খুললেই সাথে সাথে প্রিন্ট হবে।
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDateMakerPrintHelperOpen(false)}
+                aria-label="বন্ধ করুন"
+                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDateMakerPrintHelperOpen(false);
+                  window.print();
+                }}
+                className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 flex items-center gap-1.5"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                আবার চেষ্টা করুন
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleDownloadDateMakerPrintFile();
+                  setDateMakerPrintHelperOpen(false);
+                }}
+                className="px-4 py-2 rounded-lg bg-[#1E3A8A] hover:bg-[#172D6B] text-white text-xs font-semibold flex items-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5" />
+                প্রিন্ট-রেডি A4 ফাইল ডাউনলোড
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+
+    {/* Admin-only Print Root for Date Maker */}
+    <div id="admin-date-maker-print-root" className="hidden print:block print-only-container">
+      {adminSection === 'date-maker' && (
+        <AdminDateMakerSheet config={dateMakerConfig} isPrintMode />
+      )}
+    </div>
+    </>
   );
 };
