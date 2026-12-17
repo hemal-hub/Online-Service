@@ -3,11 +3,35 @@ export type ActiveWorkspace =
   | 'cv-1page'
   | 'cv-2page'
   | 'institutional'
+  | 'date-maker'
   | 'prompts'
   | 'chat-admin'
   | 'archive';
 
 export type ChatSenderRole = 'user' | 'admin';
+export type NoticePriority = 'normal' | 'important';
+
+export interface AdminProfileConfig {
+  id: 'adminProfile';
+  displayName: string;
+  designation: string;
+  photoUrl: string;
+  updatedAt?: string;
+}
+
+export interface NoticeItem {
+  id: string;
+  title: string;
+  body: string;
+  imageUrl: string;
+  attachmentUrl: string;
+  priority: NoticePriority;
+  isPublished: boolean;
+  authorName: string;
+  authorPhotoUrl: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
 
 export interface SiteBannerConfig {
   id: 'banner';

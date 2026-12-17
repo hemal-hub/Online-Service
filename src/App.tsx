@@ -6,12 +6,14 @@ import { auth, IS_FIREBASE_CONFIGURED } from './firebase';
 import {
   ActiveWorkspace,
   AdmissionFormData,
+  AdminProfileConfig,
   CvData,
   CvPageMode,
   ExamRoutineData,
   FeeReceiptData,
   InstitutionalTab,
   InstVoucherData,
+  NoticeItem,
   OmrSheetConfig,
   PremiumVoucher,
   ServicePreset,
@@ -32,6 +34,13 @@ import {
   createDefaultInstVoucher,
 } from './utils/institutionalLogic';
 import { createDefaultOmrConfig } from './utils/omrLogic';
+import { createDefaultAdminProfile } from './utils/communityLogic';
+import {
+  createDefaultDateMakerConfig,
+  DateMakerConfig,
+  loadUserDateMakerConfig,
+  persistUserDateMakerConfig,
+} from './utils/dateMakerLogic';
 import {
   applyPrintOrientation,
   downloadPrintableHtml,
@@ -82,7 +91,14 @@ import { OmrDocumentSheet } from './components/OmrDocumentSheet';
 import { PromptsView } from './components/PromptsView';
 import { ChatWithAdminView } from './components/ChatWithAdminView';
 import { SavedArchive } from './components/SavedArchive';
-import { subscribeUserChatThread } from './utils/communityService';
+import { AdminDateMaker } from './components/AdminDateMaker';
+import { AdminDateMakerSheet } from './components/AdminDateMakerSheet';
+import { UserNoticeAndAdminBar } from './components/UserNoticeAndAdminBar';
+import {
+  subscribeAdminProfile,
+  subscribePublishedNotices,
+  subscribeUserChatThread,
+} from './utils/communityService';
 import { ArrowLeft, Download, Printer, ShieldCheck, X } from 'lucide-react';
 
 function createFreshVoucher(): PremiumVoucher {
@@ -155,6 +171,10 @@ export default function App() {
   const [adminInspectingMode, setAdminInspectingMode] = useState<boolean>(false);
   const [suspendedNotice, setSuspendedNotice] = useState<string>('');
   const [unreadAdminChatCount, setUnreadAdminChatCount] = useState<number>(0);
+  const [adminProfile, setAdminProfile] = useState<AdminProfileConfig>(() =>
+    createDefaultAdminProfile()
+  );
+  const [publishedNotices, setPublishedNotices] = useState<NoticeItem[]>([]);
 
   // Per-user studio state
   const activeUid = currentUser?.uid || '';
@@ -182,9 +202,19 @@ export default function App() {
   const [draftExamRoutine, setDraftExamRoutine] = useState<ExamRoutineData>(() =>
     createDefaultExamRoutine()
   );
+  const [draftDateMaker, setDraftDateMaker] = useState<DateMakerConfig>(() =>
+    loadUserDateMakerConfig(activeUid)
+  );
 
   const [printTarget, setPrintTarget] = useState<
-    'voucher' | 'cv' | 'admission' | 'receipt' | 'inst-voucher' | 'omr' | 'exam-routine'
+    | 'voucher'
+    | 'cv'
+    | 'admission'
+    | 'receipt'
+    | 'inst-voucher'
+    | 'omr'
+    | 'exam-routine'
+    | 'date-maker'
   >('voucher');
   const [printHelperOpen, setPrintHelperOpen] = useState<boolean>(false);
 
@@ -239,6 +269,7 @@ export default function App() {
       setDraftInstVoucher(createDefaultInstVoucher());
       setDraftOmr(createDefaultOmrConfig());
       setDraftExamRoutine(createDefaultExamRoutine());
+      setDraftDateMaker(loadUserDateMakerConfig(user.uid) || createDefaultDateMakerConfig());
       setActiveWorkspace('voucher');
       setInstitutionalTab('admission');
       setPrintTarget('voucher');
@@ -277,6 +308,7 @@ export default function App() {
           setSavedInstVouchers(loadSavedInstVouchers(profile.uid));
           setSavedOmrSheets(loadSavedOmrSheets(profile.uid));
           setSavedExamRoutines(loadSavedExamRoutines(profile.uid));
+          setDraftDateMaker(loadUserDateMakerConfig(profile.uid));
           return profile;
         });
       } catch {
@@ -286,20 +318,33 @@ export default function App() {
     return unsubscribe;
   }, []);
 
-  // Track unread replies from Admin for Navbar badge
+  // Track unread replies from Admin, dynamic Admin Identity, and published Global Notices
   useEffect(() => {
     if (!activeUid) {
       setUnreadAdminChatCount(0);
+      setPublishedNotices([]);
       return;
     }
-    const unsub = subscribeUserChatThread(
+    const unsubChat = subscribeUserChatThread(
       activeUid,
       (thread) => {
         setUnreadAdminChatCount(thread?.unreadByUser || 0);
       },
       () => {}
     );
-    return unsub;
+    const unsubAdminProf = subscribeAdminProfile(
+      (prof) => setAdminProfile(prof),
+      () => {}
+    );
+    const unsubNotices = subscribePublishedNotices(
+      (list) => setPublishedNotices(list),
+      () => {}
+    );
+    return () => {
+      unsubChat();
+      unsubAdminProf();
+      unsubNotices();
+    };
   }, [activeUid]);
 
   // Persist user-scoped studio data
@@ -347,6 +392,11 @@ export default function App() {
     if (!currentUser) return;
     persistSavedExamRoutines(savedExamRoutines, activeUid);
   }, [savedExamRoutines, activeUid, currentUser]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    persistUserDateMakerConfig(draftDateMaker, activeUid);
+  }, [draftDateMaker, activeUid, currentUser]);
 
   // Keep @page orientation synced with active printable document
   const currentOrientation: PrintOrientation =
@@ -620,6 +670,29 @@ export default function App() {
     );
   };
 
+  const handlePrintDateMaker = () => {
+    flushSync(() => {
+      setPrintTarget('date-maker');
+    });
+    executePrint('portrait');
+  };
+
+  const handleDownloadDateMakerPrintFile = () => {
+    flushSync(() => {
+      setPrintTarget('date-maker');
+    });
+    applyPrintOrientation('portrait');
+    const safeLabel = `${draftDateMaker.label1 || 'MFG'}_${draftDateMaker.date1 || 'Sheet'}`
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]+/g, '_');
+    downloadPrintableHtml(
+      '#mbc-print-sheet-root',
+      `DateMaker_${safeLabel}`,
+      `Date Maker — ${draftDateMaker.label1} ${draftDateMaker.date1} / ${draftDateMaker.label2} ${draftDateMaker.date2}`,
+      'portrait'
+    );
+  };
+
   const handleLoadVoucherFromArchive = (voucher: PremiumVoucher, triggerPrint = false) => {
     if (triggerPrint) {
       flushSync(() => {
@@ -750,6 +823,8 @@ export default function App() {
       setPrintTarget('cv');
     } else if (ws === 'institutional') {
       setPrintTarget(institutionalTab);
+    } else if (ws === 'date-maker') {
+      setPrintTarget('date-maker');
     } else if (ws === 'voucher') {
       setPrintTarget('voucher');
     }
@@ -808,6 +883,12 @@ export default function App() {
             />
 
             <main className="flex-1">
+              <UserNoticeAndAdminBar
+                adminProfile={adminProfile}
+                notices={publishedNotices}
+                onOpenChatWithAdmin={() => handleSelectWorkspace('chat-admin')}
+              />
+
               {activeWorkspace === 'voucher' && (
                 <PremiumVoucherStudio
                   voucher={draftVoucher}
@@ -868,10 +949,22 @@ export default function App() {
                 />
               )}
 
+              {activeWorkspace === 'date-maker' && (
+                <div className="max-w-[1440px] mx-auto px-6 py-6">
+                  <AdminDateMaker
+                    title="Date Maker (MFG / Exp)"
+                    config={draftDateMaker}
+                    onChangeConfig={setDraftDateMaker}
+                    onPrint={handlePrintDateMaker}
+                    onDownloadPrintFile={handleDownloadDateMakerPrintFile}
+                  />
+                </div>
+              )}
+
               {activeWorkspace === 'prompts' && <PromptsView />}
 
               {activeWorkspace === 'chat-admin' && (
-                <ChatWithAdminView currentUser={currentUser} />
+                <ChatWithAdminView currentUser={currentUser} adminProfile={adminProfile} />
               )}
 
               {activeWorkspace === 'archive' && (
@@ -985,6 +1078,8 @@ export default function App() {
                         handleDownloadOmrPrintFile();
                       } else if (printTarget === 'exam-routine') {
                         handleDownloadExamRoutinePrintFile();
+                      } else if (printTarget === 'date-maker') {
+                        handleDownloadDateMakerPrintFile();
                       } else {
                         handleDownloadCvPrintFile(currentCvPageMode);
                       }
@@ -1014,6 +1109,8 @@ export default function App() {
               <OmrDocumentSheet config={draftOmr} isPrintMode />
             ) : printTarget === 'exam-routine' ? (
               <ExamRoutineDocumentSheet data={draftExamRoutine} isPrintMode />
+            ) : printTarget === 'date-maker' ? (
+              <AdminDateMakerSheet config={draftDateMaker} isPrintMode />
             ) : (
               <CvDocumentSheet cv={{ ...draftCv, pageMode: draftCv.pageMode }} isPrintMode />
             )}

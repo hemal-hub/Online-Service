@@ -16,6 +16,7 @@ interface AdminDateMakerProps {
   onChangeConfig: (next: DateMakerConfig) => void;
   onPrint: () => void;
   onDownloadPrintFile: () => void;
+  title?: string;
 }
 
 export const AdminDateMaker: React.FC<AdminDateMakerProps> = ({
@@ -23,6 +24,7 @@ export const AdminDateMaker: React.FC<AdminDateMakerProps> = ({
   onChangeConfig,
   onPrint,
   onDownloadPrintFile,
+  title = 'Date Maker (অ্যাডমিন)',
 }) => {
   const [mfgPickerValue, setMfgPickerValue] = useState<string>('2027-01-01');
   const [expPickerValue, setExpPickerValue] = useState<string>('2027-02-01');
@@ -46,7 +48,7 @@ export const AdminDateMaker: React.FC<AdminDateMakerProps> = ({
           <div className="min-w-0">
             <h1 className="text-sm sm:text-base font-bold text-[#0B162C] flex items-center gap-2 whitespace-nowrap">
               <CalendarDays className="w-4 h-4 text-[#1E3A8A] shrink-0" />
-              Date Maker (অ্যাডমিন)
+              {title}
             </h1>
             <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
               {config.columns} কলাম × {config.rows} সারি · মোট {totalStickers}টি লেবেল · A4

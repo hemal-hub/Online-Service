@@ -395,6 +395,103 @@
         "text",
         "createdAt"
       ]
+    },
+    "AdminProfileConfig": {
+      "title": "AdminProfileConfig",
+      "description": "Publicly readable (signed-in) Admin identity name, designation, and avatar displayed across Admin and User panels.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": ["adminProfile"]
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "designation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 65000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "displayName", "designation", "photoUrl", "updatedAt"]
+    },
+    "NoticeRecord": {
+      "title": "NoticeRecord",
+      "description": "Admin-uploaded platform notice visible to all signed-in users when published.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "body": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 4000
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 250000
+        },
+        "attachmentUrl": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["normal", "important"]
+        },
+        "isPublished": {
+          "type": "boolean"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "authorPhotoUrl": {
+          "type": "string",
+          "maxLength": 65000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "body",
+        "imageUrl",
+        "attachmentUrl",
+        "priority",
+        "isPublished",
+        "authorName",
+        "authorPhotoUrl",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -412,7 +509,11 @@
     },
     "/settings/{settingId}": {
       "schema": { "$ref": "#/entities/SiteBannerConfig" },
-      "description": "Public website banner configuration document (/settings/banner), writable only by Admin."
+      "description": "Settings documents (/settings/banner and /settings/adminProfile), writable only by Admin."
+    },
+    "/notices/{noticeId}": {
+      "schema": { "$ref": "#/entities/NoticeRecord" },
+      "description": "Global notices published by Admin and readable by signed-in users when isPublished == true."
     },
     "/prompts/{promptId}": {
       "schema": { "$ref": "#/entities/PromptRecord" },

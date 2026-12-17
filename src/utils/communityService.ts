@@ -25,23 +25,61 @@ import {
 import {
   AdminChatMessage,
   AdminChatThread,
+  AdminProfileConfig,
+  NoticeItem,
   PromptItem,
   SiteBannerConfig,
   UserAccountProfile,
 } from '../types';
 import {
   CHAT_SCHEMA_LIMITS,
+  createDefaultAdminProfile,
   createDefaultSiteBanner,
+  sanitizeAdminProfilePayload,
   sanitizeBannerPayload,
   sanitizeChatMessageText,
+  sanitizeNoticePayload,
   sanitizePromptPayload,
   sortChatThreadsByRecent,
+  sortNoticesByRecent,
 } from './communityLogic';
 
 const LS_BANNER_KEY = 'hos_site_banner_v1';
+const LS_ADMIN_PROFILE_KEY = 'hos_admin_profile_v1';
+const LS_NOTICES_KEY = 'hos_notices_v1';
 const LS_PROMPTS_KEY = 'hos_prompts_v1';
 const LS_CHAT_THREADS_KEY = 'hos_chat_threads_v1';
 const LS_CHAT_MESSAGES_PREFIX = 'hos_chat_messages_v1_';
+
+const EVENT_ADMIN_PROFILE = 'hos-admin-profile-updated';
+const EVENT_NOTICES = 'hos-notices-updated';
+const EVENT_CHAT = 'hos-chat-updated';
+
+function emitCommunityEvent(name: string): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(name));
+  }
+}
+
+function subscribeLocalEvent(
+  eventName: string,
+  storageKeyPrefix: string,
+  handler: () => void
+): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const onCustom = () => handler();
+  const onStorage = (e: StorageEvent) => {
+    if (!e.key || e.key.startsWith(storageKeyPrefix)) {
+      handler();
+    }
+  };
+  window.addEventListener(eventName, onCustom);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(eventName, onCustom);
+    window.removeEventListener('storage', onStorage);
+  };
+}
 
 function toIsoString(ts: unknown): string {
   if (ts instanceof Timestamp) {
@@ -164,6 +202,81 @@ function loadLocalThreads(): AdminChatThread[] {
 function saveLocalThreads(list: AdminChatThread[]): void {
   try {
     localStorage.setItem(LS_CHAT_THREADS_KEY, JSON.stringify(sortChatThreadsByRecent(list)));
+    emitCommunityEvent(EVENT_CHAT);
+  } catch {
+    // ignore
+  }
+}
+
+function docToAdminProfile(data: Record<string, unknown>): AdminProfileConfig {
+  const def = createDefaultAdminProfile();
+  return {
+    id: 'adminProfile',
+    displayName:
+      typeof data.displayName === 'string' && data.displayName.trim()
+        ? data.displayName
+        : def.displayName,
+    designation:
+      typeof data.designation === 'string' && data.designation.trim()
+        ? data.designation
+        : def.designation,
+    photoUrl: typeof data.photoUrl === 'string' ? data.photoUrl : def.photoUrl,
+    updatedAt: toIsoString(data.updatedAt),
+  };
+}
+
+function docToNotice(data: Record<string, unknown>, id: string): NoticeItem {
+  return {
+    id: typeof data.id === 'string' ? data.id : id,
+    title: typeof data.title === 'string' ? data.title : '',
+    body: typeof data.body === 'string' ? data.body : '',
+    imageUrl: typeof data.imageUrl === 'string' ? data.imageUrl : '',
+    attachmentUrl: typeof data.attachmentUrl === 'string' ? data.attachmentUrl : '',
+    priority: data.priority === 'important' ? 'important' : 'normal',
+    isPublished: typeof data.isPublished === 'boolean' ? data.isPublished : true,
+    authorName: typeof data.authorName === 'string' ? data.authorName : 'Admin',
+    authorPhotoUrl: typeof data.authorPhotoUrl === 'string' ? data.authorPhotoUrl : '',
+    createdAt: toIsoString(data.createdAt),
+    updatedAt: toIsoString(data.updatedAt),
+  };
+}
+
+function loadLocalAdminProfile(): AdminProfileConfig {
+  try {
+    const raw = localStorage.getItem(LS_ADMIN_PROFILE_KEY);
+    if (raw) return { ...createDefaultAdminProfile(), ...JSON.parse(raw), id: 'adminProfile' };
+  } catch {
+    // ignore
+  }
+  return createDefaultAdminProfile();
+}
+
+function saveLocalAdminProfile(profile: AdminProfileConfig): void {
+  try {
+    localStorage.setItem(LS_ADMIN_PROFILE_KEY, JSON.stringify(profile));
+    emitCommunityEvent(EVENT_ADMIN_PROFILE);
+  } catch {
+    // ignore
+  }
+}
+
+function loadLocalNotices(): NoticeItem[] {
+  try {
+    const raw = localStorage.getItem(LS_NOTICES_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? sortNoticesByRecent(parsed) : [];
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+function saveLocalNotices(list: NoticeItem[]): void {
+  try {
+    localStorage.setItem(LS_NOTICES_KEY, JSON.stringify(sortNoticesByRecent(list)));
+    emitCommunityEvent(EVENT_NOTICES);
   } catch {
     // ignore
   }
@@ -185,6 +298,7 @@ function loadLocalMessages(userId: string): AdminChatMessage[] {
 function saveLocalMessages(userId: string, list: AdminChatMessage[]): void {
   try {
     localStorage.setItem(`${LS_CHAT_MESSAGES_PREFIX}${userId}`, JSON.stringify(list));
+    emitCommunityEvent(EVENT_CHAT);
   } catch {
     // ignore
   }
@@ -193,7 +307,7 @@ function saveLocalMessages(userId: string, list: AdminChatMessage[]): void {
 /* ---------- 1. Website Banner API ---------- */
 
 export async function fetchSiteBanner(): Promise<SiteBannerConfig> {
-  if (!IS_FIREBASE_CONFIGURED) {
+  if (!IS_FIREBASE_CONFIGURED || !auth.currentUser) {
     return loadLocalBanner();
   }
   try {
@@ -217,7 +331,7 @@ export async function saveSiteBannerForAdmin(
   const resolved: SiteBannerConfig = { ...clean, updatedAt: nowIso };
   saveLocalBanner(resolved);
 
-  if (!IS_FIREBASE_CONFIGURED) {
+  if (!IS_FIREBASE_CONFIGURED || !auth.currentUser) {
     return resolved;
   }
 
@@ -230,6 +344,186 @@ export async function saveSiteBannerForAdmin(
     return resolved;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+/* ---------- 1B. Admin Profile Identity API ---------- */
+
+export async function fetchAdminProfile(): Promise<AdminProfileConfig> {
+  if (!IS_FIREBASE_CONFIGURED || !auth.currentUser) {
+    return loadLocalAdminProfile();
+  }
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'adminProfile'));
+    if (!snap.exists()) {
+      return loadLocalAdminProfile();
+    }
+    const parsed = docToAdminProfile(snap.data());
+    saveLocalAdminProfile(parsed);
+    return parsed;
+  } catch {
+    return loadLocalAdminProfile();
+  }
+}
+
+export function subscribeAdminProfile(
+  onData: (profile: AdminProfileConfig) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  if (!IS_FIREBASE_CONFIGURED || !auth.currentUser) {
+    onData(loadLocalAdminProfile());
+    return subscribeLocalEvent(EVENT_ADMIN_PROFILE, LS_ADMIN_PROFILE_KEY, () => {
+      onData(loadLocalAdminProfile());
+    });
+  }
+
+  return onSnapshot(
+    doc(db, 'settings', 'adminProfile'),
+    (snap) => {
+      if (snap.exists()) {
+        const parsed = docToAdminProfile(snap.data());
+        saveLocalAdminProfile(parsed);
+        onData(parsed);
+      } else {
+        onData(loadLocalAdminProfile());
+      }
+    },
+    (err) => {
+      onData(loadLocalAdminProfile());
+      if (onError) onError(err);
+    }
+  );
+}
+
+export async function saveAdminProfileForAdmin(
+  profile: Omit<AdminProfileConfig, 'updatedAt'>
+): Promise<AdminProfileConfig> {
+  const clean = sanitizeAdminProfilePayload(profile);
+  const nowIso = new Date().toISOString();
+  const resolved: AdminProfileConfig = { ...clean, updatedAt: nowIso };
+  saveLocalAdminProfile(resolved);
+
+  if (!IS_FIREBASE_CONFIGURED || !auth.currentUser) {
+    return resolved;
+  }
+
+  const path = 'settings/adminProfile';
+  try {
+    await setDoc(doc(db, 'settings', 'adminProfile'), {
+      ...clean,
+      updatedAt: serverTimestamp(),
+    });
+    return resolved;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+/* ---------- 1C. Global Notices Board API ---------- */
+
+export function subscribePublishedNotices(
+  onData: (notices: NoticeItem[]) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  if (!IS_FIREBASE_CONFIGURED || !auth.currentUser) {
+    onData(loadLocalNotices().filter((n) => n.isPublished));
+    return subscribeLocalEvent(EVENT_NOTICES, LS_NOTICES_KEY, () => {
+      onData(loadLocalNotices().filter((n) => n.isPublished));
+    });
+  }
+
+  const path = 'notices';
+  const q = query(collection(db, path), where('isPublished', '==', true), limit(50));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = sortNoticesByRecent(snap.docs.map((d) => docToNotice(d.data(), d.id)));
+      onData(items);
+    },
+    (err) => {
+      try {
+        handleFirestoreError(err, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (onError) onError(wrapped);
+      }
+    }
+  );
+}
+
+export async function listAllNoticesForAdmin(): Promise<NoticeItem[]> {
+  if (!IS_FIREBASE_CONFIGURED || !auth.currentUser) {
+    return loadLocalNotices();
+  }
+  const path = 'notices';
+  try {
+    const q = query(collection(db, path), orderBy('updatedAt', 'desc'), limit(100));
+    const snap = await getDocs(q);
+    return sortNoticesByRecent(snap.docs.map((d) => docToNotice(d.data(), d.id)));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function saveNoticeForAdmin(
+  notice: Omit<NoticeItem, 'createdAt' | 'updatedAt'>,
+  isNew: boolean
+): Promise<NoticeItem> {
+  const clean = sanitizeNoticePayload(notice);
+  const nowIso = new Date().toISOString();
+
+  if (!IS_FIREBASE_CONFIGURED || !auth.currentUser) {
+    const current = loadLocalNotices();
+    const saved: NoticeItem = {
+      ...clean,
+      createdAt: isNew
+        ? nowIso
+        : current.find((n) => n.id === clean.id)?.createdAt || nowIso,
+      updatedAt: nowIso,
+    };
+    const next = isNew
+      ? [saved, ...current]
+      : current.map((n) => (n.id === clean.id ? saved : n));
+    saveLocalNotices(next);
+    return saved;
+  }
+
+  const path = `notices/${clean.id}`;
+  try {
+    if (isNew) {
+      await setDoc(doc(db, 'notices', clean.id), {
+        ...clean,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return { ...clean, createdAt: nowIso, updatedAt: nowIso };
+    }
+    await updateDoc(doc(db, 'notices', clean.id), {
+      title: clean.title,
+      body: clean.body,
+      imageUrl: clean.imageUrl,
+      attachmentUrl: clean.attachmentUrl,
+      priority: clean.priority,
+      isPublished: clean.isPublished,
+      authorName: clean.authorName,
+      authorPhotoUrl: clean.authorPhotoUrl,
+      updatedAt: serverTimestamp(),
+    });
+    return { ...clean, updatedAt: nowIso };
+  } catch (error) {
+    handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteNoticeForAdmin(noticeId: string): Promise<void> {
+  if (!IS_FIREBASE_CONFIGURED || !auth.currentUser) {
+    saveLocalNotices(loadLocalNotices().filter((n) => n.id !== noticeId));
+    return;
+  }
+  const path = `notices/${noticeId}`;
+  try {
+    await deleteDoc(doc(db, 'notices', noticeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 
@@ -255,7 +549,7 @@ export async function listPublishedPrompts(): Promise<PromptItem[]> {
 }
 
 export async function listAllPromptsForAdmin(): Promise<PromptItem[]> {
-  if (!IS_FIREBASE_CONFIGURED) {
+  if (!IS_FIREBASE_CONFIGURED || !auth.currentUser) {
     return loadLocalPrompts();
   }
   const path = 'prompts';
@@ -275,7 +569,7 @@ export async function savePromptForAdmin(
   const clean = sanitizePromptPayload(prompt);
   const nowIso = new Date().toISOString();
 
-  if (!IS_FIREBASE_CONFIGURED) {
+  if (!IS_FIREBASE_CONFIGURED || !auth.currentUser) {
     const current = loadLocalPrompts();
     const saved: PromptItem = {
       ...clean,
@@ -316,7 +610,7 @@ export async function savePromptForAdmin(
 }
 
 export async function deletePromptForAdmin(promptId: string): Promise<void> {
-  if (!IS_FIREBASE_CONFIGURED) {
+  if (!IS_FIREBASE_CONFIGURED || !auth.currentUser) {
     saveLocalPrompts(loadLocalPrompts().filter((p) => p.id !== promptId));
     return;
   }
@@ -336,12 +630,14 @@ export function subscribeUserChatThread(
   onError: (err: unknown) => void
 ): () => void {
   if (!IS_FIREBASE_CONFIGURED || !auth.currentUser || auth.currentUser.uid !== userId) {
-    const existing = loadLocalThreads().find((t) => t.userId === userId) || null;
-    onData(existing);
-    return () => {};
+    const emitLocal = () => {
+      const existing = loadLocalThreads().find((t) => t.userId === userId) || null;
+      onData(existing);
+    };
+    emitLocal();
+    return subscribeLocalEvent(EVENT_CHAT, LS_CHAT_THREADS_KEY, emitLocal);
   }
 
-  const path = `chats/${userId}`;
   return onSnapshot(
     doc(db, 'chats', userId),
     (snap) => {
@@ -359,8 +655,9 @@ export function subscribeUserChatMessages(
   onError: (err: unknown) => void
 ): () => void {
   if (!IS_FIREBASE_CONFIGURED || !auth.currentUser || auth.currentUser.uid !== userId) {
-    onData(loadLocalMessages(userId));
-    return () => {};
+    const emitLocal = () => onData(loadLocalMessages(userId));
+    emitLocal();
+    return subscribeLocalEvent(EVENT_CHAT, `${LS_CHAT_MESSAGES_PREFIX}${userId}`, emitLocal);
   }
 
   const path = `chats/${userId}/messages`;
@@ -506,9 +803,10 @@ export function subscribeAdminChatThreads(
   onData: (threads: AdminChatThread[]) => void,
   onError: (err: unknown) => void
 ): () => void {
-  if (!IS_FIREBASE_CONFIGURED) {
-    onData(loadLocalThreads());
-    return () => {};
+  if (!IS_FIREBASE_CONFIGURED || !auth.currentUser) {
+    const emitLocal = () => onData(loadLocalThreads());
+    emitLocal();
+    return subscribeLocalEvent(EVENT_CHAT, LS_CHAT_THREADS_KEY, emitLocal);
   }
 
   const path = 'chats';
@@ -533,9 +831,10 @@ export function subscribeAdminThreadMessages(
   onData: (messages: AdminChatMessage[]) => void,
   onError: (err: unknown) => void
 ): () => void {
-  if (!IS_FIREBASE_CONFIGURED) {
-    onData(loadLocalMessages(userId));
-    return () => {};
+  if (!IS_FIREBASE_CONFIGURED || !auth.currentUser) {
+    const emitLocal = () => onData(loadLocalMessages(userId));
+    emitLocal();
+    return subscribeLocalEvent(EVENT_CHAT, `${LS_CHAT_MESSAGES_PREFIX}${userId}`, emitLocal);
   }
 
   const path = `chats/${userId}/messages`;
@@ -555,56 +854,110 @@ export function subscribeAdminThreadMessages(
   );
 }
 
-export async function sendAdminChatReply(
-  thread: AdminChatThread,
+export interface DirectMessageTargetUser {
+  uid: string;
+  fullName?: string;
+  shopName?: string;
+  email?: string;
+  photoUrl?: string;
+}
+
+/**
+ * Allows Admin to send a direct message to ANY registered user — updating an existing thread
+ * or atomically creating a brand-new /chats/{userId} thread + initial message.
+ */
+export async function sendAdminDirectMessage(
+  targetUser: DirectMessageTargetUser,
+  existingThread: AdminChatThread | null,
   adminUid: string,
-  rawText: string
+  rawText: string,
+  senderDisplayName?: string
 ): Promise<AdminChatMessage> {
   const text = sanitizeChatMessageText(rawText);
   const msgId = `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const nowIso = new Date().toISOString();
-  const senderName = 'Hemal Online Service Admin';
+  const senderName =
+    (senderDisplayName || 'Hemal Online Service Admin')
+      .trim()
+      .slice(0, CHAT_SCHEMA_LIMITS.SENDER_NAME_MAX) || 'Admin';
 
-  if (!IS_FIREBASE_CONFIGURED) {
+  const userName = (targetUser.fullName || existingThread?.userName || 'ইউজার')
+    .trim()
+    .slice(0, CHAT_SCHEMA_LIMITS.USER_NAME_MAX);
+  const shopName = (targetUser.shopName || existingThread?.shopName || userName)
+    .trim()
+    .slice(0, CHAT_SCHEMA_LIMITS.SHOP_NAME_MAX);
+  const userEmail = (targetUser.email || existingThread?.userEmail || '').slice(0, 150);
+  const userPhotoUrl = (targetUser.photoUrl || existingThread?.userPhotoUrl || '').slice(0, 65000);
+
+  if (!IS_FIREBASE_CONFIGURED || !auth.currentUser) {
     const newMsg: AdminChatMessage = {
       id: msgId,
-      threadUserId: thread.userId,
+      threadUserId: targetUser.uid,
       senderId: adminUid || 'admin',
       senderRole: 'admin',
       senderName,
       text,
       createdAt: nowIso,
     };
-    saveLocalMessages(thread.userId, [...loadLocalMessages(thread.userId), newMsg]);
-    const threads = loadLocalThreads().map((t) =>
-      t.userId === thread.userId
-        ? {
-            ...t,
-            lastMessage: text.slice(0, CHAT_SCHEMA_LIMITS.LAST_MESSAGE_MAX),
-            lastSenderRole: 'admin' as const,
-            unreadByAdmin: 0,
-            unreadByUser: (t.unreadByUser || 0) + 1,
-            updatedAt: nowIso,
-          }
-        : t
-    );
-    saveLocalThreads(threads);
-    return newMsg;
-  }
-
-  const path = `chats/${thread.userId}/messages/${msgId}`;
-  try {
-    const batch = writeBatch(db);
-    batch.update(doc(db, 'chats', thread.userId), {
+    const nextMsgs = [...loadLocalMessages(targetUser.uid), newMsg];
+    const threads = loadLocalThreads();
+    const updatedThread: AdminChatThread = {
+      userId: targetUser.uid,
+      userName,
+      shopName,
+      userEmail,
+      userPhotoUrl,
       lastMessage: text.slice(0, CHAT_SCHEMA_LIMITS.LAST_MESSAGE_MAX),
       lastSenderRole: 'admin',
       unreadByAdmin: 0,
-      unreadByUser: Math.min(9999, (thread.unreadByUser || 0) + 1),
-      updatedAt: serverTimestamp(),
-    });
-    batch.set(doc(db, 'chats', thread.userId, 'messages', msgId), {
+      unreadByUser: (existingThread?.unreadByUser || 0) + 1,
+      createdAt: existingThread?.createdAt || nowIso,
+      updatedAt: nowIso,
+    };
+    const idx = threads.findIndex((t) => t.userId === targetUser.uid);
+    const nextThreads =
+      idx !== -1
+        ? threads.map((t, i) => (i === idx ? updatedThread : t))
+        : [updatedThread, ...threads];
+    saveLocalThreads(nextThreads);
+    saveLocalMessages(targetUser.uid, nextMsgs);
+    return newMsg;
+  }
+
+  const path = `chats/${targetUser.uid}/messages/${msgId}`;
+  try {
+    const batch = writeBatch(db);
+    const threadRef = doc(db, 'chats', targetUser.uid);
+    const msgRef = doc(db, 'chats', targetUser.uid, 'messages', msgId);
+
+    if (!existingThread) {
+      batch.set(threadRef, {
+        userId: targetUser.uid,
+        userName,
+        shopName,
+        userEmail,
+        userPhotoUrl,
+        lastMessage: text.slice(0, CHAT_SCHEMA_LIMITS.LAST_MESSAGE_MAX),
+        lastSenderRole: 'admin',
+        unreadByAdmin: 0,
+        unreadByUser: 1,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      batch.update(threadRef, {
+        lastMessage: text.slice(0, CHAT_SCHEMA_LIMITS.LAST_MESSAGE_MAX),
+        lastSenderRole: 'admin',
+        unreadByAdmin: 0,
+        unreadByUser: Math.min(9999, (existingThread.unreadByUser || 0) + 1),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    batch.set(msgRef, {
       id: msgId,
-      threadUserId: thread.userId,
+      threadUserId: targetUser.uid,
       senderId: adminUid,
       senderRole: 'admin',
       senderName,
@@ -614,7 +967,7 @@ export async function sendAdminChatReply(
     await batch.commit();
     return {
       id: msgId,
-      threadUserId: thread.userId,
+      threadUserId: targetUser.uid,
       senderId: adminUid,
       senderRole: 'admin',
       senderName,
@@ -626,8 +979,29 @@ export async function sendAdminChatReply(
   }
 }
 
+export async function sendAdminChatReply(
+  thread: AdminChatThread,
+  adminUid: string,
+  rawText: string,
+  senderDisplayName?: string
+): Promise<AdminChatMessage> {
+  return sendAdminDirectMessage(
+    {
+      uid: thread.userId,
+      fullName: thread.userName,
+      shopName: thread.shopName,
+      email: thread.userEmail,
+      photoUrl: thread.userPhotoUrl,
+    },
+    thread,
+    adminUid,
+    rawText,
+    senderDisplayName
+  );
+}
+
 export async function markChatReadByAdmin(userId: string): Promise<void> {
-  if (!IS_FIREBASE_CONFIGURED) {
+  if (!IS_FIREBASE_CONFIGURED || !auth.currentUser) {
     const threads = loadLocalThreads().map((t) =>
       t.userId === userId ? { ...t, unreadByAdmin: 0 } : t
     );

@@ -1,6 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AdminChatMessage, AdminChatThread, UserAccountProfile } from '../types';
-import { validateChatMessageText } from '../utils/communityLogic';
+import {
+  AdminChatMessage,
+  AdminChatThread,
+  AdminProfileConfig,
+  UserAccountProfile,
+} from '../types';
+import { createDefaultAdminProfile, validateChatMessageText } from '../utils/communityLogic';
 import {
   markChatReadByUser,
   sendUserChatMessage,
@@ -12,6 +17,7 @@ import { MessageSquare, Send, ShieldCheck } from 'lucide-react';
 
 interface ChatWithAdminViewProps {
   currentUser: UserAccountProfile;
+  adminProfile?: AdminProfileConfig;
 }
 
 function formatMessageTime(iso?: string): string {
@@ -21,13 +27,22 @@ function formatMessageTime(iso?: string): string {
   return date.toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
 }
 
-export const ChatWithAdminView: React.FC<ChatWithAdminViewProps> = ({ currentUser }) => {
+export const ChatWithAdminView: React.FC<ChatWithAdminViewProps> = ({
+  currentUser,
+  adminProfile,
+}) => {
+  const resolvedAdmin = adminProfile || createDefaultAdminProfile();
   const [thread, setThread] = useState<AdminChatThread | null>(null);
   const [messages, setMessages] = useState<AdminChatMessage[]>([]);
   const [draftText, setDraftText] = useState('');
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [resolvedAdmin.photoUrl]);
 
   useEffect(() => {
     const unsubThread = subscribeUserChatThread(
@@ -84,22 +99,37 @@ export const ChatWithAdminView: React.FC<ChatWithAdminViewProps> = ({ currentUse
 
   return (
     <div className="max-w-4xl mx-auto px-6 py-8">
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col h-[calc(100vh-150px)] min-h-[520px]">
+      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col h-[calc(100vh-195px)] min-h-[500px]">
         {/* Chat Header */}
         <div className="px-6 py-4 bg-[#0B162C] text-white flex items-center justify-between gap-4 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-[#1E3A8A] border border-white/20 flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-5 h-5 text-[#E8C87A]" />
-            </div>
-            <div>
-              <h1 className="text-base font-bold tracking-tight">Chat With Admin</h1>
-              <p className="text-[11px] text-slate-300">
-                Hemal Online Service সাপোর্ট · যেকোনো প্রশ্ন বা সহায়তার জন্য সরাসরি মেসেজ করুন
+          <div className="flex items-center gap-3 min-w-0">
+            {resolvedAdmin.photoUrl && !avatarFailed ? (
+              <img
+                src={resolvedAdmin.photoUrl}
+                alt={resolvedAdmin.displayName}
+                referrerPolicy="no-referrer"
+                onError={() => setAvatarFailed(true)}
+                className="w-11 h-11 rounded-full object-cover object-top border border-white/25 shrink-0 bg-slate-800"
+              />
+            ) : (
+              <div className="w-11 h-11 rounded-full bg-[#1E3A8A] border border-white/20 flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-5 h-5 text-[#E8C87A]" />
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-base font-bold tracking-tight truncate">
+                  {resolvedAdmin.displayName}
+                </h1>
+                <span className="text-[11px] font-semibold text-[#E8C87A]">অ্যাডমিন</span>
+              </div>
+              <p className="text-[11px] text-slate-300 truncate">
+                {resolvedAdmin.designation} · যেকোনো সহায়তার জন্য সরাসরি মেসেজ করুন
               </p>
             </div>
           </div>
 
-          <div className="hidden sm:block text-right text-[11px] text-slate-300">
+          <div className="hidden sm:block text-right text-[11px] text-slate-300 shrink-0">
             <div className="font-semibold text-white">{currentUser.shopName}</div>
             <div>{currentUser.fullName}</div>
           </div>
@@ -140,7 +170,7 @@ export const ChatWithAdminView: React.FC<ChatWithAdminViewProps> = ({ currentUse
                         isUser ? 'text-blue-200' : 'text-[#1E3A8A]'
                       }`}
                     >
-                      <span>{isUser ? 'আপনি' : 'Hemal Online Service অ্যাডমিন'}</span>
+                      <span>{isUser ? 'আপনি' : resolvedAdmin.displayName}</span>
                       <span className="font-mono-num opacity-80">
                         {formatMessageTime(msg.createdAt)}
                       </span>

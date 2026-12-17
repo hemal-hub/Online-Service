@@ -110,6 +110,44 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidAdminProfileConfig(data) {
+      return data.keys().hasAll([
+          'id', 'displayName', 'designation', 'photoUrl', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'displayName', 'designation', 'photoUrl', 'updatedAt'
+        ])
+        && data.id is string && data.id == 'adminProfile'
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 100
+        && data.designation is string && data.designation.size() >= 1 && data.designation.size() <= 100
+        && data.photoUrl is string && data.photoUrl.size() <= 65000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNoticeItem(data, noticeId) {
+      return data.keys().hasAll([
+          'id', 'title', 'body', 'imageUrl', 'attachmentUrl',
+          'priority', 'isPublished', 'authorName', 'authorPhotoUrl',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'body', 'imageUrl', 'attachmentUrl',
+          'priority', 'isPublished', 'authorName', 'authorPhotoUrl',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == noticeId
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.body is string && data.body.size() >= 2 && data.body.size() <= 4000
+        && data.imageUrl is string && data.imageUrl.size() <= 250000
+        && data.attachmentUrl is string && data.attachmentUrl.size() <= 400
+        && data.priority is string && data.priority in ['normal', 'important']
+        && data.isPublished is bool
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100
+        && data.authorPhotoUrl is string && data.authorPhotoUrl.size() <= 65000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidPromptItem(data, promptId) {
       return data.keys().hasAll([
           'id', 'subject', 'title', 'promptText', 'previewImageUrl',
@@ -179,29 +217,74 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
-    // ---------- Collection: /settings/{settingId} (Public Website Banner) ----------
+    // ---------- Collection: /settings/{settingId} (Banner & Admin Profile) ----------
     match /settings/{settingId} {
-      allow get: if isValidId(settingId) && (settingId == 'banner' || isAdmin());
+      allow get: if isValidId(settingId) && (
+        settingId == 'banner' ||
+        (settingId == 'adminProfile' && isSignedIn()) ||
+        isAdmin()
+      );
       allow list: if isAdmin();
 
       allow create: if isAdmin()
         && isValidId(settingId)
-        && settingId == 'banner'
-        && isValidBannerConfig(incoming())
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && (
+          (settingId == 'banner' && isValidBannerConfig(incoming())) ||
+          (settingId == 'adminProfile' && isValidAdminProfileConfig(incoming()))
+        );
 
       allow update: if isAdmin()
         && isValidId(settingId)
-        && settingId == 'banner'
-        && isValidBannerConfig(incoming())
         && incoming().id == existing().id
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'badgeText', 'headline', 'subtitle', 'ctaLabel',
-          'imageUrl', 'enabled', 'updatedAt'
-        ]);
+        && (
+          (
+            settingId == 'banner'
+            && isValidBannerConfig(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'badgeText', 'headline', 'subtitle', 'ctaLabel',
+              'imageUrl', 'enabled', 'updatedAt'
+            ])
+          ) ||
+          (
+            settingId == 'adminProfile'
+            && isValidAdminProfileConfig(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'designation', 'photoUrl', 'updatedAt'
+            ])
+          )
+        );
 
       allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    // ---------- Collection: /notices/{noticeId} (Global Admin Notices) ----------
+    match /notices/{noticeId} {
+      allow get: if isValidId(noticeId) && (
+        isAdmin() ||
+        (isSignedIn() && resource.data.isPublished == true)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.isPublished == true);
+
+      allow create: if isAdmin()
+        && isValidId(noticeId)
+        && isValidNoticeItem(incoming(), noticeId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(noticeId)
+        && isValidNoticeItem(incoming(), noticeId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'body', 'imageUrl', 'attachmentUrl',
+          'priority', 'isPublished', 'authorName', 'authorPhotoUrl', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(noticeId);
     }
 
     // ---------- Collection: /prompts/{promptId} (Admin Prompts Library) ----------

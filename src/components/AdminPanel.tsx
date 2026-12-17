@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import { ADMIN_OWNER_EMAIL, auth, IS_FIREBASE_CONFIGURED } from '../firebase';
-import { UserAccountProfile, UserAccountStatus } from '../types';
+import { AdminProfileConfig, UserAccountProfile, UserAccountStatus } from '../types';
+import { createDefaultAdminProfile } from '../utils/communityLogic';
 import { computeAdminStats, filterAdminUsers } from '../utils/userAuthLogic';
 import { compressAvatarFile, validateAvatarFile } from '../utils/avatarUtils';
 import {
@@ -21,12 +22,17 @@ import {
   signInWithGooglePopup,
   signOutFirebaseAuth,
 } from '../utils/userDirectoryService';
-import { subscribeAdminChatThreads } from '../utils/communityService';
+import {
+  subscribeAdminChatThreads,
+  subscribeAdminProfile,
+} from '../utils/communityService';
 import { AdminBannerManager } from './AdminBannerManager';
 import { AdminPromptsManager } from './AdminPromptsManager';
 import { AdminChatInbox } from './AdminChatInbox';
 import { AdminDateMaker } from './AdminDateMaker';
 import { AdminDateMakerSheet } from './AdminDateMakerSheet';
+import { AdminNoticeManager } from './AdminNoticeManager';
+import { AdminProfileSettings } from './AdminProfileSettings';
 import {
   ArrowLeft,
   Ban,
@@ -38,6 +44,7 @@ import {
   Eye,
   Image as ImageIcon,
   LogOut,
+  Megaphone,
   MessageSquare,
   Pencil,
   Plus,
@@ -47,6 +54,7 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  UserCog,
   Users,
   X,
 } from 'lucide-react';
@@ -85,14 +93,53 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   // Active Admin Section & Users Directory State
   const [adminSection, setAdminSection] = useState<
-    'users' | 'chat' | 'prompts' | 'banner' | 'date-maker'
+    'users' | 'chat' | 'notices' | 'prompts' | 'banner' | 'date-maker' | 'profile'
   >('users');
+  const [adminProfile, setAdminProfile] = useState<AdminProfileConfig>(() =>
+    createDefaultAdminProfile()
+  );
+  const [chatTargetUserId, setChatTargetUserId] = useState<string>('');
   const [dateMakerConfig, setDateMakerConfig] = useState<DateMakerConfig>(() =>
     loadAdminDateMakerConfig()
   );
   const [dateMakerPrintHelperOpen, setDateMakerPrintHelperOpen] = useState(false);
   const [unreadChatTotal, setUnreadChatTotal] = useState<number>(0);
-  const [users, setUsers] = useState<UserAccountProfile[]>([]);
+  const [users, setUsers] = useState<UserAccountProfile[]>(() =>
+    isLocalAdminAutostart
+      ? [
+          {
+            uid: 'demo-local-studio',
+            fullName: 'হিমেল আহমেদ',
+            shopName: 'Hemal Online Service',
+            photoUrl: '',
+            mobile: '01700-000000',
+            address: 'চট্টগ্রাম, বাংলাদেশ',
+            email: 'demo@hemalservice.local',
+            role: 'user',
+            status: 'active',
+            voucherCount: 2,
+            cvCount: 1,
+            adminNote: 'লোকাল প্রিভিউ ইউজার',
+            authSource: 'local',
+          },
+          {
+            uid: 'user-karim-digital',
+            fullName: 'করিম উদ্দিন',
+            shopName: 'করিম ডিজিটাল স্টুডিও',
+            photoUrl: '',
+            mobile: '01811-223344',
+            address: 'নেত্রকোনা সদর',
+            email: 'karim@studio.local',
+            role: 'user',
+            status: 'active',
+            voucherCount: 5,
+            cvCount: 3,
+            adminNote: '',
+            authSource: 'local',
+          },
+        ]
+      : []
+  );
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [directoryError, setDirectoryError] = useState('');
   const [actionNotice, setActionNotice] = useState('');
@@ -160,16 +207,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   }, [authReady, isAdmin, isLocalAdminAutostart, loadDirectory]);
 
   useEffect(() => {
-    if (!authReady || !isAdmin || isLocalAdminAutostart) return;
-    const unsub = subscribeAdminChatThreads(
+    if (!authReady || !isAdmin) return;
+    const unsubProf = subscribeAdminProfile(
+      (prof) => setAdminProfile(prof),
+      () => {}
+    );
+    const unsubChat = subscribeAdminChatThreads(
       (threads) => {
         const total = threads.reduce((sum, t) => sum + Math.max(0, t.unreadByAdmin || 0), 0);
         setUnreadChatTotal(total);
       },
       () => {}
     );
-    return unsub;
-  }, [authReady, isAdmin, isLocalAdminAutostart]);
+    return () => {
+      unsubProf();
+      unsubChat();
+    };
+  }, [authReady, isAdmin]);
 
   const showToast = (msg: string) => {
     setActionNotice(msg);
@@ -544,13 +598,43 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       {/* Left Fixed Admin Sidebar */}
       <aside className="w-full lg:w-[252px] shrink-0 bg-[#0B162C] text-white flex flex-col justify-between">
         <div>
-          <div className="px-6 py-5 border-b border-white/10">
-            <div className="text-base font-extrabold tracking-tight text-white">
-              Hemal Online Service
+          <div className="px-5 py-4 border-b border-white/10 space-y-3">
+            <div>
+              <div className="text-base font-extrabold tracking-tight text-white">
+                Hemal Online Service
+              </div>
+              <div className="text-[11px] text-[#E8C87A] mt-0.5 font-medium">
+                Super Admin Console · /admin
+              </div>
             </div>
-            <div className="text-[11px] text-[#E8C87A] mt-0.5 font-medium">
-              Super Admin Console · /admin
-            </div>
+
+            <button
+              type="button"
+              onClick={() => setAdminSection('profile')}
+              className="w-full p-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center gap-2.5 text-left transition-colors"
+              title="অ্যাডমিনের নাম ও ছবি পরিবর্তন করুন"
+            >
+              {adminProfile.photoUrl ? (
+                <img
+                  src={adminProfile.photoUrl}
+                  alt={adminProfile.displayName}
+                  referrerPolicy="no-referrer"
+                  className="w-9 h-9 rounded-full object-cover object-top border border-[#E8C87A]/50 shrink-0 bg-slate-800"
+                />
+              ) : (
+                <div className="w-9 h-9 rounded-full bg-[#1E3A8A] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                  {(adminProfile.displayName || 'A').slice(0, 2).toUpperCase()}
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-bold text-white truncate">
+                  {adminProfile.displayName}
+                </div>
+                <div className="text-[10px] text-slate-300 truncate">
+                  {adminProfile.designation}
+                </div>
+              </div>
+            </button>
           </div>
 
           <nav aria-label="অ্যাডমিন মেনু" className="p-3 space-y-1">
@@ -615,6 +699,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             <button
               type="button"
+              onClick={() => setAdminSection('notices')}
+              className={`w-full px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors ${
+                adminSection === 'notices'
+                  ? 'bg-[#1E3A8A] text-white'
+                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <Megaphone className="w-3.5 h-3.5" />
+                নোটিশ বোর্ড
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setAdminSection('prompts')}
               className={`w-full px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors ${
                 adminSection === 'prompts'
@@ -643,8 +742,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </span>
             </button>
 
+            <button
+              type="button"
+              onClick={() => setAdminSection('profile')}
+              className={`w-full px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors ${
+                adminSection === 'profile'
+                  ? 'bg-[#1E3A8A] text-white'
+                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <UserCog className="w-3.5 h-3.5" />
+                অ্যাডমিন প্রোফাইল
+              </span>
+            </button>
+
             <div className="pt-4 pb-1 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              ব্যক্তিগত অ্যাডমিন টুল
+              অ্যাডমিন প্রিন্ট টুল
             </div>
 
             <button
@@ -696,12 +810,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               {adminSection === 'users'
                 ? 'ইউজার কন্ট্রোল প্যানেল'
                 : adminSection === 'chat'
-                  ? 'Chat With Admin ইনবক্স'
-                  : adminSection === 'prompts'
-                    ? 'Prompts আপলোড ও ম্যানেজমেন্ট'
-                    : adminSection === 'date-maker'
-                      ? 'Date Maker (ব্যক্তিগত প্রিন্ট টুল)'
-                      : 'ওয়েবসাইট ব্যানার সেটিংস'}
+                  ? 'সকল ইউজার মেসেজ ও ইনবক্স'
+                  : adminSection === 'notices'
+                    ? 'গ্লোবাল নোটিশ বোর্ড ম্যানেজার'
+                    : adminSection === 'prompts'
+                      ? 'Prompts আপলোড ও ম্যানেজমেন্ট'
+                      : adminSection === 'date-maker'
+                        ? 'Date Maker (MFG / Exp)'
+                        : adminSection === 'profile'
+                          ? 'অ্যাডমিন পরিচিতি ও ছবি সেটিংস'
+                          : 'ওয়েবসাইট ব্যানার সেটিংস'}
             </span>
           </div>
 
@@ -740,7 +858,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           )}
 
           {adminSection === 'chat' ? (
-            <AdminChatInbox adminUid={fbUser?.uid || 'admin'} />
+            <AdminChatInbox
+              adminUid={fbUser?.uid || 'admin'}
+              users={users}
+              adminProfile={adminProfile}
+              initialSelectedUserId={chatTargetUserId}
+            />
+          ) : adminSection === 'notices' ? (
+            <AdminNoticeManager adminProfile={adminProfile} onNoticeToast={showToast} />
           ) : adminSection === 'prompts' ? (
             <AdminPromptsManager
               adminEmail={fbUser?.email || ADMIN_OWNER_EMAIL}
@@ -748,6 +873,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             />
           ) : adminSection === 'banner' ? (
             <AdminBannerManager onSavedNotice={showToast} />
+          ) : adminSection === 'profile' ? (
+            <AdminProfileSettings
+              currentProfile={adminProfile}
+              onUpdated={setAdminProfile}
+              onSavedNotice={showToast}
+            />
           ) : adminSection === 'date-maker' ? (
             <AdminDateMaker
               config={dateMakerConfig}
@@ -943,6 +1074,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               </button>
                               <button
                                 type="button"
+                                onClick={() => {
+                                  setChatTargetUserId(u.uid);
+                                  setAdminSection('chat');
+                                }}
+                                aria-label={`${u.fullName} কে মেসেজ দিন`}
+                                title="সরাসরি মেসেজ পাঠান"
+                                className="px-2 py-1 rounded-md border border-blue-200 text-[#1E3A8A] hover:bg-blue-50 text-[11px] font-semibold inline-flex items-center gap-1"
+                              >
+                                <MessageSquare className="w-3 h-3" />
+                                মেসেজ
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => onInspectUserStudio(u)}
                                 title="ইউজারের স্টুডিও খুলুন"
                                 className="px-2 py-1 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-100 text-[11px] font-semibold inline-flex items-center gap-1"
@@ -1053,6 +1197,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
 
               <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = viewingUser;
+                    setViewingUser(null);
+                    setChatTargetUserId(target.uid);
+                    setAdminSection('chat');
+                  }}
+                  className="px-3.5 py-2 rounded-lg border border-blue-200 text-[#1E3A8A] hover:bg-blue-50 text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  সরাসরি মেসেজ
+                </button>
                 <button
                   type="button"
                   onClick={() => {

@@ -69,17 +69,26 @@ import {
   validateInstVoucher,
 } from './institutionalLogic';
 import {
+  createDefaultAdminProfile,
   createDefaultSiteBanner,
   DEFAULT_BANNER_IMAGE_PATH,
   extractPromptSubjects,
+  filterAdminChatContacts,
   filterPrompts,
+  mergeUsersAndChatThreads,
+  sanitizeAdminProfilePayload,
   sanitizeBannerPayload,
   sanitizeChatMessageText,
+  sanitizeNoticePayload,
   sanitizePromptPayload,
   sortChatThreadsByRecent,
+  sortNoticesByRecent,
+  validateAdminProfileInput,
   validateBannerInput,
   validateChatMessageText,
+  validateNoticeInput,
   validatePromptInput,
+  validateSafeExternalLink,
   validateSafeImageSource,
 } from './communityLogic';
 import {
@@ -89,6 +98,8 @@ import {
   DATE_MAKER_PRESETS,
   formatIsoToShortDdMmYy,
   getTotalDateMakerStickers,
+  loadUserDateMakerConfig,
+  persistUserDateMakerConfig,
 } from './dateMakerLogic';
 
 test('computePremiumVoucherTotals calculates subtotal, clamped discount, and grand total', () => {
@@ -647,5 +658,135 @@ test('dateMakerLogic matches 5x17 PDF grid defaults, calculates expiry dates, an
   assert.equal(clamped.columns, 8);
   assert.equal(clamped.rows, 4);
   assert.equal(clamped.fontSizePt, 18);
+
+  // User Date Maker config falls back cleanly outside browser window
+  assert.equal(loadUserDateMakerConfig('user-1').columns, 5);
+  persistUserDateMakerConfig(def, 'user-1');
+});
+
+test('adminProfile, global notices, and admin-to-any-user chat contacts work cleanly', () => {
+  const defAdmin = createDefaultAdminProfile();
+  assert.equal(defAdmin.displayName, 'Niloy Ahmed Hemal');
+  assert.equal(validateAdminProfileInput(defAdmin), null);
+  assert.ok(validateAdminProfileInput({ ...defAdmin, displayName: 'A' }) !== null);
+  assert.ok(
+    validateAdminProfileInput({ ...defAdmin, photoUrl: 'javascript:alert(1)' }) !== null
+  );
+
+  const sanitizedAdmin = sanitizeAdminProfilePayload({
+    id: 'adminProfile',
+    displayName: '  Niloy Hemal  ',
+    designation: '  Admin  ',
+    photoUrl: 'javascript:evil()',
+  });
+  assert.equal(sanitizedAdmin.displayName, 'Niloy Hemal');
+  assert.equal(sanitizedAdmin.photoUrl, '');
+
+  // Safe external link + notice validation
+  assert.equal(validateSafeExternalLink(''), true);
+  assert.equal(validateSafeExternalLink('https://example.com/form'), true);
+  assert.equal(validateSafeExternalLink('javascript:alert(1)'), false);
+
+  assert.ok(
+    validateNoticeInput({
+      title: 'A',
+      body: 'বিস্তারিত',
+      imageUrl: '',
+      attachmentUrl: '',
+    }) !== null
+  );
+  assert.ok(
+    validateNoticeInput({
+      title: 'জরুরি নোটিশ',
+      body: 'আজ রাত ১০টায় আপডেট হবে।',
+      imageUrl: '',
+      attachmentUrl: 'ftp://unsafe.link',
+    }) !== null
+  );
+  assert.equal(
+    validateNoticeInput({
+      title: 'জরুরি নোটিশ',
+      body: 'নতুন ডিজাইন যুক্ত করা হয়েছে।',
+      imageUrl: '',
+      attachmentUrl: 'https://example.com',
+    }),
+    null
+  );
+
+  const cleanNotice = sanitizeNoticePayload({
+    id: 'n@1',
+    title: '  নতুন ফিচার  ',
+    body: '  Date Maker সবার জন্য উন্মুক্ত করা হলো। ',
+    imageUrl: '',
+    attachmentUrl: 'https://example.com',
+    priority: 'important',
+    isPublished: true,
+    authorName: 'Niloy Ahmed Hemal',
+    authorPhotoUrl: '',
+  });
+  assert.equal(cleanNotice.id, 'n-1');
+  assert.equal(cleanNotice.priority, 'important');
+
+  const sortedNotices = sortNoticesByRecent([
+    { ...cleanNotice, id: 'old', createdAt: '2026-12-01T00:00:00.000Z' },
+    { ...cleanNotice, id: 'new', createdAt: '2026-12-12T00:00:00.000Z' },
+  ]);
+  assert.equal(sortedNotices[0].id, 'new');
+
+  // Merging registered users + active chat threads for Admin direct messaging
+  const users = [
+    {
+      uid: 'u1',
+      fullName: 'Karim',
+      shopName: 'Karim Digital',
+      photoUrl: '',
+      mobile: '01700000001',
+      address: 'Dhaka',
+      email: 'karim@test.com',
+      role: 'user' as const,
+      status: 'active' as const,
+      voucherCount: 2,
+      cvCount: 1,
+      adminNote: '',
+    },
+    {
+      uid: 'u2',
+      fullName: 'Rahim',
+      shopName: 'Rahim Point',
+      photoUrl: '',
+      mobile: '01700000002',
+      address: 'Netrokona',
+      email: 'rahim@test.com',
+      role: 'user' as const,
+      status: 'active' as const,
+      voucherCount: 0,
+      cvCount: 0,
+      adminNote: '',
+    },
+  ];
+  const threads = [
+    {
+      userId: 'u1',
+      userName: 'Karim',
+      shopName: 'Karim Digital',
+      userEmail: 'karim@test.com',
+      userPhotoUrl: '',
+      lastMessage: 'Hello Admin',
+      lastSenderRole: 'user' as const,
+      unreadByAdmin: 1,
+      unreadByUser: 0,
+      updatedAt: '2026-12-12T08:00:00.000Z',
+    },
+  ];
+
+  const contacts = mergeUsersAndChatThreads(users, threads);
+  assert.equal(contacts.length, 2);
+  assert.equal(contacts[0].userId, 'u1');
+  assert.ok(contacts[0].thread !== null);
+  assert.equal(contacts[1].userId, 'u2');
+  assert.equal(contacts[1].thread, null);
+
+  assert.equal(filterAdminChatContacts(contacts, 'rahim').length, 1);
+  assert.equal(filterAdminChatContacts(contacts, 'karim@test.com').length, 1);
 });
 

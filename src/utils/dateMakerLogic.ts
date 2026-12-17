@@ -197,3 +197,27 @@ export function persistAdminDateMakerConfig(config: DateMakerConfig): void {
     // Ignore quota errors
   }
 }
+
+const USER_DATE_MAKER_STORAGE_PREFIX = 'hos_user_date_maker_v1_';
+
+export function loadUserDateMakerConfig(uid?: string): DateMakerConfig {
+  if (typeof window === 'undefined') return createDefaultDateMakerConfig();
+  try {
+    const key = `${USER_DATE_MAKER_STORAGE_PREFIX}${uid || 'guest'}`;
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return createDefaultDateMakerConfig();
+    return clampDateMakerConfig(JSON.parse(raw) as Partial<DateMakerConfig>);
+  } catch {
+    return createDefaultDateMakerConfig();
+  }
+}
+
+export function persistUserDateMakerConfig(config: DateMakerConfig, uid?: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const key = `${USER_DATE_MAKER_STORAGE_PREFIX}${uid || 'guest'}`;
+    window.localStorage.setItem(key, JSON.stringify(config));
+  } catch {
+    // Ignore quota errors
+  }
+}

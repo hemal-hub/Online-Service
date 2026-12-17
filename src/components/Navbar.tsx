@@ -16,6 +16,7 @@ const NAV_ITEMS: Array<{ id: ActiveWorkspace; label: string }> = [
   { id: 'cv-1page', label: 'এক পাতার সিভি' },
   { id: 'cv-2page', label: 'দুই পাতার সিভি' },
   { id: 'institutional', label: 'প্রাতিষ্ঠানিক কাজ' },
+  { id: 'date-maker', label: 'Date Maker' },
   { id: 'prompts', label: 'Prompts' },
   { id: 'chat-admin', label: 'Chat With Admin' },
   { id: 'archive', label: 'সংরক্ষিত তালিকা' },
@@ -35,7 +36,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       <button
         type="button"
         onClick={() => onSelectWorkspace('voucher')}
-        className="text-lg font-extrabold tracking-tight text-[#0B162C] whitespace-nowrap shrink-0 max-w-[200px] truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] rounded"
+        className="text-lg font-extrabold tracking-tight text-[#0B162C] whitespace-nowrap shrink-0 max-w-[250px] truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A8A] rounded"
         title={brandName}
       >
         {brandName}
@@ -44,7 +45,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Zone 2: Clean Single-Line Text Navigation */}
       <nav
         aria-label="প্রধান মেনু"
-        className="flex items-center gap-5 overflow-x-auto no-scrollbar"
+        className="flex items-center gap-4 overflow-x-auto no-scrollbar"
       >
         {NAV_ITEMS.map((item) => {
           const isActive = activeWorkspace === item.id;

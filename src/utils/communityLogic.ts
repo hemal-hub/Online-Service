@@ -1,4 +1,11 @@
-import { AdminChatThread, PromptItem, SiteBannerConfig } from '../types';
+import {
+  AdminChatThread,
+  AdminProfileConfig,
+  NoticeItem,
+  PromptItem,
+  SiteBannerConfig,
+  UserAccountProfile,
+} from '../types';
 
 export const DEFAULT_BANNER_IMAGE_PATH =
   '/assets/aistudio/file_000000006c448208b3c843fb8607178f_520a956c.png';
@@ -10,6 +17,27 @@ export const BANNER_SCHEMA_LIMITS = {
   SUBTITLE_MAX: 400,
   CTA_MAX: 60,
   IMAGE_URL_MAX: 450000,
+} as const;
+
+export const ADMIN_PROFILE_SCHEMA_LIMITS = {
+  NAME_MIN: 2,
+  NAME_MAX: 100,
+  DESIGNATION_MIN: 1,
+  DESIGNATION_MAX: 100,
+  PHOTO_URL_MAX: 65000,
+} as const;
+
+export const NOTICE_SCHEMA_LIMITS = {
+  ID_MAX: 128,
+  TITLE_MIN: 2,
+  TITLE_MAX: 160,
+  BODY_MIN: 2,
+  BODY_MAX: 4000,
+  IMAGE_URL_MAX: 250000,
+  ATTACHMENT_URL_MAX: 400,
+  AUTHOR_NAME_MIN: 1,
+  AUTHOR_NAME_MAX: 100,
+  AUTHOR_PHOTO_MAX: 65000,
 } as const;
 
 export const PROMPT_SCHEMA_LIMITS = {
@@ -42,6 +70,15 @@ export const SUGGESTED_PROMPT_SUBJECTS = [
   'গ্রাফিক ও লোগো আইডিয়া',
 ] as const;
 
+export function createDefaultAdminProfile(): AdminProfileConfig {
+  return {
+    id: 'adminProfile',
+    displayName: 'Niloy Ahmed Hemal',
+    designation: 'প্রতিষ্ঠাতা ও অ্যাডমিন · Hemal Online Service',
+    photoUrl: DEFAULT_BANNER_IMAGE_PATH,
+  };
+}
+
 export function createDefaultSiteBanner(): SiteBannerConfig {
   return {
     id: 'banner',
@@ -67,6 +104,113 @@ export function validateSafeImageSource(src: string): boolean {
     return true;
   }
   return false;
+}
+
+export function validateSafeExternalLink(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return true;
+  return /^https?:\/\/.+/i.test(trimmed);
+}
+
+export function validateAdminProfileInput(input: {
+  displayName: string;
+  designation: string;
+  photoUrl: string;
+}): string | null {
+  if (input.displayName.trim().length < ADMIN_PROFILE_SCHEMA_LIMITS.NAME_MIN) {
+    return 'অনুগ্রহ করে অ্যাডমিনের নাম লিখুন (কমপক্ষে ২ অক্ষর)।';
+  }
+  if (input.designation.trim().length < ADMIN_PROFILE_SCHEMA_LIMITS.DESIGNATION_MIN) {
+    return 'অনুগ্রহ করে পদবি বা পরিচিতি লিখুন।';
+  }
+  if (!validateSafeImageSource(input.photoUrl)) {
+    return 'ছবির ফরম্যাট বা লিংক সঠিক নয়।';
+  }
+  if (input.photoUrl.length > ADMIN_PROFILE_SCHEMA_LIMITS.PHOTO_URL_MAX) {
+    return 'অ্যাডমিন ছবির সাইজ বড়, অনুগ্রহ করে নতুন করে আপলোড করুন।';
+  }
+  return null;
+}
+
+export function sanitizeAdminProfilePayload(
+  input: Omit<AdminProfileConfig, 'updatedAt'>
+): Omit<AdminProfileConfig, 'updatedAt'> {
+  const cleanPhoto = input.photoUrl.trim();
+  return {
+    id: 'adminProfile',
+    displayName:
+      input.displayName.trim().slice(0, ADMIN_PROFILE_SCHEMA_LIMITS.NAME_MAX) || 'Admin',
+    designation:
+      input.designation.trim().slice(0, ADMIN_PROFILE_SCHEMA_LIMITS.DESIGNATION_MAX) ||
+      'অ্যাডমিন',
+    photoUrl: validateSafeImageSource(cleanPhoto)
+      ? cleanPhoto.slice(0, ADMIN_PROFILE_SCHEMA_LIMITS.PHOTO_URL_MAX)
+      : '',
+  };
+}
+
+export function validateNoticeInput(input: {
+  title: string;
+  body: string;
+  imageUrl: string;
+  attachmentUrl: string;
+}): string | null {
+  if (input.title.trim().length < NOTICE_SCHEMA_LIMITS.TITLE_MIN) {
+    return 'অনুগ্রহ করে নোটিশের শিরোনাম লিখুন (কমপক্ষে ২ অক্ষর)।';
+  }
+  if (input.body.trim().length < NOTICE_SCHEMA_LIMITS.BODY_MIN) {
+    return 'অনুগ্রহ করে নোটিশের বিস্তারিত বিবরণ লিখুন।';
+  }
+  if (!validateSafeImageSource(input.imageUrl)) {
+    return 'নোটিশের ছবির ফরম্যাট সঠিক নয়।';
+  }
+  if (input.imageUrl.length > NOTICE_SCHEMA_LIMITS.IMAGE_URL_MAX) {
+    return 'নোটিশের ছবির সাইজ অনেক বড়, অনুগ্রহ করে ছোট ছবি নির্বাচন করুন।';
+  }
+  if (!validateSafeExternalLink(input.attachmentUrl)) {
+    return 'সংযুক্ত লিংকটি অবশ্যই https:// অথবা http:// দিয়ে শুরু হতে হবে।';
+  }
+  return null;
+}
+
+export function sanitizeNoticePayload(
+  input: Omit<NoticeItem, 'createdAt' | 'updatedAt'>
+): Omit<NoticeItem, 'createdAt' | 'updatedAt'> {
+  const cleanId =
+    input.id
+      .trim()
+      .replace(/[^a-zA-Z0-9_\-]/g, '-')
+      .slice(0, NOTICE_SCHEMA_LIMITS.ID_MAX) || `notice-${Date.now()}`;
+  const cleanImg = input.imageUrl.trim();
+  const cleanAttachment = input.attachmentUrl.trim();
+  const cleanAuthorPhoto = input.authorPhotoUrl.trim();
+
+  return {
+    id: cleanId,
+    title: input.title.trim().slice(0, NOTICE_SCHEMA_LIMITS.TITLE_MAX),
+    body: input.body.trim().slice(0, NOTICE_SCHEMA_LIMITS.BODY_MAX),
+    imageUrl: validateSafeImageSource(cleanImg)
+      ? cleanImg.slice(0, NOTICE_SCHEMA_LIMITS.IMAGE_URL_MAX)
+      : '',
+    attachmentUrl: validateSafeExternalLink(cleanAttachment)
+      ? cleanAttachment.slice(0, NOTICE_SCHEMA_LIMITS.ATTACHMENT_URL_MAX)
+      : '',
+    priority: input.priority === 'important' ? 'important' : 'normal',
+    isPublished: Boolean(input.isPublished),
+    authorName:
+      input.authorName.trim().slice(0, NOTICE_SCHEMA_LIMITS.AUTHOR_NAME_MAX) || 'Admin',
+    authorPhotoUrl: validateSafeImageSource(cleanAuthorPhoto)
+      ? cleanAuthorPhoto.slice(0, NOTICE_SCHEMA_LIMITS.AUTHOR_PHOTO_MAX)
+      : '',
+  };
+}
+
+export function sortNoticesByRecent(notices: NoticeItem[]): NoticeItem[] {
+  return [...notices].sort((a, b) => {
+    const tA = a.createdAt ? Date.parse(a.createdAt) || 0 : 0;
+    const tB = b.createdAt ? Date.parse(b.createdAt) || 0 : 0;
+    return tB - tA;
+  });
 }
 
 export function validateBannerInput(input: {
@@ -206,4 +350,77 @@ export function sortChatThreadsByRecent(threads: AdminChatThread[]): AdminChatTh
     const tB = b.updatedAt ? Date.parse(b.updatedAt) || 0 : 0;
     return tB - tA;
   });
+}
+
+export interface AdminChatContactItem {
+  userId: string;
+  userName: string;
+  shopName: string;
+  userEmail: string;
+  userPhotoUrl: string;
+  thread: AdminChatThread | null;
+  userProfile: UserAccountProfile | null;
+}
+
+/**
+ * Merges active chat threads with all registered users so Admin can reply to existing
+ * conversations or initiate a direct message to ANY user seamlessly.
+ */
+export function mergeUsersAndChatThreads(
+  users: UserAccountProfile[],
+  threads: AdminChatThread[]
+): AdminChatContactItem[] {
+  const userMap = new Map<string, UserAccountProfile>();
+  for (const u of users) {
+    userMap.set(u.uid, u);
+  }
+
+  const seen = new Set<string>();
+  const contacts: AdminChatContactItem[] = [];
+
+  for (const thread of sortChatThreadsByRecent(threads)) {
+    const user = userMap.get(thread.userId) || null;
+    seen.add(thread.userId);
+    contacts.push({
+      userId: thread.userId,
+      userName: user?.fullName || thread.userName,
+      shopName: user?.shopName || thread.shopName,
+      userEmail: user?.email || thread.userEmail,
+      userPhotoUrl: user?.photoUrl || thread.userPhotoUrl,
+      thread,
+      userProfile: user,
+    });
+  }
+
+  const remaining = users
+    .filter((u) => !seen.has(u.uid))
+    .sort((a, b) => (a.shopName || a.fullName).localeCompare(b.shopName || b.fullName, 'bn'));
+
+  for (const u of remaining) {
+    contacts.push({
+      userId: u.uid,
+      userName: u.fullName,
+      shopName: u.shopName,
+      userEmail: u.email,
+      userPhotoUrl: u.photoUrl,
+      thread: null,
+      userProfile: u,
+    });
+  }
+
+  return contacts;
+}
+
+export function filterAdminChatContacts(
+  contacts: AdminChatContactItem[],
+  searchQuery: string
+): AdminChatContactItem[] {
+  const q = searchQuery.trim().toLowerCase();
+  if (!q) return contacts;
+  return contacts.filter(
+    (c) =>
+      c.userName.toLowerCase().includes(q) ||
+      c.shopName.toLowerCase().includes(q) ||
+      c.userEmail.toLowerCase().includes(q)
+  );
 }
