@@ -61,9 +61,9 @@ export const UserNoticeAndAdminBar: React.FC<UserNoticeAndAdminBarProps> = ({
     <>
       <section
         aria-label="অ্যাডমিন পরিচিতি ও নোটিশ বোর্ড"
-        className="no-print bg-white border-b border-slate-200"
+        className="no-print bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 transition-colors"
       >
-        <div className="max-w-[1440px] mx-auto px-6 py-2.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           {/* Left: Dynamic Admin Name + Photo */}
           <div className="flex items-center justify-between md:justify-start gap-3 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -73,7 +73,7 @@ export const UserNoticeAndAdminBar: React.FC<UserNoticeAndAdminBarProps> = ({
                   alt={adminProfile.displayName}
                   referrerPolicy="no-referrer"
                   onError={() => setAvatarFailed(true)}
-                  className="w-9 h-9 rounded-full object-cover object-top border border-slate-300 shrink-0 bg-slate-100"
+                  className="w-9 h-9 rounded-full object-cover object-top border border-slate-300 dark:border-slate-700 shrink-0 bg-slate-100 dark:bg-slate-800"
                 />
               ) : (
                 <div
@@ -86,15 +86,15 @@ export const UserNoticeAndAdminBar: React.FC<UserNoticeAndAdminBarProps> = ({
 
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-bold text-[#0B162C] truncate">
+                  <span className="text-xs font-bold text-[#0B162C] dark:text-white truncate">
                     {adminProfile.displayName}
                   </span>
-                  <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#1E3A8A] whitespace-nowrap">
+                  <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#1E3A8A] dark:text-blue-400 whitespace-nowrap">
                     <ShieldCheck className="w-3 h-3" aria-hidden="true" />
                     অ্যাডমিন
                   </span>
                 </div>
-                <div className="text-[11px] text-slate-500 truncate max-w-[260px]">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[260px]">
                   {adminProfile.designation}
                 </div>
               </div>
@@ -103,22 +103,22 @@ export const UserNoticeAndAdminBar: React.FC<UserNoticeAndAdminBarProps> = ({
             <button
               type="button"
               onClick={onOpenChatWithAdmin}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-800 flex items-center gap-1 whitespace-nowrap shrink-0"
+              className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
             >
-              <MessageSquare className="w-3 h-3 text-[#1E3A8A]" aria-hidden="true" />
+              <MessageSquare className="w-3 h-3 text-[#1E3A8A] dark:text-blue-400" aria-hidden="true" />
               মেসেজ দিন
             </button>
           </div>
 
           {/* Right: Latest Global Notice Preview + Full Modal Trigger */}
-          <div className="flex items-center justify-between md:justify-end gap-3 min-w-0 flex-1 border-t md:border-t-0 pt-2 md:pt-0 border-slate-100">
+          <div className="flex items-center justify-between md:justify-end gap-3 min-w-0 flex-1 border-t md:border-t-0 pt-2 md:pt-0 border-slate-100 dark:border-slate-800">
             {latestNotice ? (
               <div className="flex items-center gap-2.5 min-w-0">
                 <span
                   className={`px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-1 ${
                     latestNotice.priority === 'important'
-                      ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                      : 'bg-blue-50 text-[#1E3A8A] border border-blue-200'
+                      ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800'
+                      : 'bg-blue-50 dark:bg-blue-950/60 text-[#1E3A8A] dark:text-blue-300 border border-blue-200 dark:border-blue-800'
                   }`}
                 >
                   <Megaphone className="w-3 h-3" aria-hidden="true" />
@@ -127,18 +127,18 @@ export const UserNoticeAndAdminBar: React.FC<UserNoticeAndAdminBarProps> = ({
                 <button
                   type="button"
                   onClick={() => openNoticeBoard(latestNotice.id)}
-                  className="text-left min-w-0 group flex items-center gap-2 hover:text-[#1E3A8A]"
+                  className="text-left min-w-0 group flex items-center gap-2 hover:text-[#1E3A8A] dark:hover:text-blue-400"
                 >
-                  <span className="text-xs font-bold text-slate-800 group-hover:text-[#1E3A8A] truncate max-w-[220px] sm:max-w-[340px]">
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 group-hover:text-[#1E3A8A] dark:group-hover:text-blue-400 truncate max-w-[220px] sm:max-w-[340px]">
                     {latestNotice.title}
                   </span>
-                  <span className="hidden lg:inline text-xs text-slate-500 truncate max-w-[260px]">
+                  <span className="hidden lg:inline text-xs text-slate-500 dark:text-slate-400 truncate max-w-[260px]">
                     — {latestNotice.body}
                   </span>
                 </button>
               </div>
             ) : (
-              <div className="flex items-center gap-1.5 text-xs text-slate-400">
+              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                 <Bell className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>অ্যাডমিনের পক্ষ থেকে বর্তমানে কোনো নতুন নোটিশ নেই</span>
               </div>
@@ -148,7 +148,7 @@ export const UserNoticeAndAdminBar: React.FC<UserNoticeAndAdminBarProps> = ({
               <button
                 type="button"
                 onClick={() => openNoticeBoard(latestNotice?.id)}
-                className="px-3 py-1.5 rounded-lg bg-[#0B162C] hover:bg-[#162849] text-white text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap shrink-0"
+                className="px-3 py-1.5 rounded-lg bg-[#0B162C] dark:bg-blue-600 hover:bg-[#162849] dark:hover:bg-blue-500 text-white text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
               >
                 বিস্তারিত ({notices.length})
                 <ChevronRight className="w-3 h-3" aria-hidden="true" />
@@ -166,7 +166,7 @@ export const UserNoticeAndAdminBar: React.FC<UserNoticeAndAdminBarProps> = ({
           aria-labelledby="user-notice-modal-title"
           className="no-print fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-[2px] flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-2xl bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+          <div className="w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
             <div className="px-6 py-4 bg-[#0B162C] text-white flex items-center justify-between gap-4 shrink-0">
               <div className="flex items-center gap-2.5">
                 <Megaphone className="w-5 h-5 text-[#E8C87A]" aria-hidden="true" />
@@ -189,7 +189,7 @@ export const UserNoticeAndAdminBar: React.FC<UserNoticeAndAdminBarProps> = ({
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50">
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50 dark:bg-slate-950">
               {notices.map((notice) => {
                 const isSelected = selectedNotice?.id === notice.id;
                 const safeLink =
@@ -200,8 +200,10 @@ export const UserNoticeAndAdminBar: React.FC<UserNoticeAndAdminBarProps> = ({
                 return (
                   <article
                     key={notice.id}
-                    className={`rounded-xl border bg-white p-5 space-y-3 transition-colors ${
-                      isSelected ? 'border-[#1E3A8A] ring-1 ring-[#1E3A8A]/20' : 'border-slate-200'
+                    className={`rounded-xl border bg-white dark:bg-slate-900 p-5 space-y-3 transition-colors ${
+                      isSelected
+                        ? 'border-[#1E3A8A] dark:border-blue-500 ring-1 ring-[#1E3A8A]/20'
+                        : 'border-slate-200 dark:border-slate-800'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
@@ -210,21 +212,21 @@ export const UserNoticeAndAdminBar: React.FC<UserNoticeAndAdminBarProps> = ({
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                               notice.priority === 'important'
-                                ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                                : 'bg-blue-50 text-[#1E3A8A] border border-blue-200'
+                                ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800'
+                                : 'bg-blue-50 dark:bg-blue-950/60 text-[#1E3A8A] dark:text-blue-300 border border-blue-200 dark:border-blue-800'
                             }`}
                           >
                             {notice.priority === 'important' ? 'জরুরি নোটিশ' : 'সাধারণ নোটিশ'}
                           </span>
-                          <span className="text-[11px] text-slate-500">
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
                             {formatNoticeDate(notice.createdAt)}
                           </span>
                         </div>
-                        <h3 className="text-sm font-bold text-[#0B162C]">{notice.title}</h3>
+                        <h3 className="text-sm font-bold text-[#0B162C] dark:text-white">{notice.title}</h3>
                       </div>
                     </div>
 
-                    <p className="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed">
+                    <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
                       {notice.body}
                     </p>
 

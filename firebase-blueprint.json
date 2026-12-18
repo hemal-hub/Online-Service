@@ -492,6 +492,180 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PosInvoice": {
+      "title": "PosInvoice",
+      "description": "POS sales invoice stored under a tenant user's account.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNo": { "type": "string", "maxLength": 60 },
+        "date": { "type": "string", "maxLength": 30 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 25 },
+        "customerAddress": { "type": "string", "maxLength": 250 },
+        "paymentMethod": { "type": "string", "maxLength": 40 },
+        "items": { "type": "array", "maxItems": 60 },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "taxPercent": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "grandTotal": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "dueAmount": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["paid", "partial", "due"] },
+        "note": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "ownerId", "invoiceNo", "date", "customerName", "customerPhone",
+        "customerAddress", "paymentMethod", "items", "subtotal", "discount",
+        "taxPercent", "taxAmount", "grandTotal", "paidAmount", "dueAmount",
+        "paymentStatus", "note", "createdAt", "updatedAt"
+      ]
+    },
+    "CustomerRecord": {
+      "title": "CustomerRecord",
+      "description": "Shop customer profile and contact directory entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "shopOrOrg": { "type": "string", "maxLength": 120 },
+        "mobile": { "type": "string", "maxLength": 25 },
+        "email": { "type": "string", "maxLength": 150 },
+        "address": { "type": "string", "maxLength": 250 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "shopOrOrg", "mobile", "email", "address", "notes", "createdAt", "updatedAt"]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Product and stock record for a shop account.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sku": { "type": "string", "maxLength": 40 },
+        "name": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 60 },
+        "unit": { "type": "string", "maxLength": 30 },
+        "purchasePrice": { "type": "number" },
+        "sellingPrice": { "type": "number" },
+        "stockQty": { "type": "number" },
+        "minStockAlert": { "type": "number" },
+        "transactions": { "type": "array", "maxItems": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "ownerId", "sku", "name", "category", "unit",
+        "purchasePrice", "sellingPrice", "stockQty", "minStockAlert",
+        "transactions", "createdAt", "updatedAt"
+      ]
+    },
+    "ExpenseRecord": {
+      "title": "ExpenseRecord",
+      "description": "Shop operating expense entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 30 },
+        "category": { "type": "string", "maxLength": 60 },
+        "title": { "type": "string", "maxLength": 120 },
+        "amount": { "type": "number" },
+        "note": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "date", "category", "title", "amount", "note", "createdAt"]
+    },
+    "PrintScanOrder": {
+      "title": "PrintScanOrder",
+      "description": "Walk-in print, photocopy, scan, or lamination order record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNo": { "type": "string", "maxLength": 60 },
+        "date": { "type": "string", "maxLength": 30 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 25 },
+        "serviceType": { "type": "string", "maxLength": 60 },
+        "pageCount": { "type": "number" },
+        "colorMode": { "type": "string", "enum": ["B&W", "Color"] },
+        "totalFee": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "dueAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "processing", "ready", "delivered"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "ownerId", "orderNo", "date", "customerName", "customerPhone",
+        "serviceType", "pageCount", "colorMode", "totalFee", "paidAmount",
+        "dueAmount", "status", "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "StaffMemberRecord": {
+      "title": "StaffMemberRecord",
+      "description": "Staff account & role permissions record managed in Admin panel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 150 },
+        "mobile": { "type": "string", "maxLength": 25 },
+        "role": { "type": "string", "enum": ["owner_admin", "manager", "operator", "accountant"] },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "permissions": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "email", "mobile", "role", "status", "permissions", "createdAt", "updatedAt"]
+    },
+    "ActivityLogEntry": {
+      "title": "ActivityLogEntry",
+      "description": "Audit activity log entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "maxLength": 100 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "action": { "type": "string", "maxLength": 100 },
+        "target": { "type": "string", "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "actorName", "actorRole", "action", "target", "details", "createdAt"]
+    },
+    "SystemSettingsConfig": {
+      "title": "SystemSettingsConfig",
+      "description": "Global platform configuration editable by Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "enum": ["system"] },
+        "platformName": { "type": "string", "maxLength": 100 },
+        "currencySymbol": { "type": "string", "maxLength": 8 },
+        "defaultTaxPercent": { "type": "number" },
+        "invoicePrefix": { "type": "string", "maxLength": 12 },
+        "defaultLowStockAlert": { "type": "number" },
+        "enableDarkModeToggle": { "type": "boolean" },
+        "maintenanceBanner": { "type": "string", "maxLength": 250 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "platformName", "currencySymbol", "defaultTaxPercent", "invoicePrefix",
+        "defaultLowStockAlert", "enableDarkModeToggle", "maintenanceBanner", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -507,9 +681,37 @@
       "schema": { "$ref": "#/entities/UserVoucherRecord" },
       "description": "Per-user saved voucher records guarded by parent account active status."
     },
+    "/users/{userId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/PosInvoice" },
+      "description": "Per-user POS invoices guarded by parent account active status."
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/CustomerRecord" },
+      "description": "Per-user customer profiles guarded by parent account active status."
+    },
+    "/users/{userId}/inventory/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Per-user product inventory guarded by parent account active status."
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/ExpenseRecord" },
+      "description": "Per-user expense records guarded by parent account active status."
+    },
+    "/users/{userId}/printOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/PrintScanOrder" },
+      "description": "Per-user print & scan order queue guarded by parent account active status."
+    },
     "/settings/{settingId}": {
       "schema": { "$ref": "#/entities/SiteBannerConfig" },
-      "description": "Settings documents (/settings/banner and /settings/adminProfile), writable only by Admin."
+      "description": "Settings documents (/settings/banner, /settings/adminProfile, /settings/system), writable only by Admin."
+    },
+    "/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMemberRecord" },
+      "description": "Admin-managed staff accounts & role-based permissions."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLogEntry" },
+      "description": "Audit activity logs readable by Admin and append-only by signed-in actors."
     },
     "/notices/{noticeId}": {
       "schema": { "$ref": "#/entities/NoticeRecord" },

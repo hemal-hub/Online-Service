@@ -210,6 +210,193 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidSystemSettingsConfig(data) {
+      return data.keys().hasAll([
+          'id', 'platformName', 'currencySymbol', 'defaultTaxPercent',
+          'invoicePrefix', 'defaultLowStockAlert', 'enableDarkModeToggle',
+          'maintenanceBanner', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'platformName', 'currencySymbol', 'defaultTaxPercent',
+          'invoicePrefix', 'defaultLowStockAlert', 'enableDarkModeToggle',
+          'maintenanceBanner', 'updatedAt'
+        ])
+        && data.id is string && data.id == 'system'
+        && data.platformName is string && data.platformName.size() >= 1 && data.platformName.size() <= 100
+        && data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 8
+        && data.defaultTaxPercent is number && data.defaultTaxPercent >= 0 && data.defaultTaxPercent <= 100
+        && data.invoicePrefix is string && data.invoicePrefix.size() >= 1 && data.invoicePrefix.size() <= 12
+        && data.defaultLowStockAlert is number && data.defaultLowStockAlert >= 0 && data.defaultLowStockAlert <= 100000
+        && data.enableDarkModeToggle is bool
+        && data.maintenanceBanner is string && data.maintenanceBanner.size() <= 250
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPosInvoice(data, userId, invoiceId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'invoiceNo', 'date', 'customerName', 'customerPhone',
+          'customerAddress', 'paymentMethod', 'items', 'subtotal', 'discount',
+          'taxPercent', 'taxAmount', 'grandTotal', 'paidAmount', 'dueAmount',
+          'paymentStatus', 'note', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'invoiceNo', 'date', 'customerId', 'customerName', 'customerPhone',
+          'customerAddress', 'paymentMethod', 'items', 'subtotal', 'discount',
+          'taxPercent', 'taxAmount', 'grandTotal', 'paidAmount', 'dueAmount',
+          'paymentStatus', 'note', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == invoiceId
+        && isValidId(data.ownerId) && data.ownerId == userId
+        && data.invoiceNo is string && data.invoiceNo.size() >= 1 && data.invoiceNo.size() <= 60
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 30
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && data.customerPhone is string && data.customerPhone.size() <= 25
+        && data.customerAddress is string && data.customerAddress.size() <= 250
+        && data.paymentMethod is string && data.paymentMethod.size() <= 40
+        && data.items is list && data.items.size() <= 60
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 100000000
+        && data.discount is number && data.discount >= 0 && data.discount <= data.subtotal
+        && data.taxPercent is number && data.taxPercent >= 0 && data.taxPercent <= 100
+        && data.taxAmount is number && data.taxAmount >= 0 && data.taxAmount <= 100000000
+        && data.grandTotal is number && data.grandTotal >= 0 && data.grandTotal <= 100000000
+        && data.paidAmount is number && data.paidAmount >= 0 && data.paidAmount <= data.grandTotal
+        && data.dueAmount is number && data.dueAmount >= 0 && data.dueAmount <= data.grandTotal
+        && data.paymentStatus is string && data.paymentStatus in ['paid', 'partial', 'due']
+        && data.note is string && data.note.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomerRecord(data, userId, customerId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'shopOrOrg', 'mobile', 'email',
+          'address', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'shopOrOrg', 'mobile', 'email',
+          'address', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == customerId
+        && isValidId(data.ownerId) && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.shopOrOrg is string && data.shopOrOrg.size() <= 120
+        && data.mobile is string && data.mobile.size() <= 25
+        && data.email is string && data.email.size() <= 150
+        && data.address is string && data.address.size() <= 250
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInventoryItem(data, userId, itemId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'sku', 'name', 'category', 'unit',
+          'purchasePrice', 'sellingPrice', 'stockQty', 'minStockAlert',
+          'transactions', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'sku', 'name', 'category', 'unit',
+          'purchasePrice', 'sellingPrice', 'stockQty', 'minStockAlert',
+          'transactions', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == itemId
+        && isValidId(data.ownerId) && data.ownerId == userId
+        && data.sku is string && data.sku.size() <= 40
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30
+        && data.purchasePrice is number && data.purchasePrice >= 0 && data.purchasePrice <= 100000000
+        && data.sellingPrice is number && data.sellingPrice >= 0 && data.sellingPrice <= 100000000
+        && data.stockQty is number && data.stockQty >= 0 && data.stockQty <= 100000000
+        && data.minStockAlert is number && data.minStockAlert >= 0 && data.minStockAlert <= 1000000
+        && data.transactions is list && data.transactions.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExpenseRecord(data, userId, expenseId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'date', 'category', 'title', 'amount', 'note', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'date', 'category', 'title', 'amount', 'note', 'createdAt'
+        ])
+        && isValidId(data.id) && data.id == expenseId
+        && isValidId(data.ownerId) && data.ownerId == userId
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 30
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.amount is number && data.amount > 0 && data.amount <= 100000000
+        && data.note is string && data.note.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPrintScanOrder(data, userId, orderId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'orderNo', 'date', 'customerName', 'customerPhone',
+          'serviceType', 'pageCount', 'colorMode', 'totalFee', 'paidAmount',
+          'dueAmount', 'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'orderNo', 'date', 'customerName', 'customerPhone',
+          'serviceType', 'pageCount', 'colorMode', 'totalFee', 'paidAmount',
+          'dueAmount', 'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == orderId
+        && isValidId(data.ownerId) && data.ownerId == userId
+        && data.orderNo is string && data.orderNo.size() >= 1 && data.orderNo.size() <= 60
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 30
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && data.customerPhone is string && data.customerPhone.size() <= 25
+        && data.serviceType is string && data.serviceType.size() >= 1 && data.serviceType.size() <= 60
+        && data.pageCount is number && data.pageCount >= 1 && data.pageCount <= 100000
+        && data.colorMode is string && data.colorMode in ['B&W', 'Color']
+        && data.totalFee is number && data.totalFee >= 0 && data.totalFee <= 100000000
+        && data.paidAmount is number && data.paidAmount >= 0 && data.paidAmount <= data.totalFee
+        && data.dueAmount is number && data.dueAmount >= 0 && data.dueAmount <= data.totalFee
+        && data.status is string && data.status in ['pending', 'processing', 'ready', 'delivered']
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffMember(data, staffId) {
+      return data.keys().hasAll([
+          'id', 'name', 'email', 'mobile', 'role', 'status',
+          'permissions', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'email', 'mobile', 'role', 'status',
+          'permissions', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == staffId
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 150
+        && data.mobile is string && data.mobile.size() <= 25
+        && data.role is string && data.role in ['owner_admin', 'manager', 'operator', 'accountant']
+        && data.status is string && data.status in ['active', 'inactive']
+        && data.permissions is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data, logId) {
+      return data.keys().hasAll([
+          'id', 'actorUid', 'actorName', 'actorRole', 'action', 'target', 'details', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'actorUid', 'actorName', 'actorRole', 'action', 'target', 'details', 'createdAt'
+        ])
+        && isValidId(data.id) && data.id == logId
+        && isValidId(data.actorUid)
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 100
+        && data.actorRole is string && data.actorRole.size() >= 1 && data.actorRole.size() <= 40
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 100
+        && data.target is string && data.target.size() <= 120
+        && data.details is string && data.details.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
     // ---------- Collection: /admins/{adminId} ----------
     match /admins/{adminId} {
       allow get: if isSignedIn() && isValidId(adminId) && (isOwner(adminId) || isAdmin());
@@ -221,7 +408,7 @@ service cloud.firestore {
     match /settings/{settingId} {
       allow get: if isValidId(settingId) && (
         settingId == 'banner' ||
-        (settingId == 'adminProfile' && isSignedIn()) ||
+        ((settingId == 'adminProfile' || settingId == 'system') && isSignedIn()) ||
         isAdmin()
       );
       allow list: if isAdmin();
@@ -231,7 +418,8 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           (settingId == 'banner' && isValidBannerConfig(incoming())) ||
-          (settingId == 'adminProfile' && isValidAdminProfileConfig(incoming()))
+          (settingId == 'adminProfile' && isValidAdminProfileConfig(incoming())) ||
+          (settingId == 'system' && isValidSystemSettingsConfig(incoming()))
         );
 
       allow update: if isAdmin()
@@ -253,10 +441,51 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'displayName', 'designation', 'photoUrl', 'updatedAt'
             ])
+          ) ||
+          (
+            settingId == 'system'
+            && isValidSystemSettingsConfig(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'platformName', 'currencySymbol', 'defaultTaxPercent', 'invoicePrefix',
+              'defaultLowStockAlert', 'enableDarkModeToggle', 'maintenanceBanner', 'updatedAt'
+            ])
           )
         );
 
       allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    // ---------- Collection: /staff/{staffId} (Admin & Staff RBAC) ----------
+    match /staff/{staffId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(staffId)
+        && isValidStaffMember(incoming(), staffId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(staffId)
+        && isValidStaffMember(incoming(), staffId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'email', 'mobile', 'role', 'status', 'permissions', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(staffId);
+    }
+
+    // ---------- Collection: /activityLogs/{logId} (Audit Trail) ----------
+    match /activityLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(logId)
+        && isValidActivityLog(incoming(), logId)
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && (isAdmin() || isVerifiedUser());
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(logId);
     }
 
     // ---------- Collection: /notices/{noticeId} (Global Admin Notices) ----------
@@ -485,6 +714,200 @@ service cloud.firestore {
         allow delete: if isSignedIn()
           && isValidId(userId)
           && isValidId(voucherId)
+          && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
+      }
+
+      // ---------- Subcollection: /users/{userId}/invoices/{invoiceId} ----------
+      match /invoices/{invoiceId} {
+        function parentUserIsActive() {
+          return exists(/databases/$(database)/documents/users/$(userId)) &&
+            get(/databases/$(database)/documents/users/$(userId)).data.status == 'active';
+        }
+
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(invoiceId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (
+          (isOwner(userId) && resource.data.ownerId == request.auth.uid) ||
+          isAdmin()
+        );
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(invoiceId)
+          && isValidPosInvoice(incoming(), userId, invoiceId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
+
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(invoiceId)
+          && isValidPosInvoice(incoming(), userId, invoiceId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'invoiceNo', 'date', 'customerId', 'customerName', 'customerPhone',
+            'customerAddress', 'paymentMethod', 'items', 'subtotal', 'discount',
+            'taxPercent', 'taxAmount', 'grandTotal', 'paidAmount', 'dueAmount',
+            'paymentStatus', 'note', 'updatedAt'
+          ])
+          && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
+
+        allow delete: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(invoiceId)
+          && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
+      }
+
+      // ---------- Subcollection: /users/{userId}/customers/{customerId} ----------
+      match /customers/{customerId} {
+        function parentUserIsActive() {
+          return exists(/databases/$(database)/documents/users/$(userId)) &&
+            get(/databases/$(database)/documents/users/$(userId)).data.status == 'active';
+        }
+
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(customerId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (
+          (isOwner(userId) && resource.data.ownerId == request.auth.uid) ||
+          isAdmin()
+        );
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(customerId)
+          && isValidCustomerRecord(incoming(), userId, customerId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
+
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(customerId)
+          && isValidCustomerRecord(incoming(), userId, customerId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'shopOrOrg', 'mobile', 'email', 'address', 'notes', 'updatedAt'
+          ])
+          && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
+
+        allow delete: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(customerId)
+          && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
+      }
+
+      // ---------- Subcollection: /users/{userId}/inventory/{itemId} ----------
+      match /inventory/{itemId} {
+        function parentUserIsActive() {
+          return exists(/databases/$(database)/documents/users/$(userId)) &&
+            get(/databases/$(database)/documents/users/$(userId)).data.status == 'active';
+        }
+
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(itemId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (
+          (isOwner(userId) && resource.data.ownerId == request.auth.uid) ||
+          isAdmin()
+        );
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidInventoryItem(incoming(), userId, itemId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
+
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidInventoryItem(incoming(), userId, itemId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'sku', 'name', 'category', 'unit', 'purchasePrice',
+            'sellingPrice', 'stockQty', 'minStockAlert', 'transactions', 'updatedAt'
+          ])
+          && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
+
+        allow delete: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(itemId)
+          && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
+      }
+
+      // ---------- Subcollection: /users/{userId}/expenses/{expenseId} ----------
+      match /expenses/{expenseId} {
+        function parentUserIsActive() {
+          return exists(/databases/$(database)/documents/users/$(userId)) &&
+            get(/databases/$(database)/documents/users/$(userId)).data.status == 'active';
+        }
+
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(expenseId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (
+          (isOwner(userId) && resource.data.ownerId == request.auth.uid) ||
+          isAdmin()
+        );
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(expenseId)
+          && isValidExpenseRecord(incoming(), userId, expenseId)
+          && incoming().createdAt == request.time
+          && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
+
+        allow update: if false;
+
+        allow delete: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(expenseId)
+          && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
+      }
+
+      // ---------- Subcollection: /users/{userId}/printOrders/{orderId} ----------
+      match /printOrders/{orderId} {
+        function parentUserIsActive() {
+          return exists(/databases/$(database)/documents/users/$(userId)) &&
+            get(/databases/$(database)/documents/users/$(userId)).data.status == 'active';
+        }
+
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(orderId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (
+          (isOwner(userId) && resource.data.ownerId == request.auth.uid) ||
+          isAdmin()
+        );
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(orderId)
+          && isValidPrintScanOrder(incoming(), userId, orderId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
+
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(orderId)
+          && isValidPrintScanOrder(incoming(), userId, orderId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'orderNo', 'date', 'customerName', 'customerPhone', 'serviceType',
+            'pageCount', 'colorMode', 'totalFee', 'paidAmount', 'dueAmount',
+            'status', 'notes', 'updatedAt'
+          ])
+          && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
+
+        allow delete: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(orderId)
           && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
       }
     }

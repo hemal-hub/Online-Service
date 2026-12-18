@@ -101,6 +101,29 @@ import {
   loadUserDateMakerConfig,
   persistUserDateMakerConfig,
 } from './dateMakerLogic';
+import {
+  adjustInventoryStockItem,
+  applyInventorySaleDeductions,
+  buildCsvContent,
+  computeBusinessDashboardMetrics,
+  computeBusinessReport,
+  computeInvoiceTotals,
+  convertDigitsToBengali,
+  convertDigitsToEnglish,
+  createDefaultSystemSettings,
+  createSeedStaffMembers,
+  generateNextInvoiceNumber,
+  generateNextOrderNumber,
+  mergeCustomersWithOrderHistory,
+  normalizeDocumentWhitespace,
+  toTitleCaseEnglish,
+  validateCustomerInput,
+  validateExpenseInput,
+  validateInventoryInput,
+  validatePosInvoiceInput,
+  validateStaffInput,
+} from './businessLogic';
+import { parsePageRangeExpression } from './pdfTools';
 
 test('computePremiumVoucherTotals calculates subtotal, clamped discount, and grand total', () => {
   const res = computePremiumVoucherTotals(
@@ -789,4 +812,176 @@ test('adminProfile, global notices, and admin-to-any-user chat contacts work cle
   assert.equal(filterAdminChatContacts(contacts, 'rahim').length, 1);
   assert.equal(filterAdminChatContacts(contacts, 'karim@test.com').length, 1);
 });
+
+test('businessLogic handles POS invoice numbering, tax/discount totals, and inventory deduction', () => {
+  const nextInv = generateNextInvoiceNumber(
+    [{ invoiceNo: 'INV-20261218-0001' }, { invoiceNo: 'INV-20261218-0004' }],
+    'INV',
+    '2026-12-18'
+  );
+  assert.equal(nextInv, 'INV-20261218-0005');
+
+  const nextOrd = generateNextOrderNumber([{ orderNo: 'ORD-261218-002' }], '2026-12-18');
+  assert.equal(nextOrd, 'ORD-261218-003');
+
+  const totals = computeInvoiceTotals(
+    [
+      { qty: 2, unitPrice: 150 },
+      { qty: 1, unitPrice: 100 },
+    ],
+    50, // discount
+    10, // 10% tax on 350 = 35 -> grandTotal 385
+    200 // paid
+  );
+  assert.equal(totals.subtotal, 400);
+  assert.equal(totals.discount, 50);
+  assert.equal(totals.taxAmount, 35);
+  assert.equal(totals.grandTotal, 385);
+  assert.equal(totals.paidAmount, 200);
+  assert.equal(totals.dueAmount, 185);
+  assert.equal(totals.paymentStatus, 'partial');
+
+  assert.ok(validatePosInvoiceInput({ customerName: ' ', items: [] }) !== null);
+  assert.equal(
+    validatePosInvoiceInput({
+      customerName: 'সজীব আহমেদ',
+      items: [{ id: '1', name: 'সিভি প্রিন্ট', qty: 1, unitPrice: 100, total: 100 }],
+    }),
+    null
+  );
+
+  // Inventory stock deduction & purchase adjustment
+  const stockItem = {
+    id: 'stk-1',
+    ownerId: 'u1',
+    sku: 'A4-PAPER',
+    name: 'A4 রিম কাগজ',
+    category: 'কাগজ ও প্রিন্টিং' as const,
+    unit: 'রিম',
+    purchasePrice: 380,
+    sellingPrice: 450,
+    stockQty: 20,
+    minStockAlert: 5,
+    transactions: [],
+    createdAt: '2026-12-01T00:00:00.000Z',
+  };
+  const afterSale = applyInventorySaleDeductions(
+    [stockItem],
+    [{ id: '1', inventoryId: 'stk-1', name: 'A4 রিম কাগজ', qty: 4, unitPrice: 450, total: 1800 }],
+    nextInv,
+    '2026-12-18'
+  );
+  assert.equal(afterSale[0].stockQty, 16);
+  assert.equal(afterSale[0].transactions[0].qtyDelta, -4);
+
+  const afterPurchase = adjustInventoryStockItem(afterSale[0], 'purchase', 10, 'নতুন লট', '2026-12-18');
+  assert.equal(afterPurchase.stockQty, 26);
+  assert.equal(afterPurchase.transactions[0].qtyDelta, 10);
+});
+
+test('businessLogic computes merged customer history, dashboard KPIs, P&L reports, and text/CSV utilities', () => {
+  const vouchers = [
+    {
+      id: 'v1',
+      voucherNo: 'V-101',
+      date: '2026-12-18',
+      customerName: 'আরিফুল ইসলাম',
+      customerPhone: '01711000111',
+      customerAddress: 'ঢাকা',
+      paymentMethod: 'নগদ (Cash)' as const,
+      items: [{ id: '1', name: 'সিভি প্রিন্ট', qty: 1, unitPrice: 100, total: 100 }],
+      subtotal: 100,
+      discount: 0,
+      grandTotal: 100,
+      paidAmount: 60,
+      dueAmount: 40,
+      note: '',
+      layoutMode: 'single' as const,
+      theme: 'executive' as const,
+      createdAt: '2026-12-18T08:00:00.000Z',
+    },
+  ];
+  const invoices = [
+    {
+      id: 'inv1',
+      ownerId: 'u1',
+      invoiceNo: 'INV-20261218-0001',
+      date: '2026-12-18',
+      customerName: 'আরিফুল ইসলাম',
+      customerPhone: '01711000111',
+      customerAddress: 'ঢাকা',
+      paymentMethod: 'নগদ (Cash)' as const,
+      items: [{ id: '1', name: 'ল্যামিনেশন', qty: 2, unitPrice: 50, total: 100 }],
+      subtotal: 100,
+      discount: 0,
+      taxPercent: 0,
+      taxAmount: 0,
+      grandTotal: 100,
+      paidAmount: 100,
+      dueAmount: 0,
+      paymentStatus: 'paid' as const,
+      note: '',
+      createdAt: '2026-12-18T09:00:00.000Z',
+    },
+  ];
+  const expenses = [
+    {
+      id: 'e1',
+      ownerId: 'u1',
+      date: '2026-12-18',
+      category: 'বিদ্যুৎ ও ইন্টারনেট' as const,
+      title: 'ইন্টারনেট বিল',
+      amount: 50,
+      note: '',
+      createdAt: '2026-12-18T10:00:00.000Z',
+    },
+  ];
+
+  const mergedCustomers = mergeCustomersWithOrderHistory([], vouchers, invoices, []);
+  assert.equal(mergedCustomers.length, 1);
+  assert.equal(mergedCustomers[0].totalOrders, 2);
+  assert.equal(mergedCustomers[0].totalSpend, 200);
+  assert.equal(mergedCustomers[0].totalDue, 40);
+
+  const metrics = computeBusinessDashboardMetrics(
+    vouchers,
+    invoices,
+    [],
+    [],
+    expenses,
+    [],
+    '2026-12-18'
+  );
+  assert.equal(metrics.todaySales, 200);
+  assert.equal(metrics.todayExpenses, 50);
+  assert.equal(metrics.monthlyProfit, 150);
+  assert.equal(metrics.totalDueOutstanding, 40);
+  assert.equal(metrics.chart7Days.length, 7);
+  assert.equal(metrics.chart6Months.length, 6);
+
+  const report = computeBusinessReport(vouchers, invoices, expenses, [], 'daily', '2026-12-18');
+  assert.equal(report.totalRevenue, 200);
+  assert.equal(report.totalExpenses, 50);
+  assert.equal(report.netProfit, 150);
+
+  // Formatters & CSV & Page range parser
+  assert.equal(convertDigitsToBengali('2026-12-18'), '২০২৬-১২-১৮');
+  assert.equal(convertDigitsToEnglish('২০২৬-১২-১৮'), '2026-12-18');
+  assert.equal(normalizeDocumentWhitespace('  hello   world \n\n\n line2  '), 'hello world\n\nline2');
+  assert.equal(toTitleCaseEnglish('hemal online SERVICE'), 'Hemal Online Service');
+
+  const csv = buildCsvContent(['Name', 'Note'], [['হিমেল', '100, "BD"']]);
+  assert.equal(csv.startsWith('\uFEFFName,Note'), true);
+  assert.equal(csv.includes('"100, ""BD"""'), true);
+
+  assert.deepEqual(parsePageRangeExpression('1, 3-5, 2, 99', 6), [0, 1, 2, 3, 4]);
+  assert.equal(createSeedStaffMembers()[0].role, 'owner_admin');
+  assert.equal(createDefaultSystemSettings().invoicePrefix, 'INV');
+
+  assert.ok(validateCustomerInput({ name: 'A', mobile: '017' }) !== null);
+  assert.ok(validateInventoryInput({ name: 'A', sellingPrice: -1, stockQty: 0 }) !== null);
+  assert.ok(validateExpenseInput({ title: '', amount: 0 }) !== null);
+  assert.ok(validateStaffInput({ name: 'A', email: 'bad', mobile: '1' }) !== null);
+});
+
 

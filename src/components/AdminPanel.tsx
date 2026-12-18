@@ -34,6 +34,12 @@ import { AdminDateMakerSheet } from './AdminDateMakerSheet';
 import { AdminNoticeManager } from './AdminNoticeManager';
 import { AdminProfileSettings } from './AdminProfileSettings';
 import {
+  AdminActivityLogsView,
+  AdminStaffManager,
+  AdminSystemSettingsView,
+} from './AdminStaffAndSettings';
+import {
+  Activity,
   ArrowLeft,
   Ban,
   CalendarDays,
@@ -51,6 +57,8 @@ import {
   Printer,
   RefreshCw,
   Search,
+  Settings,
+  Shield,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -93,7 +101,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   // Active Admin Section & Users Directory State
   const [adminSection, setAdminSection] = useState<
-    'users' | 'chat' | 'notices' | 'prompts' | 'banner' | 'date-maker' | 'profile'
+    | 'users'
+    | 'chat'
+    | 'notices'
+    | 'prompts'
+    | 'banner'
+    | 'date-maker'
+    | 'profile'
+    | 'staff'
+    | 'logs'
+    | 'settings'
   >('users');
   const [adminProfile, setAdminProfile] = useState<AdminProfileConfig>(() =>
     createDefaultAdminProfile()
@@ -594,10 +611,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   /* ---------- Authenticated Admin Control Center (/admin) ---------- */
   return (
     <>
-    <div className="no-print min-h-screen bg-[#F8FAFC] flex flex-col lg:flex-row">
+    <div className="no-print min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col lg:flex-row">
       {/* Left Fixed Admin Sidebar */}
-      <aside className="w-full lg:w-[252px] shrink-0 bg-[#0B162C] text-white flex flex-col justify-between">
-        <div>
+      <aside className="w-full lg:w-[252px] shrink-0 lg:h-screen lg:sticky lg:top-0 bg-[#0B162C] text-white flex flex-col justify-between">
+        <div className="min-h-0 flex-1 flex flex-col">
           <div className="px-5 py-4 border-b border-white/10 space-y-3">
             <div>
               <div className="text-base font-extrabold tracking-tight text-white">
@@ -637,7 +654,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </button>
           </div>
 
-          <nav aria-label="অ্যাডমিন মেনু" className="p-3 space-y-1">
+          <nav aria-label="অ্যাডমিন মেনু" className="p-3 space-y-1 flex-1 overflow-y-auto no-scrollbar">
             <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
               ইউজার ম্যানেজমেন্ট
             </div>
@@ -775,6 +792,55 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 Date Maker
               </span>
             </button>
+
+            <div className="pt-4 pb-1 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              স্টাফ ও সিস্টেম কন্ট্রোল
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setAdminSection('staff')}
+              className={`w-full px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors ${
+                adminSection === 'staff'
+                  ? 'bg-[#1E3A8A] text-white'
+                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <Shield className="w-3.5 h-3.5" />
+                স্টাফ ও রোলস (Staff)
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAdminSection('logs')}
+              className={`w-full px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors ${
+                adminSection === 'logs'
+                  ? 'bg-[#1E3A8A] text-white'
+                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <Activity className="w-3.5 h-3.5" />
+                অ্যাক্টিভিটি লগস
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAdminSection('settings')}
+              className={`w-full px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors ${
+                adminSection === 'settings'
+                  ? 'bg-[#1E3A8A] text-white'
+                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <Settings className="w-3.5 h-3.5" />
+                সিস্টেম সেটিংস
+              </span>
+            </button>
           </nav>
         </div>
 
@@ -819,7 +885,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         ? 'Date Maker (MFG / Exp)'
                         : adminSection === 'profile'
                           ? 'অ্যাডমিন পরিচিতি ও ছবি সেটিংস'
-                          : 'ওয়েবসাইট ব্যানার সেটিংস'}
+                          : adminSection === 'staff'
+                            ? 'স্টাফ ও রোল-ভিত্তিক পারমিশন'
+                            : adminSection === 'logs'
+                              ? 'সিস্টেম অ্যাক্টিভিটি লগস'
+                              : adminSection === 'settings'
+                                ? 'সিস্টেম ও বিলিং সেটিংস'
+                                : 'ওয়েবসাইট ব্যানার সেটিংস'}
             </span>
           </div>
 
@@ -886,6 +958,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               onPrint={handlePrintDateMaker}
               onDownloadPrintFile={handleDownloadDateMakerPrintFile}
             />
+          ) : adminSection === 'staff' ? (
+            <AdminStaffManager
+              adminUid={fbUser?.uid || 'admin'}
+              adminName={adminProfile.displayName}
+              onNotice={showToast}
+            />
+          ) : adminSection === 'logs' ? (
+            <AdminActivityLogsView />
+          ) : adminSection === 'settings' ? (
+            <AdminSystemSettingsView
+              adminUid={fbUser?.uid || 'admin'}
+              adminName={adminProfile.displayName}
+              onNotice={showToast}
+            />
           ) : (
             <>
               {/* 4-Metric Hairline KPI Bar */}
@@ -938,7 +1024,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="নাম, দোকান, মোবাইল, ইমেইল বা ঠিকানা দিয়ে খুঁজুন..."
-                className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                className="w-full bg-white text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs focus:outline-none focus:border-[#1E3A8A]"
               />
             </div>
           </div>

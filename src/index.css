@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
@@ -12,6 +13,19 @@
     background-color: #f8fafc;
     color: #0f172a;
   }
+
+  .dark body {
+    background-color: #020617;
+    color: #f1f5f9;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 .font-cv-serif {

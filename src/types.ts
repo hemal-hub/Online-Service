@@ -1,4 +1,10 @@
 export type ActiveWorkspace =
+  | 'dashboard'
+  | 'pos'
+  | 'customers'
+  | 'inventory'
+  | 'digital-tools'
+  | 'reports'
   | 'voucher'
   | 'cv-1page'
   | 'cv-2page'
@@ -7,6 +13,8 @@ export type ActiveWorkspace =
   | 'prompts'
   | 'chat-admin'
   | 'archive';
+
+export type ThemeMode = 'light' | 'dark';
 
 export type ChatSenderRole = 'user' | 'admin';
 export type NoticePriority = 'normal' | 'important';
@@ -102,7 +110,7 @@ export interface UserAccountProfile {
 
 export type VoucherLayoutMode = 'dual' | 'single';
 export type VoucherTheme = 'executive' | 'classic' | 'minimal';
-export type PaymentMethod = 'নগদ (Cash)' | 'বিকাশ (bKash)' | 'নগদ (Nagad)' | 'রকেট (Rocket)' | 'ব্যাংক (Bank)';
+export type PaymentMethod = 'নগদ (Cash)' | 'বিকাশ (bKash)' | 'নগদ (Nagad)' | 'রকেট (Rocket)' | 'ব্যাংক (Bank)' | 'বাকি (Due)';
 
 export interface VoucherItem {
   id: string;
@@ -445,3 +453,173 @@ export interface ExamRoutineData {
   controllerName: string;
   signatureDataUrl: string;
 }
+
+/* ---------- Business Expansion Modules (100% Additive) ---------- */
+
+export type InvoicePaymentStatus = 'paid' | 'partial' | 'due';
+
+export interface PosInvoiceItem {
+  id: string;
+  inventoryId?: string;
+  name: string;
+  qty: number;
+  unitPrice: number;
+  total: number;
+}
+
+export interface PosInvoice {
+  id: string;
+  ownerId: string;
+  invoiceNo: string;
+  date: string;
+  customerId?: string;
+  customerName: string;
+  customerPhone: string;
+  customerAddress: string;
+  paymentMethod: PaymentMethod;
+  items: PosInvoiceItem[];
+  subtotal: number;
+  discount: number;
+  taxPercent: number;
+  taxAmount: number;
+  grandTotal: number;
+  paidAmount: number;
+  dueAmount: number;
+  paymentStatus: InvoicePaymentStatus;
+  note: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface CustomerRecord {
+  id: string;
+  ownerId: string;
+  name: string;
+  shopOrOrg: string;
+  mobile: string;
+  email: string;
+  address: string;
+  notes: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export type InventoryCategory =
+  | 'কাগজ ও প্রিন্টিং'
+  | 'কার্ড ও লেমিনেটিং'
+  | 'স্টেশনারি'
+  | 'কম্পিউটার এক্সেসরিজ'
+  | 'ডিজিটাল সেবা'
+  | 'অন্যান্য';
+
+export interface StockTransaction {
+  id: string;
+  date: string;
+  type: 'purchase' | 'sale' | 'adjustment';
+  qtyDelta: number;
+  note: string;
+}
+
+export interface InventoryItem {
+  id: string;
+  ownerId: string;
+  sku: string;
+  name: string;
+  category: InventoryCategory;
+  unit: string;
+  purchasePrice: number;
+  sellingPrice: number;
+  stockQty: number;
+  minStockAlert: number;
+  transactions: StockTransaction[];
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export type ExpenseCategory =
+  | 'দোকান ভাড়া'
+  | 'বিদ্যুৎ ও ইন্টারনেট'
+  | 'কাগজ ও কালি ক্রয়'
+  | 'স্টাফ বেতন'
+  | 'যন্ত্রপাতি মেরামত'
+  | 'অন্যান্য খরচ';
+
+export interface ExpenseRecord {
+  id: string;
+  ownerId: string;
+  date: string;
+  category: ExpenseCategory;
+  title: string;
+  amount: number;
+  note: string;
+  createdAt: string;
+}
+
+export type PrintOrderStatus = 'pending' | 'processing' | 'ready' | 'delivered';
+export type PrintOrderServiceType = 'প্রিন্ট' | 'ফটোকপি' | 'স্ক্যান' | 'লেমিনেটিং' | 'সিভি টাইপিং' | 'অন্যান্য';
+
+export interface PrintScanOrder {
+  id: string;
+  ownerId: string;
+  orderNo: string;
+  date: string;
+  customerName: string;
+  customerPhone: string;
+  serviceType: PrintOrderServiceType;
+  pageCount: number;
+  colorMode: 'B&W' | 'Color';
+  totalFee: number;
+  paidAmount: number;
+  dueAmount: number;
+  status: PrintOrderStatus;
+  notes: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export type StaffRole = 'owner_admin' | 'manager' | 'operator' | 'accountant';
+
+export interface StaffPermissions {
+  manageUsers: boolean;
+  managePos: boolean;
+  manageInventory: boolean;
+  viewReports: boolean;
+  manageContent: boolean;
+  manageSettings: boolean;
+}
+
+export interface StaffMemberRecord {
+  id: string;
+  name: string;
+  email: string;
+  mobile: string;
+  role: StaffRole;
+  status: 'active' | 'inactive';
+  permissions: StaffPermissions;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface ActivityLogEntry {
+  id: string;
+  actorUid: string;
+  actorName: string;
+  actorRole: string;
+  action: string;
+  target: string;
+  details: string;
+  createdAt: string;
+}
+
+export interface SystemSettingsConfig {
+  id: 'system';
+  platformName: string;
+  currencySymbol: string;
+  defaultTaxPercent: number;
+  invoicePrefix: string;
+  defaultLowStockAlert: number;
+  enableDarkModeToggle: boolean;
+  maintenanceBanner: string;
+  updatedAt?: string;
+}
+

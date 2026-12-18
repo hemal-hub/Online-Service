@@ -7,17 +7,24 @@ import {
   ActiveWorkspace,
   AdmissionFormData,
   AdminProfileConfig,
+  CustomerRecord,
   CvData,
   CvPageMode,
   ExamRoutineData,
+  ExpenseRecord,
   FeeReceiptData,
   InstitutionalTab,
   InstVoucherData,
+  InventoryItem,
   NoticeItem,
   OmrSheetConfig,
+  PosInvoice,
   PremiumVoucher,
+  PrintScanOrder,
   ServicePreset,
   ShopProfile,
+  SystemSettingsConfig,
+  ThemeMode,
   UserAccountProfile,
 } from './types';
 import {
@@ -77,7 +84,14 @@ import {
 import { SplashIntro } from './components/SplashIntro';
 import { HomePage } from './components/HomePage';
 import { AdminPanel } from './components/AdminPanel';
-import { Navbar } from './components/Navbar';
+import { WorkspaceSidebar, WorkspaceTopBar } from './components/WorkspaceSidebar';
+import { BusinessDashboard } from './components/BusinessDashboard';
+import { PosInvoiceManager, createFreshPosInvoice } from './components/PosInvoiceManager';
+import { PosInvoiceSheet } from './components/PosInvoiceSheet';
+import { CustomerManager } from './components/CustomerManager';
+import { InventoryManager } from './components/InventoryManager';
+import { DigitalServiceTools } from './components/DigitalServiceTools';
+import { BusinessReportsView } from './components/BusinessReportsView';
 import { PremiumVoucherStudio } from './components/PremiumVoucherStudio';
 import { PremiumVoucherSheet } from './components/PremiumVoucherSheet';
 import { CvStudio } from './components/CvStudio';
@@ -99,6 +113,27 @@ import {
   subscribePublishedNotices,
   subscribeUserChatThread,
 } from './utils/communityService';
+import {
+  applyInventorySaleDeductions,
+  createDefaultSystemSettings,
+} from './utils/businessLogic';
+import {
+  applyThemeMode,
+  deleteCustomerForUser,
+  deleteExpenseForUser,
+  deleteInventoryItemForUser,
+  deletePosInvoiceForUser,
+  deletePrintOrderForUser,
+  fetchSystemSettings,
+  loadThemeMode,
+  loadUserBusinessBundle,
+  recordActivityLog,
+  saveCustomerForUser,
+  saveExpenseForUser,
+  saveInventoryItemForUser,
+  savePosInvoiceForUser,
+  savePrintOrderForUser,
+} from './utils/businessService';
 import { ArrowLeft, Download, Printer, ShieldCheck, X } from 'lucide-react';
 
 function createFreshVoucher(): PremiumVoucher {
@@ -176,9 +211,16 @@ export default function App() {
   );
   const [publishedNotices, setPublishedNotices] = useState<NoticeItem[]>([]);
 
+  // Theme & Shell State
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => loadThemeMode());
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
+  const [systemSettings, setSystemSettings] = useState<SystemSettingsConfig>(() =>
+    createDefaultSystemSettings()
+  );
+
   // Per-user studio state
   const activeUid = currentUser?.uid || '';
-  const [activeWorkspace, setActiveWorkspace] = useState<ActiveWorkspace>('voucher');
+  const [activeWorkspace, setActiveWorkspace] = useState<ActiveWorkspace>('dashboard');
   const [institutionalTab, setInstitutionalTab] = useState<InstitutionalTab>('admission');
   const [shop, setShop] = useState<ShopProfile>(() => ({ ...DEFAULT_SHOP_PROFILE }));
   const [presets, setPresets] = useState<ServicePreset[]>(() => [...DEFAULT_SERVICE_PRESETS]);
@@ -206,6 +248,21 @@ export default function App() {
     loadUserDateMakerConfig(activeUid)
   );
 
+  // Business Suite State (POS, Customers, Inventory, Expenses, Print Orders)
+  const [businessLoading, setBusinessLoading] = useState<boolean>(false);
+  const [posInvoices, setPosInvoices] = useState<PosInvoice[]>([]);
+  const [customers, setCustomers] = useState<CustomerRecord[]>([]);
+  const [inventory, setInventory] = useState<InventoryItem[]>([]);
+  const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
+  const [printOrders, setPrintOrders] = useState<PrintScanOrder[]>([]);
+  const [draftPosInvoice, setDraftPosInvoice] = useState<PosInvoice>(() =>
+    createFreshPosInvoice('guest', [])
+  );
+  const [draftFormattedDoc, setDraftFormattedDoc] = useState<{ title: string; body: string }>({
+    title: 'দাপ্তরিক ডকুমেন্ট',
+    body: '',
+  });
+
   const [printTarget, setPrintTarget] = useState<
     | 'voucher'
     | 'cv'
@@ -215,8 +272,28 @@ export default function App() {
     | 'omr'
     | 'exam-routine'
     | 'date-maker'
+    | 'pos-invoice'
+    | 'formatted-doc'
   >('voucher');
   const [printHelperOpen, setPrintHelperOpen] = useState<boolean>(false);
+
+  const handleToggleTheme = useCallback(() => {
+    setThemeMode((prev) => {
+      const next: ThemeMode = prev === 'dark' ? 'light' : 'dark';
+      applyThemeMode(next);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    applyThemeMode(themeMode);
+  }, [themeMode]);
+
+  useEffect(() => {
+    fetchSystemSettings()
+      .then((cfg) => setSystemSettings(cfg))
+      .catch(() => {});
+  }, [isAdminRoute]);
 
   const handleCompleteSplash = useCallback(() => {
     setShowSplash(false);
@@ -270,7 +347,7 @@ export default function App() {
       setDraftOmr(createDefaultOmrConfig());
       setDraftExamRoutine(createDefaultExamRoutine());
       setDraftDateMaker(loadUserDateMakerConfig(user.uid) || createDefaultDateMakerConfig());
-      setActiveWorkspace('voucher');
+      setActiveWorkspace('dashboard');
       setInstitutionalTab('admission');
       setPrintTarget('voucher');
       if (fromAdminInspect) {
@@ -279,6 +356,43 @@ export default function App() {
     },
     [navigateToRoute]
   );
+
+  // Load user-scoped business bundle (POS invoices, customers, inventory, expenses, print orders)
+  useEffect(() => {
+    if (!activeUid) {
+      setPosInvoices([]);
+      setCustomers([]);
+      setInventory([]);
+      setExpenses([]);
+      setPrintOrders([]);
+      return;
+    }
+    let alive = true;
+    setBusinessLoading(true);
+    loadUserBusinessBundle(activeUid)
+      .then((bundle) => {
+        if (!alive) return;
+        setPosInvoices(bundle.invoices);
+        setCustomers(bundle.customers);
+        setInventory(bundle.inventory);
+        setExpenses(bundle.expenses);
+        setPrintOrders(bundle.printOrders);
+        setDraftPosInvoice(
+          createFreshPosInvoice(
+            activeUid,
+            bundle.invoices,
+            systemSettings.invoicePrefix,
+            systemSettings.defaultTaxPercent
+          )
+        );
+      })
+      .finally(() => {
+        if (alive) setBusinessLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [activeUid, systemSettings.invoicePrefix, systemSettings.defaultTaxPercent]);
 
   // Restore Firebase-signed-in regular user on non-admin routes
   useEffect(() => {
@@ -489,6 +603,138 @@ export default function App() {
     });
   };
 
+  /* ---------- Business Suite CRUD Handlers ---------- */
+
+  const handleSavePosInvoice = async (invoice: PosInvoice) => {
+    const isNewInvoice = !posInvoices.some((i) => i.id === invoice.id);
+    setPosInvoices((prev) => {
+      const idx = prev.findIndex((i) => i.id === invoice.id);
+      return idx !== -1 ? prev.map((i, k) => (k === idx ? invoice : i)) : [invoice, ...prev];
+    });
+    await savePosInvoiceForUser(activeUid, invoice);
+
+    if (isNewInvoice) {
+      const updatedInventory = applyInventorySaleDeductions(
+        inventory,
+        invoice.items,
+        invoice.invoiceNo,
+        invoice.date
+      );
+      for (let idx = 0; idx < updatedInventory.length; idx++) {
+        if (updatedInventory[idx] !== inventory[idx]) {
+          await saveInventoryItemForUser(activeUid, updatedInventory[idx]);
+        }
+      }
+      setInventory(updatedInventory);
+    }
+
+    await recordActivityLog({
+      actorUid: activeUid,
+      actorName: currentUser?.fullName || shop.name,
+      actorRole: 'user',
+      action: isNewInvoice ? 'POS ইনভয়েস তৈরি' : 'POS ইনভয়েস আপডেট',
+      target: invoice.invoiceNo,
+      details: `${invoice.customerName} — বিল ${invoice.grandTotal}৳`,
+    });
+  };
+
+  const handleDeletePosInvoice = async (invoiceId: string) => {
+    setPosInvoices((prev) => prev.filter((i) => i.id !== invoiceId));
+    await deletePosInvoiceForUser(activeUid, invoiceId);
+  };
+
+  const handleSaveCustomer = async (customer: CustomerRecord) => {
+    setCustomers((prev) => {
+      const idx = prev.findIndex((c) => c.id === customer.id);
+      return idx !== -1 ? prev.map((c, k) => (k === idx ? customer : c)) : [customer, ...prev];
+    });
+    await saveCustomerForUser(activeUid, customer);
+  };
+
+  const handleDeleteCustomer = async (customerId: string) => {
+    setCustomers((prev) => prev.filter((c) => c.id !== customerId));
+    await deleteCustomerForUser(activeUid, customerId);
+  };
+
+  const handleSaveInventoryItem = async (item: InventoryItem) => {
+    setInventory((prev) => {
+      const idx = prev.findIndex((x) => x.id === item.id);
+      return idx !== -1 ? prev.map((x, k) => (k === idx ? item : x)) : [item, ...prev];
+    });
+    await saveInventoryItemForUser(activeUid, item);
+  };
+
+  const handleDeleteInventoryItem = async (itemId: string) => {
+    setInventory((prev) => prev.filter((x) => x.id !== itemId));
+    await deleteInventoryItemForUser(activeUid, itemId);
+  };
+
+  const handleSaveExpense = async (expense: ExpenseRecord) => {
+    setExpenses((prev) => {
+      const idx = prev.findIndex((x) => x.id === expense.id);
+      return idx !== -1 ? prev.map((x, k) => (k === idx ? expense : x)) : [expense, ...prev];
+    });
+    await saveExpenseForUser(activeUid, expense);
+  };
+
+  const handleDeleteExpense = async (expenseId: string) => {
+    setExpenses((prev) => prev.filter((x) => x.id !== expenseId));
+    await deleteExpenseForUser(activeUid, expenseId);
+  };
+
+  const handleSavePrintOrder = async (order: PrintScanOrder) => {
+    setPrintOrders((prev) => {
+      const idx = prev.findIndex((x) => x.id === order.id);
+      return idx !== -1 ? prev.map((x, k) => (k === idx ? order : x)) : [order, ...prev];
+    });
+    await savePrintOrderForUser(activeUid, order);
+  };
+
+  const handleDeletePrintOrder = async (orderId: string) => {
+    setPrintOrders((prev) => prev.filter((x) => x.id !== orderId));
+    await deletePrintOrderForUser(activeUid, orderId);
+  };
+
+  const handleCollectCustomerDue = async (
+    source: 'voucher' | 'invoice' | 'print-order',
+    recordId: string,
+    amountToAdd: number
+  ) => {
+    if (source === 'invoice') {
+      const found = posInvoices.find((i) => i.id === recordId);
+      if (!found) return;
+      const nextPaid = Math.min(found.grandTotal, found.paidAmount + amountToAdd);
+      const nextDue = Math.max(0, found.grandTotal - nextPaid);
+      await handleSavePosInvoice({
+        ...found,
+        paidAmount: nextPaid,
+        dueAmount: nextDue,
+        paymentStatus: nextDue === 0 ? 'paid' : 'partial',
+        updatedAt: new Date().toISOString(),
+      });
+    } else if (source === 'voucher') {
+      const found = savedVouchers.find((v) => v.id === recordId);
+      if (!found) return;
+      const currentPaid = typeof found.paidAmount === 'number' ? found.paidAmount : found.grandTotal;
+      const nextPaid = Math.min(found.grandTotal, currentPaid + amountToAdd);
+      handleSaveVoucher({
+        ...found,
+        paidAmount: nextPaid,
+        dueAmount: Math.max(0, found.grandTotal - nextPaid),
+      });
+    } else if (source === 'print-order') {
+      const found = printOrders.find((o) => o.id === recordId);
+      if (!found) return;
+      const nextPaid = Math.min(found.totalFee, found.paidAmount + amountToAdd);
+      await handleSavePrintOrder({
+        ...found,
+        paidAmount: nextPaid,
+        dueAmount: Math.max(0, found.totalFee - nextPaid),
+        updatedAt: new Date().toISOString(),
+      });
+    }
+  };
+
   const handleSignOut = async () => {
     if (adminInspectingMode) {
       setCurrentUser(null);
@@ -693,6 +939,22 @@ export default function App() {
     );
   };
 
+  const handlePrintPosInvoice = (targetInv: PosInvoice = draftPosInvoice) => {
+    flushSync(() => {
+      if (targetInv !== draftPosInvoice) setDraftPosInvoice(targetInv);
+      setPrintTarget('pos-invoice');
+    });
+    executePrint('portrait');
+  };
+
+  const handlePrintFormattedDocument = (title: string, body: string) => {
+    flushSync(() => {
+      setDraftFormattedDoc({ title, body });
+      setPrintTarget('formatted-doc');
+    });
+    executePrint('portrait');
+  };
+
   const handleLoadVoucherFromArchive = (voucher: PremiumVoucher, triggerPrint = false) => {
     if (triggerPrint) {
       flushSync(() => {
@@ -827,6 +1089,8 @@ export default function App() {
       setPrintTarget('date-maker');
     } else if (ws === 'voucher') {
       setPrintTarget('voucher');
+    } else if (ws === 'pos') {
+      setPrintTarget('pos-invoice');
     }
   };
 
@@ -849,164 +1113,285 @@ export default function App() {
         <HomePage
           onAuthenticatedUser={(user) => activateUserStudio(user, false)}
           suspendedNotice={suspendedNotice}
+          themeMode={themeMode}
+          onToggleTheme={handleToggleTheme}
         />
       ) : (
-        /* Authenticated Tenant User Studio Workspace */
-        <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A]">
-          <div className="no-print min-h-screen flex flex-col">
-            {adminInspectingMode && (
-              <div className="bg-[#0B162C] text-white px-6 py-2 flex items-center justify-between gap-4 text-xs">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#E8C87A]" />
-                  <span>
-                    অ্যাডমিন প্রিভিউ মোড: <strong className="text-[#E8C87A]">{currentUser.shopName}</strong>
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="text-xs font-semibold text-slate-200 hover:text-white flex items-center gap-1"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  অ্যাডমিন প্যানেলে ফিরুন
-                </button>
-              </div>
-            )}
-
-            <Navbar
+        /* Authenticated Tenant User Studio Workspace with Collapsible Sidebar */
+        <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-[#0F172A] dark:text-slate-100 transition-colors duration-200">
+          <div className="no-print min-h-screen flex">
+            <WorkspaceSidebar
               brandName={shop.name || currentUser.shopName}
+              userName={currentUser.fullName}
               userPhotoUrl={currentUser.photoUrl}
               activeWorkspace={activeWorkspace}
               unreadAdminChatCount={unreadAdminChatCount}
+              themeMode={themeMode}
+              mobileOpen={mobileSidebarOpen}
+              onCloseMobile={() => setMobileSidebarOpen(false)}
               onSelectWorkspace={handleSelectWorkspace}
+              onToggleTheme={handleToggleTheme}
               onSignOut={handleSignOut}
             />
 
-            <main className="flex-1">
-              <UserNoticeAndAdminBar
-                adminProfile={adminProfile}
-                notices={publishedNotices}
-                onOpenChatWithAdmin={() => handleSelectWorkspace('chat-admin')}
-              />
-
-              {activeWorkspace === 'voucher' && (
-                <PremiumVoucherStudio
-                  voucher={draftVoucher}
-                  shop={shop}
-                  presets={presets}
-                  onChangeVoucher={setDraftVoucher}
-                  onChangeShop={setShop}
-                  onChangePresets={setPresets}
-                  onSaveVoucher={handleSaveVoucher}
-                  onPrint={() => handlePrintVoucher(draftVoucher)}
-                  onDownloadPrintFile={handleDownloadVoucherPrintFile}
-                />
-              )}
-
-              {(activeWorkspace === 'cv-1page' || activeWorkspace === 'cv-2page') && (
-                <CvStudio
-                  cv={draftCv}
-                  pageMode={currentCvPageMode}
-                  onChangePageMode={(mode) =>
-                    handleSelectWorkspace(mode === '1-page' ? 'cv-1page' : 'cv-2page')
-                  }
-                  onChangeCv={setDraftCv}
-                  onSaveCv={handleSaveCv}
-                  onPrint={() => handlePrintCv(currentCvPageMode, draftCv)}
-                  onDownloadPrintFile={() => handleDownloadCvPrintFile(currentCvPageMode)}
-                />
-              )}
-
-              {activeWorkspace === 'institutional' && (
-                <InstitutionalWorkspace
-                  activeTab={institutionalTab}
-                  onSelectTab={handleSelectInstitutionalTab}
-                  admission={draftAdmission}
-                  onChangeAdmission={setDraftAdmission}
-                  onSaveAdmission={handleSaveAdmission}
-                  onPrintAdmission={() => handlePrintAdmission(draftAdmission)}
-                  onDownloadAdmission={handleDownloadAdmissionPrintFile}
-                  receipt={draftReceipt}
-                  onChangeReceipt={setDraftReceipt}
-                  onSaveReceipt={handleSaveReceipt}
-                  onPrintReceipt={() => handlePrintReceipt(draftReceipt)}
-                  onDownloadReceipt={handleDownloadReceiptPrintFile}
-                  instVoucher={draftInstVoucher}
-                  onChangeInstVoucher={setDraftInstVoucher}
-                  onSaveInstVoucher={handleSaveInstVoucher}
-                  onPrintInstVoucher={() => handlePrintInstVoucher(draftInstVoucher)}
-                  onDownloadInstVoucher={handleDownloadInstVoucherPrintFile}
-                  omrConfig={draftOmr}
-                  onChangeOmrConfig={setDraftOmr}
-                  onSaveOmr={handleSaveOmr}
-                  onPrintOmr={() => handlePrintOmr(draftOmr)}
-                  onDownloadOmr={handleDownloadOmrPrintFile}
-                  examRoutine={draftExamRoutine}
-                  onChangeExamRoutine={setDraftExamRoutine}
-                  onSaveExamRoutine={handleSaveExamRoutine}
-                  onPrintExamRoutine={() => handlePrintExamRoutine(draftExamRoutine)}
-                  onDownloadExamRoutine={handleDownloadExamRoutinePrintFile}
-                />
-              )}
-
-              {activeWorkspace === 'date-maker' && (
-                <div className="max-w-[1440px] mx-auto px-6 py-6">
-                  <AdminDateMaker
-                    title="Date Maker (MFG / Exp)"
-                    config={draftDateMaker}
-                    onChangeConfig={setDraftDateMaker}
-                    onPrint={handlePrintDateMaker}
-                    onDownloadPrintFile={handleDownloadDateMakerPrintFile}
-                  />
+            <div className="flex-1 min-w-0 flex flex-col">
+              {adminInspectingMode && (
+                <div className="bg-[#0B162C] text-white px-4 sm:px-6 py-2 flex items-center justify-between gap-4 text-xs">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#E8C87A]" />
+                    <span>
+                      অ্যাডমিন প্রিভিউ মোড:{' '}
+                      <strong className="text-[#E8C87A]">{currentUser.shopName}</strong>
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="text-xs font-semibold text-slate-200 hover:text-white flex items-center gap-1"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    অ্যাডমিন প্যানেলে ফিরুন
+                  </button>
                 </div>
               )}
 
-              {activeWorkspace === 'prompts' && <PromptsView />}
+              <WorkspaceTopBar
+                activeWorkspace={activeWorkspace}
+                brandName={shop.name || currentUser.shopName}
+                themeMode={themeMode}
+                enableDarkModeToggle={systemSettings.enableDarkModeToggle}
+                onOpenMobileMenu={() => setMobileSidebarOpen(true)}
+                onToggleTheme={handleToggleTheme}
+                onQuickCreateInvoice={() => {
+                  setDraftPosInvoice(
+                    createFreshPosInvoice(
+                      activeUid,
+                      posInvoices,
+                      systemSettings.invoicePrefix,
+                      systemSettings.defaultTaxPercent
+                    )
+                  );
+                  handleSelectWorkspace('pos');
+                }}
+              />
 
-              {activeWorkspace === 'chat-admin' && (
-                <ChatWithAdminView currentUser={currentUser} adminProfile={adminProfile} />
+              {systemSettings.maintenanceBanner && (
+                <div className="bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-800 px-4 sm:px-6 py-2 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                  {systemSettings.maintenanceBanner}
+                </div>
               )}
 
-              {activeWorkspace === 'archive' && (
-                <SavedArchive
-                  vouchers={savedVouchers}
-                  cvs={savedCvs}
-                  admissions={savedAdmissions}
-                  receipts={savedReceipts}
-                  instVouchers={savedInstVouchers}
-                  omrSheets={savedOmrSheets}
-                  examRoutines={savedExamRoutines}
-                  onLoadVoucher={handleLoadVoucherFromArchive}
-                  onDeleteVoucher={(id) =>
-                    setSavedVouchers((prev) => prev.filter((item) => item.id !== id))
-                  }
-                  onLoadCv={handleLoadCvFromArchive}
-                  onDeleteCv={(id) =>
-                    setSavedCvs((prev) => prev.filter((item) => item.id !== id))
-                  }
-                  onLoadAdmission={handleLoadAdmissionFromArchive}
-                  onDeleteAdmission={(id) =>
-                    setSavedAdmissions((prev) => prev.filter((item) => item.id !== id))
-                  }
-                  onLoadReceipt={handleLoadReceiptFromArchive}
-                  onDeleteReceipt={(id) =>
-                    setSavedReceipts((prev) => prev.filter((item) => item.id !== id))
-                  }
-                  onLoadInstVoucher={handleLoadInstVoucherFromArchive}
-                  onDeleteInstVoucher={(id) =>
-                    setSavedInstVouchers((prev) => prev.filter((item) => item.id !== id))
-                  }
-                  onLoadOmr={handleLoadOmrFromArchive}
-                  onDeleteOmr={(id) =>
-                    setSavedOmrSheets((prev) => prev.filter((item) => item.id !== id))
-                  }
-                  onLoadExamRoutine={handleLoadExamRoutineFromArchive}
-                  onDeleteExamRoutine={(id) =>
-                    setSavedExamRoutines((prev) => prev.filter((item) => item.id !== id))
-                  }
+              <main className="flex-1">
+                <UserNoticeAndAdminBar
+                  adminProfile={adminProfile}
+                  notices={publishedNotices}
+                  onOpenChatWithAdmin={() => handleSelectWorkspace('chat-admin')}
                 />
-              )}
-            </main>
+
+                {activeWorkspace === 'dashboard' && (
+                  <BusinessDashboard
+                    shopName={shop.name || currentUser.shopName}
+                    currencySymbol={systemSettings.currencySymbol}
+                    loading={businessLoading}
+                    vouchers={savedVouchers}
+                    invoices={posInvoices}
+                    customers={customers}
+                    inventory={inventory}
+                    expenses={expenses}
+                    printOrders={printOrders}
+                    onNavigateWorkspace={handleSelectWorkspace}
+                  />
+                )}
+
+                {activeWorkspace === 'pos' && (
+                  <PosInvoiceManager
+                    ownerId={activeUid}
+                    shop={shop}
+                    presets={presets}
+                    customers={customers}
+                    inventory={inventory}
+                    invoices={posInvoices}
+                    draftInvoice={draftPosInvoice}
+                    defaultTaxPercent={systemSettings.defaultTaxPercent}
+                    invoicePrefix={systemSettings.invoicePrefix}
+                    onChangeDraftInvoice={setDraftPosInvoice}
+                    onSaveInvoice={handleSavePosInvoice}
+                    onDeleteInvoice={handleDeletePosInvoice}
+                    onPrintInvoice={handlePrintPosInvoice}
+                  />
+                )}
+
+                {activeWorkspace === 'customers' && (
+                  <CustomerManager
+                    ownerId={activeUid}
+                    customers={customers}
+                    vouchers={savedVouchers}
+                    invoices={posInvoices}
+                    printOrders={printOrders}
+                    onSaveCustomer={handleSaveCustomer}
+                    onDeleteCustomer={handleDeleteCustomer}
+                    onCollectDuePayment={handleCollectCustomerDue}
+                  />
+                )}
+
+                {activeWorkspace === 'inventory' && (
+                  <InventoryManager
+                    ownerId={activeUid}
+                    inventory={inventory}
+                    defaultLowStockAlert={systemSettings.defaultLowStockAlert}
+                    onSaveItem={handleSaveInventoryItem}
+                    onDeleteItem={handleDeleteInventoryItem}
+                  />
+                )}
+
+                {activeWorkspace === 'digital-tools' && (
+                  <DigitalServiceTools
+                    ownerId={activeUid}
+                    savedCvCount={savedCvs.length}
+                    printOrders={printOrders}
+                    onNavigateWorkspace={handleSelectWorkspace}
+                    onSavePrintOrder={handleSavePrintOrder}
+                    onDeletePrintOrder={handleDeletePrintOrder}
+                    onPrintFormattedText={handlePrintFormattedDocument}
+                  />
+                )}
+
+                {activeWorkspace === 'reports' && (
+                  <BusinessReportsView
+                    ownerId={activeUid}
+                    shopName={shop.name || currentUser.shopName}
+                    vouchers={savedVouchers}
+                    invoices={posInvoices}
+                    expenses={expenses}
+                    printOrders={printOrders}
+                    onSaveExpense={handleSaveExpense}
+                    onDeleteExpense={handleDeleteExpense}
+                  />
+                )}
+
+                {['voucher', 'cv-1page', 'cv-2page', 'institutional', 'date-maker', 'prompts', 'chat-admin', 'archive'].includes(activeWorkspace) && (
+                  <div className="text-[#0F172A]">
+                {activeWorkspace === 'voucher' && (
+                  <PremiumVoucherStudio
+                    voucher={draftVoucher}
+                    shop={shop}
+                    presets={presets}
+                    onChangeVoucher={setDraftVoucher}
+                    onChangeShop={setShop}
+                    onChangePresets={setPresets}
+                    onSaveVoucher={handleSaveVoucher}
+                    onPrint={() => handlePrintVoucher(draftVoucher)}
+                    onDownloadPrintFile={handleDownloadVoucherPrintFile}
+                  />
+                )}
+
+                {(activeWorkspace === 'cv-1page' || activeWorkspace === 'cv-2page') && (
+                  <CvStudio
+                    cv={draftCv}
+                    pageMode={currentCvPageMode}
+                    onChangePageMode={(mode) =>
+                      handleSelectWorkspace(mode === '1-page' ? 'cv-1page' : 'cv-2page')
+                    }
+                    onChangeCv={setDraftCv}
+                    onSaveCv={handleSaveCv}
+                    onPrint={() => handlePrintCv(currentCvPageMode, draftCv)}
+                    onDownloadPrintFile={() => handleDownloadCvPrintFile(currentCvPageMode)}
+                  />
+                )}
+
+                {activeWorkspace === 'institutional' && (
+                  <InstitutionalWorkspace
+                    activeTab={institutionalTab}
+                    onSelectTab={handleSelectInstitutionalTab}
+                    admission={draftAdmission}
+                    onChangeAdmission={setDraftAdmission}
+                    onSaveAdmission={handleSaveAdmission}
+                    onPrintAdmission={() => handlePrintAdmission(draftAdmission)}
+                    onDownloadAdmission={handleDownloadAdmissionPrintFile}
+                    receipt={draftReceipt}
+                    onChangeReceipt={setDraftReceipt}
+                    onSaveReceipt={handleSaveReceipt}
+                    onPrintReceipt={() => handlePrintReceipt(draftReceipt)}
+                    onDownloadReceipt={handleDownloadReceiptPrintFile}
+                    instVoucher={draftInstVoucher}
+                    onChangeInstVoucher={setDraftInstVoucher}
+                    onSaveInstVoucher={handleSaveInstVoucher}
+                    onPrintInstVoucher={() => handlePrintInstVoucher(draftInstVoucher)}
+                    onDownloadInstVoucher={handleDownloadInstVoucherPrintFile}
+                    omrConfig={draftOmr}
+                    onChangeOmrConfig={setDraftOmr}
+                    onSaveOmr={handleSaveOmr}
+                    onPrintOmr={() => handlePrintOmr(draftOmr)}
+                    onDownloadOmr={handleDownloadOmrPrintFile}
+                    examRoutine={draftExamRoutine}
+                    onChangeExamRoutine={setDraftExamRoutine}
+                    onSaveExamRoutine={handleSaveExamRoutine}
+                    onPrintExamRoutine={() => handlePrintExamRoutine(draftExamRoutine)}
+                    onDownloadExamRoutine={handleDownloadExamRoutinePrintFile}
+                  />
+                )}
+
+                {activeWorkspace === 'date-maker' && (
+                  <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6">
+                    <AdminDateMaker
+                      title="Date Maker (MFG / Exp)"
+                      config={draftDateMaker}
+                      onChangeConfig={setDraftDateMaker}
+                      onPrint={handlePrintDateMaker}
+                      onDownloadPrintFile={handleDownloadDateMakerPrintFile}
+                    />
+                  </div>
+                )}
+
+                {activeWorkspace === 'prompts' && <PromptsView />}
+
+                {activeWorkspace === 'chat-admin' && (
+                  <ChatWithAdminView currentUser={currentUser} adminProfile={adminProfile} />
+                )}
+
+                {activeWorkspace === 'archive' && (
+                  <SavedArchive
+                    vouchers={savedVouchers}
+                    cvs={savedCvs}
+                    admissions={savedAdmissions}
+                    receipts={savedReceipts}
+                    instVouchers={savedInstVouchers}
+                    omrSheets={savedOmrSheets}
+                    examRoutines={savedExamRoutines}
+                    onLoadVoucher={handleLoadVoucherFromArchive}
+                    onDeleteVoucher={(id) =>
+                      setSavedVouchers((prev) => prev.filter((item) => item.id !== id))
+                    }
+                    onLoadCv={handleLoadCvFromArchive}
+                    onDeleteCv={(id) =>
+                      setSavedCvs((prev) => prev.filter((item) => item.id !== id))
+                    }
+                    onLoadAdmission={handleLoadAdmissionFromArchive}
+                    onDeleteAdmission={(id) =>
+                      setSavedAdmissions((prev) => prev.filter((item) => item.id !== id))
+                    }
+                    onLoadReceipt={handleLoadReceiptFromArchive}
+                    onDeleteReceipt={(id) =>
+                      setSavedReceipts((prev) => prev.filter((item) => item.id !== id))
+                    }
+                    onLoadInstVoucher={handleLoadInstVoucherFromArchive}
+                    onDeleteInstVoucher={(id) =>
+                      setSavedInstVouchers((prev) => prev.filter((item) => item.id !== id))
+                    }
+                    onLoadOmr={handleLoadOmrFromArchive}
+                    onDeleteOmr={(id) =>
+                      setSavedOmrSheets((prev) => prev.filter((item) => item.id !== id))
+                    }
+                    onLoadExamRoutine={handleLoadExamRoutineFromArchive}
+                    onDeleteExamRoutine={(id) =>
+                      setSavedExamRoutines((prev) => prev.filter((item) => item.id !== id))
+                    }
+                  />
+                )}
+                  </div>
+                )}
+              </main>
+            </div>
           </div>
 
           {/* Print Helper Modal */}
@@ -1099,6 +1484,20 @@ export default function App() {
           <div id="mbc-print-sheet-root" className="hidden print:block print-only-container">
             {printTarget === 'voucher' ? (
               <PremiumVoucherSheet voucher={draftVoucher} shop={shop} isPrintMode />
+            ) : printTarget === 'pos-invoice' ? (
+              <PosInvoiceSheet invoice={draftPosInvoice} shop={shop} isPrintMode />
+            ) : printTarget === 'formatted-doc' ? (
+              <div className="a4-sheet bg-white text-slate-900 p-[18mm] print-page">
+                <div className="border-b-2 border-[#0B162C] pb-3 mb-5">
+                  <h2 className="text-xl font-extrabold text-[#0B162C]">
+                    {draftFormattedDoc.title || 'ডকুমেন্ট'}
+                  </h2>
+                  <p className="text-xs text-slate-500">{shop.name}</p>
+                </div>
+                <div className="whitespace-pre-wrap text-sm leading-relaxed text-slate-900">
+                  {draftFormattedDoc.body}
+                </div>
+              </div>
             ) : printTarget === 'admission' ? (
               <AdmissionDocumentSheet data={draftAdmission} isPrintMode />
             ) : printTarget === 'receipt' ? (

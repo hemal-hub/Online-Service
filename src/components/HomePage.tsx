@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { SiteBannerConfig, UserAccountProfile } from '../types';
+import { SiteBannerConfig, ThemeMode, UserAccountProfile } from '../types';
 import { validateRegistrationInput } from '../utils/userAuthLogic';
 import { compressAvatarFile, validateAvatarFile } from '../utils/avatarUtils';
 import { createDefaultSiteBanner } from '../utils/communityLogic';
@@ -24,6 +24,8 @@ import {
   Eye,
   EyeOff,
   LogIn,
+  Moon,
+  Sun,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -31,6 +33,8 @@ import {
 interface HomePageProps {
   onAuthenticatedUser: (user: UserAccountProfile) => void;
   suspendedNotice?: string;
+  themeMode?: ThemeMode;
+  onToggleTheme?: () => void;
 }
 
 const heroAssetModules = import.meta.glob<string>('../assets/images/hero_hemal_studio*.jpg', {
@@ -42,6 +46,8 @@ const HERO_IMAGE_PATH = Object.values(heroAssetModules)[0] || '';
 export const HomePage: React.FC<HomePageProps> = ({
   onAuthenticatedUser,
   suspendedNotice,
+  themeMode = 'light',
+  onToggleTheme,
 }) => {
   const [authTab, setAuthTab] = useState<'register' | 'login'>('register');
 
@@ -315,9 +321,9 @@ export const HomePage: React.FC<HomePageProps> = ({
   };
 
   return (
-    <div className="no-print min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col overflow-x-hidden">
+    <div className="no-print min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-[#0F172A] dark:text-slate-100 flex flex-col overflow-x-hidden transition-colors duration-200">
       {/* Strictly 3-Zone Top Bar Contract */}
-      <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-xs border-b border-slate-200 px-6 lg:px-10">
+      <header className="sticky top-0 z-30 h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-b border-slate-200 dark:border-slate-800 px-6 lg:px-10">
         <div className="max-w-[1400px] mx-auto h-full flex items-center justify-between gap-8">
           {/* Zone 1: Single-line Wordmark */}
           <a
@@ -326,16 +332,16 @@ export const HomePage: React.FC<HomePageProps> = ({
               e.preventDefault();
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="text-lg font-extrabold tracking-tight text-[#0B162C] whitespace-nowrap shrink-0"
+            className="text-lg font-extrabold tracking-tight text-[#0B162C] dark:text-white whitespace-nowrap shrink-0"
           >
             Hemal Online Service
           </a>
 
           {/* Zone 2: Clean Single-Line Text Links */}
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
+          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600 dark:text-slate-300">
             <a
               href="#capabilities"
-              className="hover:text-[#0B162C] transition-colors whitespace-nowrap shrink-0"
+              className="hover:text-[#0B162C] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
               সেবাসমূহ
             </a>
@@ -345,7 +351,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 e.preventDefault();
                 scrollToAuth('register');
               }}
-              className="hover:text-[#0B162C] transition-colors whitespace-nowrap shrink-0"
+              className="hover:text-[#0B162C] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
               অ্যাকাউন্ট খুলুন
             </a>
@@ -355,18 +361,32 @@ export const HomePage: React.FC<HomePageProps> = ({
                 e.preventDefault();
                 scrollToAuth('login');
               }}
-              className="hover:text-[#0B162C] transition-colors whitespace-nowrap shrink-0"
+              className="hover:text-[#0B162C] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
               ইউজার লগইন
             </a>
           </nav>
 
-          {/* Zone 3: Single Primary Action */}
-          <div className="shrink-0">
+          {/* Zone 3: Primary Action + Theme Toggle */}
+          <div className="flex items-center gap-2 shrink-0">
+            {onToggleTheme && (
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                aria-label={themeMode === 'dark' ? 'লাইট মোড' : 'ডার্ক মোড'}
+                className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              >
+                {themeMode === 'dark' ? (
+                  <Sun className="w-4 h-4 text-amber-400" />
+                ) : (
+                  <Moon className="w-4 h-4 text-[#1E3A8A]" />
+                )}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => scrollToAuth('login')}
-              className="px-4 py-2 rounded-lg bg-[#0B162C] hover:bg-[#162849] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+              className="px-4 py-2 rounded-lg bg-[#0B162C] dark:bg-blue-600 hover:bg-[#162849] dark:hover:bg-blue-500 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
             >
               লগইন করুন
             </button>
@@ -389,24 +409,24 @@ export const HomePage: React.FC<HomePageProps> = ({
       />
 
       {/* Hero Section — Balanced 2-Column Editorial Split */}
-      <section className="px-6 lg:px-10 pt-10 pb-12 lg:pt-14 lg:pb-16 border-b border-slate-200 bg-white">
+      <section className="px-6 lg:px-10 pt-10 pb-12 lg:pt-14 lg:pb-16 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <div className="max-w-[1400px] mx-auto space-y-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
             {/* Left Copy & Focal CTA */}
             <div className="lg:col-span-6 flex flex-col justify-between py-2">
               <div className="space-y-5">
-                <p className="text-xs font-semibold text-[#1E3A8A] tracking-wide">
-                  Hemal Online Service · ডিজিটাল প্রিন্ট ও ডকুমেন্ট স্টুডিও
+                <p className="text-xs font-semibold text-[#1E3A8A] dark:text-blue-400 tracking-wide">
+                  Hemal Online Service · ডিজিটাল প্রিন্ট ও বিজনেস ম্যানেজমেন্ট প্ল্যাটফর্ম
                 </p>
 
-                <h1 className="text-3xl sm:text-4xl lg:text-[46px] font-extrabold text-[#0B162C] tracking-tight leading-[1.15] text-balance max-w-xl">
-                  প্রিমিয়াম ভাউচার ও প্রফেশনাল সিভি তৈরি করুন একটিই প্ল্যাটফর্মে
+                <h1 className="text-3xl sm:text-4xl lg:text-[46px] font-extrabold text-[#0B162C] dark:text-white tracking-tight leading-[1.15] text-balance max-w-xl">
+                  প্রিমিয়াম ভাউচার, POS বিলিং ও প্রফেশনাল সিভি তৈরি করুন একটিই প্ল্যাটফর্মে
                 </h1>
 
-                <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">
+                <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
                   আপনার কম্পিউটার ও অনলাইন সার্ভিস সেন্টারের জন্য নিজের নাম, ছবি, মোবাইল ও ঠিকানা
-                  দিয়ে অ্যাকাউন্ট খুলুন। তৈরি করুন A4 ল্যান্ডস্কেপ ২-আপ ক্যাশ মেমো ভাউচার, পণ্য ও
-                  দর প্রিসেট, সর্বমোট-পরিশোধ-বকেয়া হিসাব এবং ৬টি গ্রাফিক ডিজাইনার মানের সিভি।
+                  দিয়ে অ্যাকাউন্ট খুলুন। এক জায়গাতেই পান বিজনেস ড্যাশবোর্ড, POS ইনভয়েস, গ্রাহক ও স্টক
+                  হিসাব, PDF টুলস এবং প্রিন্ট-রেডি ভাউচার ও ৬টি সিভি স্টুডিও।
                 </p>
               </div>
 
@@ -415,7 +435,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <button
                     type="button"
                     onClick={() => scrollToAuth('register')}
-                    className="px-6 py-3 rounded-lg bg-[#1E3A8A] hover:bg-[#172D6B] text-white text-sm font-semibold transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
+                    className="px-6 py-3 rounded-lg bg-[#1E3A8A] hover:bg-[#172D6B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-sm font-semibold transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
                   >
                     নতুন অ্যাকাউন্ট খুলুন
                     <ArrowRight className="w-4 h-4" />
@@ -424,7 +444,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <button
                     type="button"
                     onClick={() => scrollToAuth('login')}
-                    className="text-sm font-semibold text-[#0B162C] hover:text-[#1E3A8A] transition-colors underline underline-offset-4 whitespace-nowrap"
+                    className="text-sm font-semibold text-[#0B162C] dark:text-slate-200 hover:text-[#1E3A8A] dark:hover:text-blue-400 transition-colors underline underline-offset-4 whitespace-nowrap"
                   >
                     ইতিমধ্যে অ্যাকাউন্ট আছে? লগইন করুন
                   </button>
@@ -518,39 +538,37 @@ export const HomePage: React.FC<HomePageProps> = ({
           {/* 4-Column Hairline-Divided Capability Strip */}
           <div
             id="capabilities"
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-slate-200 pt-8 gap-8"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-slate-200 dark:border-slate-800 pt-8 gap-8"
           >
             <div className="space-y-1.5">
-              <div className="text-xs font-mono-num font-bold text-[#1E3A8A]">01</div>
-              <h2 className="text-sm font-bold text-[#0B162C]">A4 ল্যান্ডস্কেপ ২-আপ ভাউচার</h2>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                গ্রাহক ও অফিস কপি পাশাপাশি সাজানো, অটো তারিখ এবং সর্বমোট, পরিশোধ ও বকেয়ার পরিষ্কার
-                হিসাব।
+              <div className="text-xs font-mono-num font-bold text-[#1E3A8A] dark:text-blue-400">01</div>
+              <h2 className="text-sm font-bold text-[#0B162C] dark:text-white">বিজনেস ড্যাশবোর্ড ও POS</h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                দৈনিক ও মাসিক বিক্রয় অ্যানালিটিক্স, অটো ইনভয়েস নম্বর, বকেয়া ট্র্যাকিং ও PDF ইনভয়েস এক্সপোর্ট।
               </p>
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-xs font-mono-num font-bold text-[#1E3A8A]">02</div>
-              <h2 className="text-sm font-bold text-[#0B162C]">পণ্য ও দর সেটআপ ক্যাটালগ</h2>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                দোকানের নিয়মিত সেবা ও নির্ধারিত দর আগে থেকেই সেভ করে রাখুন—এক ক্লিকেই বিলে যুক্ত হবে।
+              <div className="text-xs font-mono-num font-bold text-[#1E3A8A] dark:text-blue-400">02</div>
+              <h2 className="text-sm font-bold text-[#0B162C] dark:text-white">গ্রাহক, স্টক ও লাভ-ক্ষতি রিপোর্ট</h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                গ্রাহকের অর্ডার ইতিহাস, লো-স্টক অ্যালার্ট এবং Excel/PDF আকারে দৈনিক, সাপ্তাহিক ও মাসিক রিপোর্ট।
               </p>
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-xs font-mono-num font-bold text-[#1E3A8A]">03</div>
-              <h2 className="text-sm font-bold text-[#0B162C]">৬টি ইউনিক সিভি টেমপ্লেট</h2>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                ১ পাতা ও ২ পাতার গ্রাফিক ডিজাইনার মানের সিভি, ৬৪ জেলার ঠিকানা ও ডিজিটাল স্বাক্ষর
-                আপলোড।
+              <div className="text-xs font-mono-num font-bold text-[#1E3A8A] dark:text-blue-400">03</div>
+              <h2 className="text-sm font-bold text-[#0B162C] dark:text-white">ভাউচার, ৬টি সিভি ও প্রাতিষ্ঠানিক কাজ</h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                A4 ২-আপ ক্যাশ মেমো, ১ ও ২ পাতার প্রফেশনাল সিভি, ভর্তি ফরম, বেতন রশিদ, পরীক্ষার রুটিন ও OMR।
               </p>
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-xs font-mono-num font-bold text-[#1E3A8A]">04</div>
-              <h2 className="text-sm font-bold text-[#0B162C]">প্রাতিষ্ঠানিক কাজ ও OMR Sheet</h2>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                ভর্তি ফরম, বেতন রশিদ, প্রতিষ্ঠানের ভাউচার এবং ২ পাতার OMR Sheet—প্রতিটি বিভাগে ৫টি করে প্রিন্ট-রেডি A4 ডিজাইন।
+              <div className="text-xs font-mono-num font-bold text-[#1E3A8A] dark:text-blue-400">04</div>
+              <h2 className="text-sm font-bold text-[#0B162C] dark:text-white">ডিজিটাল সার্ভিস টুলস</h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                PDF মার্জ ও স্প্লিট, ইমেজ রিসাইজ/কম্প্রেস, ডকুমেন্ট ফরম্যাটার এবং প্রিন্ট ও স্ক্যান অর্ডার ম্যানেজমেন্ট।
               </p>
             </div>
           </div>
@@ -966,9 +984,9 @@ export const HomePage: React.FC<HomePageProps> = ({
       </section>
 
       {/* Quiet Editorial Footer */}
-      <footer className="border-t border-slate-200 bg-white px-6 lg:px-10 py-6">
-        <div className="max-w-[1400px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <div className="font-semibold text-[#0B162C]">Hemal Online Service</div>
+      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-6 lg:px-10 py-6">
+        <div className="max-w-[1400px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+          <div className="font-semibold text-[#0B162C] dark:text-white">Hemal Online Service</div>
           <span>© {new Date().getFullYear()} Hemal Online Service</span>
         </div>
       </footer>
