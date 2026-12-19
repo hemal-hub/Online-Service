@@ -25,6 +25,7 @@ import {
   ArrowUp,
   CheckCircle2,
   ClipboardCopy,
+  CreditCard,
   Download,
   FileCheck2,
   FilePlus2,
@@ -36,6 +37,8 @@ import {
   Type,
   Upload,
 } from 'lucide-react';
+import { ImageCropBgStudio } from './ImageCropBgStudio';
+import { IdCardPhotocopySheetData, IdCardPhotocopyStudio } from './IdCardPhotocopyStudio';
 
 interface DigitalServiceToolsProps {
   ownerId: string;
@@ -45,9 +48,10 @@ interface DigitalServiceToolsProps {
   onSavePrintOrder: (order: PrintScanOrder) => Promise<void> | void;
   onDeletePrintOrder: (id: string) => Promise<void> | void;
   onPrintFormattedText?: (title: string, body: string) => void;
+  onPrintIdCardSheet?: (sheetData: IdCardPhotocopySheetData) => void;
 }
 
-type ToolTab = 'cv' | 'pdf' | 'image' | 'format' | 'orders';
+type ToolTab = 'cv' | 'pdf' | 'image' | 'id-card' | 'format' | 'orders';
 
 interface QueuedPdfFile {
   id: string;
@@ -55,13 +59,6 @@ interface QueuedPdfFile {
   pageCount: number;
   buffer: ArrayBuffer;
 }
-
-const IMAGE_PRESETS = [
-  { id: 'passport', label: 'পাসপোর্ট / চাকরির আবেদন (300×300)', w: 300, h: 300 },
-  { id: 'nid', label: 'সাইন / স্বাক্ষর (300×80)', w: 300, h: 80 },
-  { id: 'square-hd', label: 'স্কয়ার HD (600×600)', w: 600, h: 600 },
-  { id: 'doc-web', label: 'ওয়েব / আপলোড (1024×768)', w: 1024, h: 768 },
-];
 
 const PRINT_SERVICE_TYPES: PrintOrderServiceType[] = [
   'প্রিন্ট',
@@ -87,6 +84,7 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
   onSavePrintOrder,
   onDeletePrintOrder,
   onPrintFormattedText,
+  onPrintIdCardSheet,
 }) => {
   const [activeTab, setActiveTab] = useState<ToolTab>('pdf');
   const [toolError, setToolError] = useState('');
@@ -97,17 +95,6 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
   const [splitFile, setSplitFile] = useState<QueuedPdfFile | null>(null);
   const [splitRangeExpr, setSplitRangeExpr] = useState('1');
   const [pdfBusy, setPdfBusy] = useState(false);
-
-  /* --- Image Resize & Compress State --- */
-  const [imgSrc, setImgSrc] = useState('');
-  const [imgOrigBytes, setImgOrigBytes] = useState(0);
-  const [imgOrigDims, setImgOrigDims] = useState({ w: 0, h: 0 });
-  const [targetW, setTargetW] = useState(300);
-  const [targetH, setTargetH] = useState(300);
-  const [imgQuality, setImgQuality] = useState(82);
-  const [imgMime, setImgMime] = useState<'image/jpeg' | 'image/png' | 'image/webp'>('image/jpeg');
-  const [compressedUrl, setCompressedUrl] = useState('');
-  const [compressedBytes, setCompressedBytes] = useState(0);
 
   /* --- Document Formatter State --- */
   const [docTitle, setDocTitle] = useState('দাপ্তরিক / ব্যক্তিগত ডকুমেন্ট');
@@ -220,66 +207,6 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
     }
   };
 
-  /* ---------- Image Resize & Compress Handlers ---------- */
-  const handleSelectImage = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setToolError('');
-    setImgOrigBytes(file.size);
-    const reader = new FileReader();
-    reader.onload = () => {
-      const url = typeof reader.result === 'string' ? reader.result : '';
-      if (!url) return;
-      const img = new Image();
-      img.onload = () => {
-        setImgSrc(url);
-        setImgOrigDims({ w: img.width, h: img.height });
-        setCompressedUrl('');
-        setCompressedBytes(0);
-      };
-      img.src = url;
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleProcessImage = () => {
-    if (!imgSrc) {
-      setToolError('প্রথমে একটি ছবি আপলোড করুন।');
-      return;
-    }
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(16, Math.min(4000, targetW));
-      canvas.height = Math.max(16, Math.min(4000, targetH));
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      if (imgMime === 'image/jpeg') {
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-      }
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL(imgMime, imgQuality / 100);
-      const approxBytes = Math.round(((dataUrl.split(',')[1] || '').length * 3) / 4);
-      setCompressedUrl(dataUrl);
-      setCompressedBytes(approxBytes);
-      showToast('ছবি সফলভাবে রিসাইজ ও কমপ্রেস হয়েছে।');
-    };
-    img.src = imgSrc;
-  };
-
-  const handleDownloadCompressedImage = () => {
-    if (!compressedUrl) return;
-    const ext = imgMime === 'image/png' ? 'png' : imgMime === 'image/webp' ? 'webp' : 'jpg';
-    const a = document.createElement('a');
-    a.href = compressedUrl;
-    a.download = `resized_${targetW}x${targetH}.${ext}`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-  };
-
   /* ---------- Formatter Stats ---------- */
   const docStats = useMemo(() => {
     const trimmed = docText.trim();
@@ -327,7 +254,8 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
 
   const TABS: Array<{ id: ToolTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'pdf', label: 'PDF মার্জ ও স্প্লিট', icon: Scissors },
-    { id: 'image', label: 'ইমেজ রিসাইজ ও কমপ্রেস', icon: ImageIcon },
+    { id: 'image', label: 'ইমেজ ক্রপ ও ব্যাকগ্রাউন্ড', icon: ImageIcon },
+    { id: 'id-card', label: 'আইডি কার্ড ফটোকপি (Perspective)', icon: CreditCard },
     { id: 'format', label: 'ডকুমেন্ট ফরম্যাটার', icon: Type },
     { id: 'orders', label: `প্রিন্ট ও স্ক্যান অর্ডার (${printOrders.length})`, icon: Printer },
     { id: 'cv', label: 'প্রফেশনাল সিভি মেকার', icon: FileCheck2 },
@@ -518,162 +446,18 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
         </div>
       )}
 
-      {/* TAB 2: IMAGE RESIZE & COMPRESS */}
+      {/* TAB 2: SMART IMAGE CROP, RESIZE & BACKGROUND CHANGER */}
       {activeTab === 'image' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4 text-xs">
-            <h3 className="text-sm font-bold text-[#0B162C] dark:text-white">
-              ইমেজ রিসাইজ ও সাইজ কমানো (KB Reducer)
-            </h3>
+        <ImageCropBgStudio onStatusToast={showToast} onError={setToolError} />
+      )}
 
-            <label className="flex items-center justify-center gap-2 p-4 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-[#1E3A8A] cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
-              <Upload className="w-4 h-4 text-[#1E3A8A] dark:text-blue-400" />
-              <span>ছবি আপলোড করুন (JPG / PNG / WEBP)</span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleSelectImage}
-                className="sr-only"
-              />
-            </label>
-
-            <div className="space-y-1.5">
-              <div className="font-semibold text-slate-600 dark:text-slate-300">দ্রুত প্রিসেট:</div>
-              <div className="flex flex-wrap gap-1.5">
-                {IMAGE_PRESETS.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => {
-                      setTargetW(p.w);
-                      setTargetH(p.h);
-                    }}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-[#1E3A8A] font-semibold text-[11px]"
-                  >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                  প্রস্থ (Width px)
-                </label>
-                <input
-                  type="number"
-                  min={16}
-                  max={4000}
-                  value={targetW}
-                  onChange={(e) => setTargetW(Number(e.target.value))}
-                  className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 font-mono-num"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                  উচ্চতা (Height px)
-                </label>
-                <input
-                  type="number"
-                  min={16}
-                  max={4000}
-                  value={targetH}
-                  onChange={(e) => setTargetH(Number(e.target.value))}
-                  className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 font-mono-num"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                  ফরম্যাট
-                </label>
-                <select
-                  value={imgMime}
-                  onChange={(e) => setImgMime(e.target.value as typeof imgMime)}
-                  className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-2"
-                >
-                  <option value="image/jpeg">JPEG (সবচেয়ে কম KB)</option>
-                  <option value="image/png">PNG</option>
-                  <option value="image/webp">WEBP</option>
-                </select>
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                  কোয়ালিটি: <span className="font-mono-num">{imgQuality}%</span>
-                </label>
-                <input
-                  type="range"
-                  min={10}
-                  max={100}
-                  value={imgQuality}
-                  onChange={(e) => setImgQuality(Number(e.target.value))}
-                  className="w-full mt-2 accent-[#1E3A8A]"
-                />
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleProcessImage}
-              className="w-full py-2.5 rounded-lg bg-[#1E3A8A] hover:bg-[#172D6B] text-white font-semibold"
-            >
-              রিসাইজ ও কমপ্রেস করুন
-            </button>
-          </div>
-
-          <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-[#0B162C] dark:text-white">প্রিভিউ ও সাইজ তুলনা</h3>
-              {compressedUrl && (
-                <button
-                  type="button"
-                  onClick={handleDownloadCompressedImage}
-                  className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold flex items-center gap-1.5"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  ছবি ডাউনলোড
-                </button>
-              )}
-            </div>
-
-            {!imgSrc ? (
-              <div className="p-12 text-center text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-lg">
-                বাম পাশ থেকে যেকোনো ছবি আপলোড করলে এখানে প্রিভিউ ও KB হিসাব দেখা যাবে।
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
-                  <div className="font-bold">মূল ছবি ({imgOrigDims.w}×{imgOrigDims.h})</div>
-                  <div className="font-mono-num text-slate-500">
-                    সাইজ: {(imgOrigBytes / 1024).toFixed(1)} KB
-                  </div>
-                  <img src={imgSrc} alt="Original" className="max-h-48 mx-auto rounded object-contain" />
-                </div>
-
-                <div className="p-3 rounded-lg bg-blue-50/50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 space-y-2">
-                  <div className="font-bold text-[#1E3A8A] dark:text-blue-400">
-                    প্রসেসড ছবি ({targetW}×{targetH})
-                  </div>
-                  <div className="font-mono-num text-emerald-700 dark:text-emerald-400 font-bold">
-                    {compressedBytes > 0
-                      ? `নতুন সাইজ: ${(compressedBytes / 1024).toFixed(1)} KB`
-                      : 'রিসাইজ বাটনে ক্লিক করুন'}
-                  </div>
-                  {compressedUrl && (
-                    <img
-                      src={compressedUrl}
-                      alt="Compressed"
-                      className="max-h-48 mx-auto rounded object-contain border border-slate-200 dark:border-slate-700"
-                    />
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+      {/* TAB 2B: ID CARD PHOTOCOPY MAKER WITH PERSPECTIVE */}
+      {activeTab === 'id-card' && (
+        <IdCardPhotocopyStudio
+          onStatusToast={showToast}
+          onError={setToolError}
+          onPrintSheet={onPrintIdCardSheet}
+        />
       )}
 
       {/* TAB 3: DOCUMENT FORMATTING */}

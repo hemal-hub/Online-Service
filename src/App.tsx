@@ -91,6 +91,10 @@ import { PosInvoiceSheet } from './components/PosInvoiceSheet';
 import { CustomerManager } from './components/CustomerManager';
 import { InventoryManager } from './components/InventoryManager';
 import { DigitalServiceTools } from './components/DigitalServiceTools';
+import {
+  IdCardPhotocopySheet,
+  IdCardPhotocopySheetData,
+} from './components/IdCardPhotocopyStudio';
 import { BusinessReportsView } from './components/BusinessReportsView';
 import { PremiumVoucherStudio } from './components/PremiumVoucherStudio';
 import { PremiumVoucherSheet } from './components/PremiumVoucherSheet';
@@ -262,6 +266,15 @@ export default function App() {
     title: 'দাপ্তরিক ডকুমেন্ট',
     body: '',
   });
+  const [draftIdCardSheet, setDraftIdCardSheet] = useState<IdCardPhotocopySheetData>({
+    frontWarpedUrl: '',
+    backWarpedUrl: '',
+    layout: 'side-by-side',
+    copiesPerPage: 1,
+    showBorder: true,
+    showLabels: false,
+    titleText: '',
+  });
 
   const [printTarget, setPrintTarget] = useState<
     | 'voucher'
@@ -274,6 +287,7 @@ export default function App() {
     | 'date-maker'
     | 'pos-invoice'
     | 'formatted-doc'
+    | 'id-card'
   >('voucher');
   const [printHelperOpen, setPrintHelperOpen] = useState<boolean>(false);
 
@@ -955,6 +969,14 @@ export default function App() {
     executePrint('portrait');
   };
 
+  const handlePrintIdCardSheet = (sheetData: IdCardPhotocopySheetData) => {
+    flushSync(() => {
+      setDraftIdCardSheet(sheetData);
+      setPrintTarget('id-card');
+    });
+    executePrint('portrait');
+  };
+
   const handleLoadVoucherFromArchive = (voucher: PremiumVoucher, triggerPrint = false) => {
     if (triggerPrint) {
       flushSync(() => {
@@ -1253,6 +1275,7 @@ export default function App() {
                     onSavePrintOrder={handleSavePrintOrder}
                     onDeletePrintOrder={handleDeletePrintOrder}
                     onPrintFormattedText={handlePrintFormattedDocument}
+                    onPrintIdCardSheet={handlePrintIdCardSheet}
                   />
                 )}
 
@@ -1510,6 +1533,8 @@ export default function App() {
               <ExamRoutineDocumentSheet data={draftExamRoutine} isPrintMode />
             ) : printTarget === 'date-maker' ? (
               <AdminDateMakerSheet config={draftDateMaker} isPrintMode />
+            ) : printTarget === 'id-card' ? (
+              <IdCardPhotocopySheet data={draftIdCardSheet} isPrintMode />
             ) : (
               <CvDocumentSheet cv={{ ...draftCv, pageMode: draftCv.pageMode }} isPrintMode />
             )}

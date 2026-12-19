@@ -1,0 +1,1151 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  buildColorKeyBackgroundMask,
+  buildSignatureAlphaMask,
+  compositeForegroundWithBackground,
+  computeCoverCropRect,
+  hexToRgb,
+  refineAiConfidenceMask,
+  RgbColor,
+  sampleBorderSeedColors,
+} from '../utils/imageGeometry';
+import { loadImageElement, runAiPortraitSegmentation } from '../utils/bgRemovalEngine';
+import {
+  CheckCircle2,
+  Download,
+  Eraser,
+  Move,
+  Pipette,
+  RotateCcw,
+  Sparkles,
+  Undo2,
+  Upload,
+  Wand2,
+  ZoomIn,
+} from 'lucide-react';
+
+interface ImageCropBgStudioProps {
+  onStatusToast: (msg: string) => void;
+  onError: (msg: string) => void;
+}
+
+type BgMode = 'keep' | 'ai-portrait' | 'color-key' | 'signature';
+type FitMode = 'crop' | 'contain';
+type BrushMode = 'off' | 'erase' | 'restore';
+
+const IMAGE_PRESETS = [
+  { id: 'passport-300', label: 'টেলিটক / চাকরির ছবি (300×300)', w: 300, h: 300 },
+  { id: 'signature', label: 'স্বাক্ষর / সাইন (300×80)', w: 300, h: 80 },
+  { id: 'passport-bd', label: 'পাসপোর্ট (390×480)', w: 390, h: 480 },
+  { id: 'stamp', label: 'স্ট্যাম্প (240×300)', w: 240, h: 300 },
+  { id: 'square-hd', label: 'স্কয়ার HD (600×600)', w: 600, h: 600 },
+  { id: 'doc-web', label: 'ওয়েব (1024×768)', w: 1024, h: 768 },
+];
+
+const BG_SWATCHES: Array<{ id: string; label: string; value: string; hex: string | null }> = [
+  { id: 'white', label: 'সাদা', value: '#FFFFFF', hex: '#FFFFFF' },
+  { id: 'sky', label: 'পাসপোর্ট নীল', value: '#4A90E2', hex: '#4A90E2' },
+  { id: 'light-blue', label: 'হালকা নীল', value: '#BAE6FD', hex: '#BAE6FD' },
+  { id: 'studio-blue', label: 'স্টুডিও নীল', value: '#1E3A8A', hex: '#1E3A8A' },
+  { id: 'red', label: 'লাল', value: '#DC2626', hex: '#DC2626' },
+  { id: 'transparent', label: 'স্বচ্ছ (PNG)', value: 'transparent', hex: null },
+];
+
+const WORK_MAX_DIM = 720;
+
+export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
+  onStatusToast,
+  onError,
+}) => {
+  /* Source image */
+  const [imgSrc, setImgSrc] = useState('');
+  const [imgOrigBytes, setImgOrigBytes] = useState(0);
+  const [imgOrigDims, setImgOrigDims] = useState({ w: 0, h: 0 });
+  const sourceImgRef = useRef<HTMLImageElement | null>(null);
+
+  /* Target dimensions & crop state */
+  const [targetW, setTargetW] = useState(300);
+  const [targetH, setTargetH] = useState(300);
+  const [fitMode, setFitMode] = useState<FitMode>('crop');
+  const [zoom, setZoom] = useState(1);
+  const [panX, setPanX] = useState(0);
+  const [panY, setPanY] = useState(0);
+  const draggingCropRef = useRef<{
+    startX: number;
+    startY: number;
+    origPanX: number;
+    origPanY: number;
+  } | null>(null);
+
+  /* Background removal state */
+  const [bgMode, setBgMode] = useState<BgMode>('keep');
+  const [bgColorValue, setBgColorValue] = useState('#FFFFFF');
+  const [customBgHex, setCustomBgHex] = useState('#3B82F6');
+  const [aiCutoff, setAiCutoff] = useState(52); // 15..85
+  const [edgeShrink, setEdgeShrink] = useState(1); // 0..4 px
+  const [colorTol, setColorTol] = useState(44); // 10..120
+  const [colorFeather, setColorFeather] = useState(14); // 2..50
+  const [removeIslands, setRemoveIslands] = useState(true);
+  const [sigThreshold, setSigThreshold] = useState(185);
+  const [defringe, setDefringe] = useState(true);
+  const [extraSeeds, setExtraSeeds] = useState<RgbColor[]>([]);
+  const [eyedropperActive, setEyedropperActive] = useState(false);
+
+  /* Working-resolution cropped image & alpha matte (for fast instant tuning + manual brush) */
+  const [workDims, setWorkDims] = useState({ w: 0, h: 0 });
+  const workRgbaRef = useRef<Uint8ClampedArray | null>(null);
+  const aiRawConfRef = useRef<Float32Array | null>(null);
+  const activeAlphaRef = useRef<Float32Array | null>(null);
+  const manualDeltaRef = useRef<Float32Array | null>(null); // NaN = untouched, 0 = erased, 1 = restored
+  const [matteVersion, setMatteVersion] = useState(0);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiNotice, setAiNotice] = useState('');
+
+  /* Manual touch-up brush */
+  const [brushMode, setBrushMode] = useState<BrushMode>('off');
+  const [brushSize, setBrushSize] = useState(18);
+  const brushingRef = useRef(false);
+  const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  /* Output format & compression */
+  const [imgQuality, setImgQuality] = useState(88);
+  const [imgMime, setImgMime] = useState<'image/jpeg' | 'image/png' | 'image/webp'>('image/jpeg');
+  const [outputUrl, setOutputUrl] = useState('');
+  const [outputBytes, setOutputBytes] = useState(0);
+
+  const safeTargetW = Math.max(16, Math.min(4000, Math.round(targetW || 300)));
+  const safeTargetH = Math.max(16, Math.min(4000, Math.round(targetH || 300)));
+  const targetRatio = safeTargetW / safeTargetH;
+
+  const activeBgRgb: RgbColor | null =
+    bgColorValue === 'transparent'
+      ? null
+      : bgColorValue === 'custom'
+        ? hexToRgb(customBgHex) || { r: 255, g: 255, b: 255 }
+        : hexToRgb(bgColorValue) || { r: 255, g: 255, b: 255 };
+
+  const effectiveMime =
+    bgMode !== 'keep' && bgColorValue === 'transparent' && imgMime === 'image/jpeg'
+      ? 'image/png'
+      : imgMime;
+
+  /* ---------- Load Source Image ---------- */
+  const handleSelectImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    onError('');
+    setAiNotice('');
+    setImgOrigBytes(file.size);
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const url = typeof reader.result === 'string' ? reader.result : '';
+      if (!url) return;
+      try {
+        const img = await loadImageElement(url);
+        sourceImgRef.current = img;
+        setImgSrc(url);
+        setImgOrigDims({ w: img.width, h: img.height });
+        setZoom(1);
+        setPanX(0);
+        setPanY(0);
+        setExtraSeeds([]);
+        aiRawConfRef.current = null;
+        manualDeltaRef.current = null;
+        activeAlphaRef.current = null;
+        setBrushMode('off');
+        setOutputUrl('');
+        setOutputBytes(0);
+        setMatteVersion((v) => v + 1);
+      } catch {
+        onError('ছবিটি পড়তে সমস্যা হয়েছে। সঠিক JPG/PNG/WEBP ছবি দিন।');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  /* ---------- Build Cropped Working Buffer whenever crop/target changes ---------- */
+  const buildCroppedWorkingBuffer = useCallback(() => {
+    const img = sourceImgRef.current;
+    if (!img) return;
+    const scale = Math.min(1, WORK_MAX_DIM / Math.max(safeTargetW, safeTargetH));
+    const ww = Math.max(48, Math.round(safeTargetW * scale));
+    const wh = Math.max(48, Math.round(safeTargetH * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = ww;
+    canvas.height = wh;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const fillBg = activeBgRgb ? `rgb(${activeBgRgb.r},${activeBgRgb.g},${activeBgRgb.b})` : '#FFFFFF';
+    ctx.fillStyle = fillBg;
+    ctx.fillRect(0, 0, ww, wh);
+
+    if (fitMode === 'crop') {
+      const rect = computeCoverCropRect(img.width, img.height, safeTargetW, safeTargetH, zoom, panX, panY);
+      ctx.drawImage(img, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, ww, wh);
+    } else {
+      const fitScale = Math.min(ww / img.width, wh / img.height);
+      const dw = img.width * fitScale;
+      const dh = img.height * fitScale;
+      const dx = (ww - dw) / 2;
+      const dy = (wh - dh) / 2;
+      ctx.drawImage(img, dx, dy, dw, dh);
+    }
+
+    const data = ctx.getImageData(0, 0, ww, wh).data;
+    workRgbaRef.current = new Uint8ClampedArray(data);
+    setWorkDims({ w: ww, h: wh });
+
+    // Reset cached AI & manual mask if cropped dimensions/content changed
+    if (!manualDeltaRef.current || manualDeltaRef.current.length !== ww * wh) {
+      const blank = new Float32Array(ww * wh);
+      blank.fill(NaN);
+      manualDeltaRef.current = blank;
+    } else {
+      manualDeltaRef.current.fill(NaN);
+    }
+    aiRawConfRef.current = null;
+  }, [activeBgRgb?.r, activeBgRgb?.g, activeBgRgb?.b, fitMode, panX, panY, safeTargetH, safeTargetW, zoom]);
+
+  // Rebuild working buffer on crop/source changes
+  useEffect(() => {
+    if (!imgSrc) return;
+    buildCroppedWorkingBuffer();
+    setMatteVersion((v) => v + 1);
+  }, [imgSrc, safeTargetW, safeTargetH, fitMode, zoom, panX, panY, buildCroppedWorkingBuffer]);
+
+  /* ---------- Compute Active Alpha Matte ---------- */
+  const recomputeMatte = useCallback(
+    async (runFreshAi = false) => {
+      const rgba = workRgbaRef.current;
+      if (!rgba || workDims.w === 0 || workDims.h === 0) return;
+      const { w, h } = workDims;
+
+      if (bgMode === 'keep') {
+        const solid = new Float32Array(w * h);
+        solid.fill(1);
+        activeAlphaRef.current = solid;
+        setMatteVersion((v) => v + 1);
+        return;
+      }
+
+      if (bgMode === 'signature') {
+        const mask = buildSignatureAlphaMask(rgba, w, h, sigThreshold);
+        activeAlphaRef.current = mask;
+        setMatteVersion((v) => v + 1);
+        return;
+      }
+
+      if (bgMode === 'color-key') {
+        const borderSeeds = sampleBorderSeedColors(rgba, w, h);
+        const allSeeds = [...extraSeeds, ...borderSeeds];
+        const mask = buildColorKeyBackgroundMask(
+          rgba,
+          w,
+          h,
+          allSeeds,
+          colorTol,
+          colorFeather,
+          removeIslands,
+          edgeShrink
+        );
+        activeAlphaRef.current = mask;
+        setMatteVersion((v) => v + 1);
+        return;
+      }
+
+      // bgMode === 'ai-portrait'
+      let rawConf = aiRawConfRef.current;
+      if (!rawConf || rawConf.length !== w * h || runFreshAi) {
+        setAiLoading(true);
+        setAiNotice('AI পোর্ট্রেট মডেল দিয়ে ব্যাকগ্রাউন্ড আলাদা করা হচ্ছে...');
+        try {
+          const tempCanvas = document.createElement('canvas');
+          tempCanvas.width = w;
+          tempCanvas.height = h;
+          const tCtx = tempCanvas.getContext('2d');
+          if (tCtx) {
+            tCtx.putImageData(new ImageData(new Uint8ClampedArray(rgba), w, h), 0, 0);
+            rawConf = await runAiPortraitSegmentation(tempCanvas, w, h);
+          }
+        } catch {
+          rawConf = null;
+        } finally {
+          setAiLoading(false);
+        }
+
+        if (rawConf) {
+          aiRawConfRef.current = rawConf;
+          setAiNotice('AI দিয়ে মানুষ ও ব্যাকগ্রাউন্ড নিখুঁতভাবে আলাদা হয়েছে! এজ বা ব্রাশ দিয়ে ফাইন-টিউন করতে পারেন।');
+        } else {
+          // Seamless fallback to perceptual color removal when offline / non-human
+          const borderSeeds = sampleBorderSeedColors(rgba, w, h);
+          const allSeeds = [...extraSeeds, ...borderSeeds];
+          const fallback = buildColorKeyBackgroundMask(
+            rgba,
+            w,
+            h,
+            allSeeds,
+            colorTol,
+            colorFeather,
+            removeIslands,
+            edgeShrink
+          );
+          activeAlphaRef.current = fallback;
+          setAiNotice(
+            'AI মডেল লোড হয়নি (অফলাইন/অন্য ছবি) — স্বয়ংক্রিয় স্মার্ট কালার মোডে ব্যাকগ্রাউন্ড পরিষ্কার করা হয়েছে। প্রয়োজনে আইড্রপার বা ব্রাশ ব্যবহার করুন।'
+          );
+          setMatteVersion((v) => v + 1);
+          return;
+        }
+      }
+
+      const refined = refineAiConfidenceMask(rawConf, w, h, aiCutoff / 100, 0.12, edgeShrink);
+      activeAlphaRef.current = refined;
+      setMatteVersion((v) => v + 1);
+    },
+    [aiCutoff, bgMode, colorFeather, colorTol, edgeShrink, extraSeeds, removeIslands, sigThreshold, workDims]
+  );
+
+  // Trigger matte recomputation when background controls change
+  useEffect(() => {
+    if (!imgSrc || workDims.w === 0) return;
+    if (bgMode === 'ai-portrait' && !aiRawConfRef.current) {
+      // Wait slightly or run automatically once
+      const timer = window.setTimeout(() => {
+        void recomputeMatte(false);
+      }, 150);
+      return () => window.clearTimeout(timer);
+    }
+    void recomputeMatte(false);
+  }, [
+    imgSrc,
+    workDims.w,
+    workDims.h,
+    bgMode,
+    aiCutoff,
+    edgeShrink,
+    colorTol,
+    colorFeather,
+    removeIslands,
+    sigThreshold,
+    extraSeeds,
+    recomputeMatte,
+  ]);
+
+  /* ---------- Render Composite Preview Canvas + Export Output ---------- */
+  useEffect(() => {
+    const rgba = workRgbaRef.current;
+    const canvas = previewCanvasRef.current;
+    if (!rgba || !canvas || workDims.w === 0 || workDims.h === 0) return;
+
+    const { w, h } = workDims;
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const baseAlpha = activeAlphaRef.current;
+    const mergedAlpha = new Float32Array(w * h);
+    const manual = manualDeltaRef.current;
+
+    for (let i = 0; i < w * h; i++) {
+      if (bgMode === 'keep') {
+        mergedAlpha[i] = 1;
+      } else if (manual && !Number.isNaN(manual[i])) {
+        mergedAlpha[i] = manual[i];
+      } else if (baseAlpha && baseAlpha.length === w * h) {
+        mergedAlpha[i] = baseAlpha[i];
+      } else {
+        mergedAlpha[i] = 1;
+      }
+    }
+
+    const composited =
+      bgMode === 'keep'
+        ? rgba
+        : compositeForegroundWithBackground(
+            rgba,
+            mergedAlpha,
+            w,
+            h,
+            activeBgRgb,
+            defringe && bgMode !== 'signature'
+          );
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.putImageData(new ImageData(new Uint8ClampedArray(composited), w, h), 0, 0);
+
+    // Update live final sized output URL & KB size
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = safeTargetW;
+    outCanvas.height = safeTargetH;
+    const oCtx = outCanvas.getContext('2d');
+    if (oCtx) {
+      if (effectiveMime === 'image/jpeg') {
+        oCtx.fillStyle = activeBgRgb
+          ? `rgb(${activeBgRgb.r},${activeBgRgb.g},${activeBgRgb.b})`
+          : '#FFFFFF';
+        oCtx.fillRect(0, 0, safeTargetW, safeTargetH);
+      }
+      oCtx.imageSmoothingEnabled = true;
+      oCtx.imageSmoothingQuality = 'high';
+      oCtx.drawImage(canvas, 0, 0, safeTargetW, safeTargetH);
+      const dataUrl = outCanvas.toDataURL(effectiveMime, imgQuality / 100);
+      const bytes = Math.round(((dataUrl.split(',')[1] || '').length * 3) / 4);
+      setOutputUrl(dataUrl);
+      setOutputBytes(bytes);
+    }
+  }, [
+    matteVersion,
+    workDims,
+    bgMode,
+    activeBgRgb?.r,
+    activeBgRgb?.g,
+    activeBgRgb?.b,
+    defringe,
+    safeTargetW,
+    safeTargetH,
+    effectiveMime,
+    imgQuality,
+  ]);
+
+  /* ---------- Interactive Crop Drag ---------- */
+  const handleCropPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!imgSrc || fitMode !== 'crop') return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    draggingCropRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origPanX: panX,
+      origPanY: panY,
+    };
+  };
+
+  const handleCropPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = draggingCropRef.current;
+    if (!drag) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const dx = (e.clientX - drag.startX) / Math.max(1, rect.width);
+    const dy = (e.clientY - drag.startY) / Math.max(1, rect.height);
+    // Moving mouse right pulls image right → shifts crop window left
+    setPanX(Math.max(-1, Math.min(1, drag.origPanX - dx * 2.2)));
+    setPanY(Math.max(-1, Math.min(1, drag.origPanY - dy * 2.2)));
+  };
+
+  const handleCropPointerUp = () => {
+    draggingCropRef.current = null;
+  };
+
+  /* ---------- Manual Touch-Up Brush & Eyedropper on Preview Canvas ---------- */
+  const paintBrushAt = (clientX: number, clientY: number) => {
+    const canvas = previewCanvasRef.current;
+    const rgba = workRgbaRef.current;
+    const manual = manualDeltaRef.current;
+    if (!canvas || !rgba || !manual) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const x = ((clientX - rect.left) / Math.max(1, rect.width)) * workDims.w;
+    const y = ((clientY - rect.top) / Math.max(1, rect.height)) * workDims.h;
+
+    if (eyedropperActive) {
+      const ix = Math.max(0, Math.min(workDims.w - 1, Math.round(x)));
+      const iy = Math.max(0, Math.min(workDims.h - 1, Math.round(y)));
+      const p4 = (iy * workDims.w + ix) * 4;
+      setExtraSeeds((prev) => [
+        { r: rgba[p4], g: rgba[p4 + 1], b: rgba[p4 + 2] },
+        ...prev.slice(0, 7),
+      ]);
+      setEyedropperActive(false);
+      if (bgMode === 'keep' || bgMode === 'ai-portrait') {
+        setBgMode('color-key');
+      }
+      onStatusToast('ব্যাকগ্রাউন্ডের রং সিলেক্ট হয়েছে ও পরিষ্কার করা হচ্ছে।');
+      return;
+    }
+
+    if (brushMode === 'off') return;
+    const radius = Math.max(3, (brushSize / 2) * (workDims.w / Math.max(1, rect.width)));
+    const val = brushMode === 'erase' ? 0 : 1;
+    const r2 = radius * radius;
+    const minX = Math.max(0, Math.floor(x - radius));
+    const maxX = Math.min(workDims.w - 1, Math.ceil(x + radius));
+    const minY = Math.max(0, Math.floor(y - radius));
+    const maxY = Math.min(workDims.h - 1, Math.ceil(y + radius));
+
+    for (let py = minY; py <= maxY; py++) {
+      const dy = py - y;
+      for (let px = minX; px <= maxX; px++) {
+        const dx = px - x;
+        if (dx * dx + dy * dy <= r2) {
+          manual[py * workDims.w + px] = val;
+        }
+      }
+    }
+    setMatteVersion((v) => v + 1);
+  };
+
+  const handleDownload = () => {
+    if (!outputUrl) {
+      onError('প্রথমে একটি ছবি আপলোড করুন।');
+      return;
+    }
+    const ext =
+      effectiveMime === 'image/png' ? 'png' : effectiveMime === 'image/webp' ? 'webp' : 'jpg';
+    const a = document.createElement('a');
+    a.href = outputUrl;
+    a.download = `hemal_${safeTargetW}x${safeTargetH}_${bgMode === 'keep' ? 'crop' : 'bg'}.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    onStatusToast(`ছবি (${safeTargetW}×${safeTargetH}) সফলভাবে ডাউনলোড হয়েছে।`);
+  };
+
+  // Compute CSS preview object position & size inside the interactive crop box
+  const cropRect =
+    imgSrc && imgOrigDims.w > 0
+      ? computeCoverCropRect(imgOrigDims.w, imgOrigDims.h, safeTargetW, safeTargetH, zoom, panX, panY)
+      : null;
+
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      {/* Left Column: Controls */}
+      <div className="xl:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-5 text-xs">
+        <div>
+          <h3 className="text-sm font-bold text-[#0B162C] dark:text-white flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-[#1E3A8A] dark:text-blue-400" />
+            স্মার্ট ক্রপ, রিসাইজ ও ব্যাকগ্রাউন্ড চেঞ্জার
+          </h3>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+            ছবি টেনে প্রসারিত না করে (No Stretch) গ্রাহকের সাইজ অনুযায়ী নিখুঁত ক্রপ করুন এবং AI দিয়ে
+            ব্যাকগ্রাউন্ড বদলান।
+          </p>
+        </div>
+
+        {/* Upload */}
+        <label className="flex items-center justify-center gap-2 p-4 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-[#1E3A8A] cursor-pointer font-semibold text-slate-700 dark:text-slate-200 transition-colors">
+          <Upload className="w-4 h-4 text-[#1E3A8A] dark:text-blue-400" />
+          <span>{imgSrc ? 'অন্য ছবি আপলোড করুন' : 'ছবি আপলোড করুন (JPG / PNG / WEBP)'}</span>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleSelectImage}
+            className="sr-only"
+          />
+        </label>
+
+        {/* Presets */}
+        <div className="space-y-1.5">
+          <div className="font-semibold text-slate-600 dark:text-slate-300">দ্রুত সাইজ প্রিসেট:</div>
+          <div className="flex flex-wrap gap-1.5">
+            {IMAGE_PRESETS.map((p) => {
+              const active = safeTargetW === p.w && safeTargetH === p.h;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    setTargetW(p.w);
+                    setTargetH(p.h);
+                    setZoom(1);
+                    setPanX(0);
+                    setPanY(0);
+                    if (p.id === 'signature') {
+                      setBgMode('signature');
+                      setBgColorValue('#FFFFFF');
+                    }
+                  }}
+                  className={`px-2.5 py-1.5 rounded-lg border font-semibold text-[11px] transition-colors ${
+                    active
+                      ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
+                      : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-[#1E3A8A] text-slate-700 dark:text-slate-200'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Custom Size + Fit Mode */}
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              প্রস্থ (Width px)
+            </label>
+            <input
+              type="number"
+              min={16}
+              max={4000}
+              value={targetW}
+              onChange={(e) => setTargetW(Number(e.target.value))}
+              className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 font-mono-num"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              উচ্চতা (Height px)
+            </label>
+            <input
+              type="number"
+              min={16}
+              max={4000}
+              value={targetH}
+              onChange={(e) => setTargetH(Number(e.target.value))}
+              className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 font-mono-num"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setFitMode('crop')}
+            className={`py-2 px-3 rounded-lg border font-semibold text-[11px] transition-colors ${
+              fitMode === 'crop'
+                ? 'bg-blue-50 dark:bg-blue-950/60 border-[#1E3A8A] text-[#1E3A8A] dark:text-blue-300'
+                : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            ক্রপ করে বসান (No Stretch)
+          </button>
+          <button
+            type="button"
+            onClick={() => setFitMode('contain')}
+            className={`py-2 px-3 rounded-lg border font-semibold text-[11px] transition-colors ${
+              fitMode === 'contain'
+                ? 'bg-blue-50 dark:bg-blue-950/60 border-[#1E3A8A] text-[#1E3A8A] dark:text-blue-300'
+                : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            সম্পূর্ণ ছবি ফিট (With BG)
+          </button>
+        </div>
+
+        {/* Background Change Controls */}
+        <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-[#0B162C] dark:text-white flex items-center gap-1.5">
+              <Wand2 className="w-4 h-4 text-[#1E3A8A] dark:text-blue-400" />
+              ব্যাকগ্রাউন্ড পরিবর্তন (BG Remover)
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5">
+            {(
+              [
+                { id: 'keep', label: 'আসল রাখুন' },
+                { id: 'ai-portrait', label: 'AI পোর্ট্রেট (মানুষ)' },
+                { id: 'color-key', label: 'রং ভিত্তিক (যেকোনো)' },
+                { id: 'signature', label: 'স্বাক্ষর ক্লিনার' },
+              ] as Array<{ id: BgMode; label: string }>
+            ).map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => {
+                  setBgMode(m.id);
+                  if (m.id === 'ai-portrait') {
+                    aiRawConfRef.current = null;
+                  }
+                }}
+                className={`py-2 px-2.5 rounded-lg border font-semibold text-[11px] transition-colors ${
+                  bgMode === m.id
+                    ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
+                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-[#1E3A8A]'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          {bgMode !== 'keep' && (
+            <div className="space-y-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+              {/* Background Color Swatches */}
+              <div className="space-y-1.5">
+                <div className="font-semibold text-slate-700 dark:text-slate-200">
+                  নতুন ব্যাকগ্রাউন্ড রং:
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {BG_SWATCHES.map((sw) => {
+                    const selected = bgColorValue === sw.value;
+                    return (
+                      <button
+                        key={sw.id}
+                        type="button"
+                        onClick={() => setBgColorValue(sw.value)}
+                        title={sw.label}
+                        className={`px-2 py-1 rounded-md border text-[11px] font-semibold flex items-center gap-1.5 transition-all ${
+                          selected
+                            ? 'border-[#1E3A8A] ring-2 ring-[#1E3A8A]/25 bg-white dark:bg-slate-900'
+                            : 'border-slate-300 dark:border-slate-600 bg-white/70 dark:bg-slate-900/50'
+                        }`}
+                      >
+                        <span
+                          className="w-3.5 h-3.5 rounded-sm border border-slate-300 inline-block"
+                          style={
+                            sw.hex
+                              ? { backgroundColor: sw.hex }
+                              : {
+                                  backgroundImage:
+                                    'linear-gradient(45deg, #cbd5e1 25%, transparent 25%), linear-gradient(-45deg, #cbd5e1 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #cbd5e1 75%), linear-gradient(-45deg, transparent 75%, #cbd5e1 75%)',
+                                  backgroundSize: '8px 8px',
+                                  backgroundPosition: '0 0, 0 4px, 4px -4px, -4px 0',
+                                }
+                          }
+                        />
+                        <span>{sw.label}</span>
+                      </button>
+                    );
+                  })}
+
+                  <label className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 cursor-pointer text-[11px] font-semibold">
+                    <input
+                      type="color"
+                      value={customBgHex}
+                      onChange={(e) => {
+                        setCustomBgHex(e.target.value);
+                        setBgColorValue('custom');
+                      }}
+                      className="w-4 h-4 p-0 border-0 rounded cursor-pointer"
+                    />
+                    কাস্টম
+                  </label>
+                </div>
+              </div>
+
+              {/* AI Portrait Fine-Tune */}
+              {bgMode === 'ai-portrait' && (
+                <div className="space-y-2.5">
+                  <div>
+                    <div className="flex justify-between mb-1">
+                      <span className="font-semibold text-slate-600 dark:text-slate-300">
+                        মাস্ক সংবেদনশীলতা (Cutoff)
+                      </span>
+                      <span className="font-mono-num">{aiCutoff}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={20}
+                      max={85}
+                      value={aiCutoff}
+                      onChange={(e) => setAiCutoff(Number(e.target.value))}
+                      className="w-full accent-[#1E3A8A]"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between mb-1">
+                      <span className="font-semibold text-slate-600 dark:text-slate-300">
+                        এজ ট্রিম (Halo মুছে ফেলা)
+                      </span>
+                      <span className="font-mono-num">{edgeShrink} px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={4}
+                      value={edgeShrink}
+                      onChange={(e) => setEdgeShrink(Number(e.target.value))}
+                      className="w-full accent-[#1E3A8A]"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={aiLoading || !imgSrc}
+                    onClick={() => void recomputeMatte(true)}
+                    className="w-full py-1.5 rounded-lg bg-[#0B162C] dark:bg-blue-600 text-white font-semibold disabled:opacity-50"
+                  >
+                    {aiLoading ? 'AI প্রসেস চলছে...' : 'পুনরায় AI ব্যাকগ্রাউন্ড ডিটেক্ট করুন'}
+                  </button>
+                </div>
+              )}
+
+              {/* Color Key Fine-Tune */}
+              {bgMode === 'color-key' && (
+                <div className="space-y-2.5">
+                  <div>
+                    <div className="flex justify-between mb-1">
+                      <span className="font-semibold text-slate-600 dark:text-slate-300">
+                        টলারেন্স (যত বেশি তত পরিষ্কার)
+                      </span>
+                      <span className="font-mono-num">{colorTol}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={10}
+                      max={120}
+                      value={colorTol}
+                      onChange={(e) => setColorTol(Number(e.target.value))}
+                      className="w-full accent-[#1E3A8A]"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between mb-1">
+                      <span className="font-semibold text-slate-600 dark:text-slate-300">
+                        এজ সফটনেস (Feather)
+                      </span>
+                      <span className="font-mono-num">{colorFeather}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={2}
+                      max={45}
+                      value={colorFeather}
+                      onChange={(e) => setColorFeather(Number(e.target.value))}
+                      className="w-full accent-[#1E3A8A]"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={removeIslands}
+                        onChange={(e) => setRemoveIslands(e.target.checked)}
+                        className="accent-[#1E3A8A]"
+                      />
+                      ভেতরের ফাঁকা অংশও মুছুন
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEyedropperActive((a) => !a);
+                        setBrushMode('off');
+                      }}
+                      className={`px-2.5 py-1 rounded border font-semibold text-[11px] flex items-center gap-1 ${
+                        eyedropperActive
+                          ? 'bg-amber-100 border-amber-500 text-amber-900'
+                          : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600'
+                      }`}
+                    >
+                      <Pipette className="w-3 h-3" />
+                      রং বাছুন
+                    </button>
+                  </div>
+                  {extraSeeds.length > 0 && (
+                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <span>অতিরিক্ত সিলেক্টেড রং: {extraSeeds.length}টি</span>
+                      <button
+                        type="button"
+                        onClick={() => setExtraSeeds([])}
+                        className="text-rose-600 hover:underline font-semibold"
+                      >
+                        রিসেট
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Signature Mode */}
+              {bgMode === 'signature' && (
+                <div>
+                  <div className="flex justify-between mb-1">
+                    <span className="font-semibold text-slate-600 dark:text-slate-300">
+                      কাগজের সাদা সীমা (Threshold)
+                    </span>
+                    <span className="font-mono-num">{sigThreshold}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={90}
+                    max={240}
+                    value={sigThreshold}
+                    onChange={(e) => setSigThreshold(Number(e.target.value))}
+                    className="w-full accent-[#1E3A8A]"
+                  />
+                </div>
+              )}
+
+              {bgMode !== 'signature' && (
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={defringe}
+                    onChange={(e) => setDefringe(e.target.checked)}
+                    className="accent-[#1E3A8A]"
+                  />
+                  চুল ও কাঁধের ধারের পুরনো রঙ মুছে ফেলুন (De-fringe)
+                </label>
+              )}
+
+              {aiNotice && (
+                <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-[11px] text-blue-900 dark:text-blue-200 leading-relaxed">
+                  {aiNotice}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Compression Settings */}
+        <div className="pt-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-3">
+          <div>
+            <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              ফরম্যাট
+            </label>
+            <select
+              value={effectiveMime}
+              onChange={(e) => setImgMime(e.target.value as typeof imgMime)}
+              className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-2"
+            >
+              <option value="image/jpeg">JPEG (সবচেয়ে কম KB)</option>
+              <option value="image/png">PNG (স্বচ্ছ / সর্বোচ্চ মান)</option>
+              <option value="image/webp">WEBP</option>
+            </select>
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              কোয়ালিটি: <span className="font-mono-num">{imgQuality}%</span>
+            </label>
+            <input
+              type="range"
+              min={15}
+              max={100}
+              value={imgQuality}
+              onChange={(e) => setImgQuality(Number(e.target.value))}
+              className="w-full mt-2 accent-[#1E3A8A]"
+            />
+          </div>
+        </div>
+
+        <button
+          type="button"
+          disabled={!outputUrl}
+          onClick={handleDownload}
+          className="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold flex items-center justify-center gap-1.5 transition-colors"
+        >
+          <Download className="w-4 h-4" />
+          ফাইনাল ছবি ডাউনলোড ({safeTargetW}×{safeTargetH})
+        </button>
+      </div>
+
+      {/* Right Column: Interactive Cropper + Live Result Preview + Touch-Up Brush */}
+      <div className="xl:col-span-7 space-y-5 text-xs">
+        {!imgSrc ? (
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-14 text-center text-slate-400">
+            বাম পাশ থেকে একটি ছবি আপলোড করলে এখানে <strong>ড্র্যাগ করে ক্রপ</strong>,{' '}
+            <strong>AI ব্যাকগ্রাউন্ড পরিবর্তন</strong> ও <strong>টাচ-আপ ব্রাশ</strong> দেখা যাবে।
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {/* Interactive Crop Frame */}
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="font-bold text-[#0B162C] dark:text-white flex items-center gap-1.5">
+                  <Move className="w-3.5 h-3.5 text-[#1E3A8A] dark:text-blue-400" />
+                  ক্রপ ফ্রেম ({safeTargetW}×{safeTargetH})
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setZoom(1);
+                    setPanX(0);
+                    setPanY(0);
+                  }}
+                  className="text-[11px] font-semibold text-slate-500 hover:text-[#1E3A8A] flex items-center gap-1"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  রিসেট
+                </button>
+              </div>
+
+              <div
+                onPointerDown={handleCropPointerDown}
+                onPointerMove={handleCropPointerMove}
+                onPointerUp={handleCropPointerUp}
+                onPointerCancel={handleCropPointerUp}
+                className={`relative w-full mx-auto overflow-hidden rounded-lg border-2 border-[#1E3A8A] bg-slate-100 dark:bg-slate-800 select-none ${
+                  fitMode === 'crop' ? 'cursor-grab active:cursor-grabbing' : ''
+                }`}
+                style={{
+                  aspectRatio: `${targetRatio}`,
+                  maxHeight: '320px',
+                }}
+              >
+                {fitMode === 'crop' && cropRect ? (
+                  <img
+                    src={imgSrc}
+                    alt="Crop preview"
+                    draggable={false}
+                    className="absolute max-w-none pointer-events-none"
+                    style={{
+                      width: `${(imgOrigDims.w / cropRect.sw) * 100}%`,
+                      height: `${(imgOrigDims.h / cropRect.sh) * 100}%`,
+                      left: `${-(cropRect.sx / cropRect.sw) * 100}%`,
+                      top: `${-(cropRect.sy / cropRect.sh) * 100}%`,
+                    }}
+                  />
+                ) : (
+                  <img
+                    src={imgSrc}
+                    alt="Fit preview"
+                    draggable={false}
+                    className="w-full h-full object-contain pointer-events-none"
+                  />
+                )}
+                {/* Subtle rule-of-thirds guide grid */}
+                {fitMode === 'crop' && (
+                  <div className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3 opacity-35">
+                    {Array.from({ length: 9 }).map((_, idx) => (
+                      <div key={idx} className="border border-white/60" />
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {fitMode === 'crop' && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1">
+                      <ZoomIn className="w-3.5 h-3.5" />
+                      জুম (ড্র্যাগ করে মুখ/অবস্থান ঠিক করুন)
+                    </span>
+                    <span className="font-mono-num">{zoom.toFixed(2)}×</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={1}
+                    max={3.5}
+                    step={0.05}
+                    value={zoom}
+                    onChange={(e) => setZoom(Number(e.target.value))}
+                    className="w-full accent-[#1E3A8A]"
+                  />
+                </div>
+              )}
+
+              <div className="font-mono-num text-[11px] text-slate-500">
+                মূল ছবি: {imgOrigDims.w}×{imgOrigDims.h} px · {(imgOrigBytes / 1024).toFixed(1)} KB
+              </div>
+            </div>
+
+            {/* Live Processed Result + Touch-Up Brush */}
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-bold text-[#1E3A8A] dark:text-blue-400 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  চূড়ান্ত ফলাফল ({safeTargetW}×{safeTargetH})
+                </div>
+                <span className="font-mono-num text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                  {outputBytes > 0 ? `${(outputBytes / 1024).toFixed(1)} KB` : '—'}
+                </span>
+              </div>
+
+              <div
+                className="relative w-full mx-auto rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden flex items-center justify-center"
+                style={{
+                  aspectRatio: `${targetRatio}`,
+                  maxHeight: '320px',
+                  backgroundImage:
+                    'linear-gradient(45deg, #e2e8f0 25%, transparent 25%), linear-gradient(-45deg, #e2e8f0 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e2e8f0 75%), linear-gradient(-45deg, transparent 75%, #e2e8f0 75%)',
+                  backgroundSize: '14px 14px',
+                  backgroundPosition: '0 0, 0 7px, 7px -7px, -7px 0',
+                }}
+              >
+                <canvas
+                  ref={previewCanvasRef}
+                  onPointerDown={(e) => {
+                    if (brushMode !== 'off' || eyedropperActive) {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      brushingRef.current = true;
+                      paintBrushAt(e.clientX, e.clientY);
+                    }
+                  }}
+                  onPointerMove={(e) => {
+                    if (brushingRef.current && brushMode !== 'off') {
+                      paintBrushAt(e.clientX, e.clientY);
+                    }
+                  }}
+                  onPointerUp={() => {
+                    brushingRef.current = false;
+                  }}
+                  onPointerCancel={() => {
+                    brushingRef.current = false;
+                  }}
+                  className={`w-full h-full object-contain touch-none ${
+                    eyedropperActive
+                      ? 'cursor-crosshair'
+                      : brushMode !== 'off'
+                        ? 'cursor-cell'
+                        : ''
+                  }`}
+                />
+                {aiLoading && (
+                  <div className="absolute inset-0 bg-slate-900/45 text-white flex items-center justify-center font-semibold text-xs">
+                    AI ব্যাকগ্রাউন্ড প্রসেস চলছে...
+                  </div>
+                )}
+              </div>
+
+              {/* Manual Touch-Up Brush Toolbar */}
+              {bgMode !== 'keep' && (
+                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1">
+                      <Eraser className="w-3.5 h-3.5" />
+                      ম্যানুয়াল টাচ-আপ:
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {(
+                        [
+                          { id: 'off', label: 'বন্ধ' },
+                          { id: 'erase', label: 'মুছুন' },
+                          { id: 'restore', label: 'ফেরান' },
+                        ] as Array<{ id: BrushMode; label: string }>
+                      ).map((b) => (
+                        <button
+                          key={b.id}
+                          type="button"
+                          onClick={() => {
+                            setBrushMode(b.id);
+                            setEyedropperActive(false);
+                          }}
+                          className={`px-2 py-1 rounded text-[11px] font-semibold border ${
+                            brushMode === b.id
+                              ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
+                              : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600'
+                          }`}
+                        >
+                          {b.label}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        title="ব্রাশ দাগ রিসেট"
+                        onClick={() => {
+                          manualDeltaRef.current?.fill(NaN);
+                          setMatteVersion((v) => v + 1);
+                        }}
+                        className="p-1 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:text-rose-600"
+                      >
+                        <Undo2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  {brushMode !== 'off' && (
+                    <div className="flex items-center gap-2 text-[11px]">
+                      <span>ব্রাশ সাইজ:</span>
+                      <input
+                        type="range"
+                        min={6}
+                        max={60}
+                        value={brushSize}
+                        onChange={(e) => setBrushSize(Number(e.target.value))}
+                        className="flex-1 accent-[#1E3A8A]"
+                      />
+                      <span className="font-mono-num w-8 text-right">{brushSize}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
