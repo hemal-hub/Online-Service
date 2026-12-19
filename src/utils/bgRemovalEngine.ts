@@ -177,15 +177,20 @@ export async function warpIdCardSideToDataUrl(
     { x: normalizedQuad[3].x * (sw - 1), y: normalizedQuad[3].y * (sh - 1) },
   ];
 
-  const warped = warpRgbaPerspective(srcImgData.data, sw, sh, pxQuad, outW, outH);
+  const safeOutW = Math.max(16, Math.round(outW));
+  const safeOutH = Math.max(16, Math.round(outH));
+  const warped = warpRgbaPerspective(srcImgData.data, sw, sh, pxQuad, safeOutW, safeOutH);
   const filtered = applyPhotocopyEnhancement(warped, mode, brightness, contrast);
 
   const outCanvas = document.createElement('canvas');
-  outCanvas.width = outW;
-  outCanvas.height = outH;
+  outCanvas.width = safeOutW;
+  outCanvas.height = safeOutH;
   const oCtx = outCanvas.getContext('2d');
   if (!oCtx) throw new Error('Canvas 2D unavailable.');
-  const outImgData = new ImageData(new Uint8ClampedArray(filtered), outW, outH);
+  if (filtered.length !== safeOutW * safeOutH * 4) {
+    throw new Error('Warped image buffer size mismatch.');
+  }
+  const outImgData = new ImageData(new Uint8ClampedArray(filtered), safeOutW, safeOutH);
   oCtx.putImageData(outImgData, 0, 0);
   return outCanvas.toDataURL('image/png');
 }

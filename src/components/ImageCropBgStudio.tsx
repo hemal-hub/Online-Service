@@ -91,13 +91,13 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
   const [extraSeeds, setExtraSeeds] = useState<RgbColor[]>([]);
   const [eyedropperActive, setEyedropperActive] = useState(false);
 
-  /* Working-resolution cropped image & alpha matte (for fast instant tuning + manual brush) */
-  const [workDims, setWorkDims] = useState({ w: 0, h: 0 });
-  const workRgbaRef = useRef<Uint8ClampedArray | null>(null);
-  const aiRawConfRef = useRef<Float32Array | null>(null);
-  const activeAlphaRef = useRef<Float32Array | null>(null);
-  const manualDeltaRef = useRef<Float32Array | null>(null); // NaN = untouched, 0 = erased, 1 = restored
+  /* Working-resolution cropped image & alpha matte (atomic buffer+dims to prevent stale ImageData mismatches) */
+  const workBufRef = useRef<{ rgba: Uint8ClampedArray; w: number; h: number } | null>(null);
+  const aiRawConfRef = useRef<{ data: Float32Array; w: number; h: number } | null>(null);
+  const activeAlphaRef = useRef<{ data: Float32Array; w: number; h: number } | null>(null);
+  const manualDeltaRef = useRef<{ data: Float32Array; w: number; h: number } | null>(null); // NaN = untouched, 0 = erased, 1 = restored
   const [matteVersion, setMatteVersion] = useState(0);
+  const [workVersion, setWorkVersion] = useState(0);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiNotice, setAiNotice] = useState('');
 
@@ -153,9 +153,11 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
         aiRawConfRef.current = null;
         manualDeltaRef.current = null;
         activeAlphaRef.current = null;
+        workBufRef.current = null;
         setBrushMode('off');
         setOutputUrl('');
         setOutputBytes(0);
+        setWorkVersion((v) => v + 1);
         setMatteVersion((v) => v + 1);
       } catch {
         onError('ছবিটি পড়তে সমস্যা হয়েছে। সঠিক JPG/PNG/WEBP ছবি দিন।');
@@ -195,18 +197,25 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
     }
 
     const data = ctx.getImageData(0, 0, ww, wh).data;
-    workRgbaRef.current = new Uint8ClampedArray(data);
-    setWorkDims({ w: ww, h: wh });
+    const rgbaCopy = new Uint8ClampedArray(data);
+    workBufRef.current = { rgba: rgbaCopy, w: ww, h: wh };
 
     // Reset cached AI & manual mask if cropped dimensions/content changed
-    if (!manualDeltaRef.current || manualDeltaRef.current.length !== ww * wh) {
+    if (
+      !manualDeltaRef.current ||
+      manualDeltaRef.current.w !== ww ||
+      manualDeltaRef.current.h !== wh ||
+      manualDeltaRef.current.data.length !== ww * wh
+    ) {
       const blank = new Float32Array(ww * wh);
       blank.fill(NaN);
-      manualDeltaRef.current = blank;
+      manualDeltaRef.current = { data: blank, w: ww, h: wh };
     } else {
-      manualDeltaRef.current.fill(NaN);
+      manualDeltaRef.current.data.fill(NaN);
     }
     aiRawConfRef.current = null;
+    activeAlphaRef.current = null;
+    setWorkVersion((v) => v + 1);
   }, [activeBgRgb?.r, activeBgRgb?.g, activeBgRgb?.b, fitMode, panX, panY, safeTargetH, safeTargetW, zoom]);
 
   // Rebuild working buffer on crop/source changes
@@ -219,21 +228,21 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
   /* ---------- Compute Active Alpha Matte ---------- */
   const recomputeMatte = useCallback(
     async (runFreshAi = false) => {
-      const rgba = workRgbaRef.current;
-      if (!rgba || workDims.w === 0 || workDims.h === 0) return;
-      const { w, h } = workDims;
+      const buf = workBufRef.current;
+      if (!buf || buf.w <= 0 || buf.h <= 0 || buf.rgba.length !== buf.w * buf.h * 4) return;
+      const { rgba, w, h } = buf;
 
       if (bgMode === 'keep') {
         const solid = new Float32Array(w * h);
         solid.fill(1);
-        activeAlphaRef.current = solid;
+        activeAlphaRef.current = { data: solid, w, h };
         setMatteVersion((v) => v + 1);
         return;
       }
 
       if (bgMode === 'signature') {
         const mask = buildSignatureAlphaMask(rgba, w, h, sigThreshold);
-        activeAlphaRef.current = mask;
+        activeAlphaRef.current = { data: mask, w, h };
         setMatteVersion((v) => v + 1);
         return;
       }
@@ -251,14 +260,22 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
           removeIslands,
           edgeShrink
         );
-        activeAlphaRef.current = mask;
+        activeAlphaRef.current = { data: mask, w, h };
         setMatteVersion((v) => v + 1);
         return;
       }
 
       // bgMode === 'ai-portrait'
-      let rawConf = aiRawConfRef.current;
-      if (!rawConf || rawConf.length !== w * h || runFreshAi) {
+      let rawConfEntry = aiRawConfRef.current;
+      let rawConf =
+        rawConfEntry &&
+        rawConfEntry.w === w &&
+        rawConfEntry.h === h &&
+        rawConfEntry.data.length === w * h
+          ? rawConfEntry.data
+          : null;
+
+      if (!rawConf || runFreshAi) {
         setAiLoading(true);
         setAiNotice('AI পোর্ট্রেট মডেল দিয়ে ব্যাকগ্রাউন্ড আলাদা করা হচ্ছে...');
         try {
@@ -266,7 +283,7 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
           tempCanvas.width = w;
           tempCanvas.height = h;
           const tCtx = tempCanvas.getContext('2d');
-          if (tCtx) {
+          if (tCtx && rgba.length === w * h * 4) {
             tCtx.putImageData(new ImageData(new Uint8ClampedArray(rgba), w, h), 0, 0);
             rawConf = await runAiPortraitSegmentation(tempCanvas, w, h);
           }
@@ -276,8 +293,11 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
           setAiLoading(false);
         }
 
-        if (rawConf) {
-          aiRawConfRef.current = rawConf;
+        // Discard stale async AI results if user resized/cropped/re-uploaded while waiting
+        if (workBufRef.current !== buf) return;
+
+        if (rawConf && rawConf.length === w * h) {
+          aiRawConfRef.current = { data: rawConf, w, h };
           setAiNotice('AI দিয়ে মানুষ ও ব্যাকগ্রাউন্ড নিখুঁতভাবে আলাদা হয়েছে! এজ বা ব্রাশ দিয়ে ফাইন-টিউন করতে পারেন।');
         } else {
           // Seamless fallback to perceptual color removal when offline / non-human
@@ -293,7 +313,7 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
             removeIslands,
             edgeShrink
           );
-          activeAlphaRef.current = fallback;
+          activeAlphaRef.current = { data: fallback, w, h };
           setAiNotice(
             'AI মডেল লোড হয়নি (অফলাইন/অন্য ছবি) — স্বয়ংক্রিয় স্মার্ট কালার মোডে ব্যাকগ্রাউন্ড পরিষ্কার করা হয়েছে। প্রয়োজনে আইড্রপার বা ব্রাশ ব্যবহার করুন।'
           );
@@ -303,17 +323,17 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
       }
 
       const refined = refineAiConfidenceMask(rawConf, w, h, aiCutoff / 100, 0.12, edgeShrink);
-      activeAlphaRef.current = refined;
+      activeAlphaRef.current = { data: refined, w, h };
       setMatteVersion((v) => v + 1);
     },
-    [aiCutoff, bgMode, colorFeather, colorTol, edgeShrink, extraSeeds, removeIslands, sigThreshold, workDims]
+    [aiCutoff, bgMode, colorFeather, colorTol, edgeShrink, extraSeeds, removeIslands, sigThreshold]
   );
 
-  // Trigger matte recomputation when background controls change
+  // Trigger matte recomputation when background controls or working buffer change
   useEffect(() => {
-    if (!imgSrc || workDims.w === 0) return;
-    if (bgMode === 'ai-portrait' && !aiRawConfRef.current) {
-      // Wait slightly or run automatically once
+    const buf = workBufRef.current;
+    if (!imgSrc || !buf || buf.w === 0) return;
+    if (bgMode === 'ai-portrait' && (!aiRawConfRef.current || aiRawConfRef.current.w !== buf.w || aiRawConfRef.current.h !== buf.h)) {
       const timer = window.setTimeout(() => {
         void recomputeMatte(false);
       }, 150);
@@ -322,8 +342,7 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
     void recomputeMatte(false);
   }, [
     imgSrc,
-    workDims.w,
-    workDims.h,
+    workVersion,
     bgMode,
     aiCutoff,
     edgeShrink,
@@ -337,26 +356,34 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
 
   /* ---------- Render Composite Preview Canvas + Export Output ---------- */
   useEffect(() => {
-    const rgba = workRgbaRef.current;
+    const buf = workBufRef.current;
     const canvas = previewCanvasRef.current;
-    if (!rgba || !canvas || workDims.w === 0 || workDims.h === 0) return;
+    if (!buf || !canvas || buf.w <= 0 || buf.h <= 0 || buf.rgba.length !== buf.w * buf.h * 4) return;
 
-    const { w, h } = workDims;
+    const { rgba, w, h } = buf;
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const baseAlpha = activeAlphaRef.current;
-    const mergedAlpha = new Float32Array(w * h);
-    const manual = manualDeltaRef.current;
+    const baseEntry = activeAlphaRef.current;
+    const baseAlpha =
+      baseEntry && baseEntry.w === w && baseEntry.h === h && baseEntry.data.length === w * h
+        ? baseEntry.data
+        : null;
+    const manualEntry = manualDeltaRef.current;
+    const manual =
+      manualEntry && manualEntry.w === w && manualEntry.h === h && manualEntry.data.length === w * h
+        ? manualEntry.data
+        : null;
 
+    const mergedAlpha = new Float32Array(w * h);
     for (let i = 0; i < w * h; i++) {
       if (bgMode === 'keep') {
         mergedAlpha[i] = 1;
       } else if (manual && !Number.isNaN(manual[i])) {
         mergedAlpha[i] = manual[i];
-      } else if (baseAlpha && baseAlpha.length === w * h) {
+      } else if (baseAlpha) {
         mergedAlpha[i] = baseAlpha[i];
       } else {
         mergedAlpha[i] = 1;
@@ -374,6 +401,8 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
             activeBgRgb,
             defringe && bgMode !== 'signature'
           );
+
+    if (composited.length !== w * h * 4) return;
 
     ctx.clearRect(0, 0, w, h);
     ctx.putImageData(new ImageData(new Uint8ClampedArray(composited), w, h), 0, 0);
@@ -400,7 +429,7 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
     }
   }, [
     matteVersion,
-    workDims,
+    workVersion,
     bgMode,
     activeBgRgb?.r,
     activeBgRgb?.g,
@@ -442,18 +471,20 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
   /* ---------- Manual Touch-Up Brush & Eyedropper on Preview Canvas ---------- */
   const paintBrushAt = (clientX: number, clientY: number) => {
     const canvas = previewCanvasRef.current;
-    const rgba = workRgbaRef.current;
-    const manual = manualDeltaRef.current;
-    if (!canvas || !rgba || !manual) return;
+    const buf = workBufRef.current;
+    const manualEntry = manualDeltaRef.current;
+    if (!canvas || !buf || !manualEntry || manualEntry.w !== buf.w || manualEntry.h !== buf.h) return;
+    const { rgba, w, h } = buf;
+    const manual = manualEntry.data;
 
     const rect = canvas.getBoundingClientRect();
-    const x = ((clientX - rect.left) / Math.max(1, rect.width)) * workDims.w;
-    const y = ((clientY - rect.top) / Math.max(1, rect.height)) * workDims.h;
+    const x = ((clientX - rect.left) / Math.max(1, rect.width)) * w;
+    const y = ((clientY - rect.top) / Math.max(1, rect.height)) * h;
 
     if (eyedropperActive) {
-      const ix = Math.max(0, Math.min(workDims.w - 1, Math.round(x)));
-      const iy = Math.max(0, Math.min(workDims.h - 1, Math.round(y)));
-      const p4 = (iy * workDims.w + ix) * 4;
+      const ix = Math.max(0, Math.min(w - 1, Math.round(x)));
+      const iy = Math.max(0, Math.min(h - 1, Math.round(y)));
+      const p4 = (iy * w + ix) * 4;
       setExtraSeeds((prev) => [
         { r: rgba[p4], g: rgba[p4 + 1], b: rgba[p4 + 2] },
         ...prev.slice(0, 7),
@@ -467,20 +498,20 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
     }
 
     if (brushMode === 'off') return;
-    const radius = Math.max(3, (brushSize / 2) * (workDims.w / Math.max(1, rect.width)));
+    const radius = Math.max(3, (brushSize / 2) * (w / Math.max(1, rect.width)));
     const val = brushMode === 'erase' ? 0 : 1;
     const r2 = radius * radius;
     const minX = Math.max(0, Math.floor(x - radius));
-    const maxX = Math.min(workDims.w - 1, Math.ceil(x + radius));
+    const maxX = Math.min(w - 1, Math.ceil(x + radius));
     const minY = Math.max(0, Math.floor(y - radius));
-    const maxY = Math.min(workDims.h - 1, Math.ceil(y + radius));
+    const maxY = Math.min(h - 1, Math.ceil(y + radius));
 
     for (let py = minY; py <= maxY; py++) {
       const dy = py - y;
       for (let px = minX; px <= maxX; px++) {
         const dx = px - x;
         if (dx * dx + dy * dy <= r2) {
-          manual[py * workDims.w + px] = val;
+          manual[py * w + px] = val;
         }
       }
     }
@@ -1117,7 +1148,7 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
                         type="button"
                         title="ব্রাশ দাগ রিসেট"
                         onClick={() => {
-                          manualDeltaRef.current?.fill(NaN);
+                          manualDeltaRef.current?.data.fill(NaN);
                           setMatteVersion((v) => v + 1);
                         }}
                         className="p-1 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:text-rose-600"
