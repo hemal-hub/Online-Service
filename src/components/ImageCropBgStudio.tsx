@@ -9,15 +9,37 @@ import {
   RgbColor,
   sampleBorderSeedColors,
 } from '../utils/imageGeometry';
-import { loadImageElement, runAiPortraitSegmentation } from '../utils/bgRemovalEngine';
+import {
+  generatePhotoSheetPdfBytes,
+  loadImageElement,
+  renderPhotoSheetPageToPngDataUrl,
+  runAiPortraitSegmentation,
+} from '../utils/bgRemovalEngine';
+import {
+  clampPhotoCopies,
+  clampPhotoMm,
+  computePhotoSheetLayout,
+  PHOTO_PRINT_PRESETS,
+  PhotoSheetItem,
+  PhotoSheetSettings,
+} from '../utils/photoSheetLogic';
+import { triggerBinaryDownload } from '../utils/pdfTools';
+import { PhotoPrintSheet, PhotoPrintSheetData } from './PhotoPrintSheet';
 import {
   CheckCircle2,
+  Copy,
   Download,
   Eraser,
+  FilePlus2,
+  Image as ImageIcon,
+  Minus,
   Move,
   Pipette,
+  Plus,
+  Printer,
   RotateCcw,
   Sparkles,
+  Trash2,
   Undo2,
   Upload,
   Wand2,
@@ -27,20 +49,12 @@ import {
 interface ImageCropBgStudioProps {
   onStatusToast: (msg: string) => void;
   onError: (msg: string) => void;
+  onPrintPhotoSheet?: (sheetData: PhotoPrintSheetData) => void;
 }
 
 type BgMode = 'keep' | 'ai-portrait' | 'color-key' | 'signature';
 type FitMode = 'crop' | 'contain';
 type BrushMode = 'off' | 'erase' | 'restore';
-
-const IMAGE_PRESETS = [
-  { id: 'passport-300', label: 'টেলিটক / চাকরির ছবি (300×300)', w: 300, h: 300 },
-  { id: 'signature', label: 'স্বাক্ষর / সাইন (300×80)', w: 300, h: 80 },
-  { id: 'passport-bd', label: 'পাসপোর্ট (390×480)', w: 390, h: 480 },
-  { id: 'stamp', label: 'স্ট্যাম্প (240×300)', w: 240, h: 300 },
-  { id: 'square-hd', label: 'স্কয়ার HD (600×600)', w: 600, h: 600 },
-  { id: 'doc-web', label: 'ওয়েব (1024×768)', w: 1024, h: 768 },
-];
 
 const BG_SWATCHES: Array<{ id: string; label: string; value: string; hex: string | null }> = [
   { id: 'white', label: 'সাদা', value: '#FFFFFF', hex: '#FFFFFF' },
@@ -56,16 +70,23 @@ const WORK_MAX_DIM = 720;
 export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
   onStatusToast,
   onError,
+  onPrintPhotoSheet,
 }) => {
   /* Source image */
   const [imgSrc, setImgSrc] = useState('');
   const [imgOrigBytes, setImgOrigBytes] = useState(0);
   const [imgOrigDims, setImgOrigDims] = useState({ w: 0, h: 0 });
+  const [sourceFileName, setSourceFileName] = useState('');
   const sourceImgRef = useRef<HTMLImageElement | null>(null);
 
-  /* Target dimensions & crop state */
-  const [targetW, setTargetW] = useState(300);
-  const [targetH, setTargetH] = useState(300);
+  /* Target dimensions & crop state (defaults to 55×45 mm / 5.5×4.5 cm Passport at 300 DPI) */
+  const [targetW, setTargetW] = useState(531);
+  const [targetH, setTargetH] = useState(650);
+  const [activePrintMm, setActivePrintMm] = useState<{ widthMm: number; heightMm: number }>({
+    widthMm: 45,
+    heightMm: 55,
+  });
+  const [pendingCopies, setPendingCopies] = useState(6);
   const [fitMode, setFitMode] = useState<FitMode>('crop');
   const [zoom, setZoom] = useState(1);
   const [panX, setPanX] = useState(0);
@@ -113,6 +134,17 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
   const [outputUrl, setOutputUrl] = useState('');
   const [outputBytes, setOutputBytes] = useState(0);
 
+  /* A4 Photo Print Sheet Queue */
+  const [sheetItems, setSheetItems] = useState<PhotoSheetItem[]>([]);
+  const [sheetSettings, setSheetSettings] = useState<PhotoSheetSettings>({
+    marginMm: 8,
+    gapMm: 3,
+    showBorder: true,
+    showCutGuides: true,
+    titleText: '',
+  });
+  const [sheetBusy, setSheetBusy] = useState(false);
+
   const safeTargetW = Math.max(16, Math.min(4000, Math.round(targetW || 300)));
   const safeTargetH = Math.max(16, Math.min(4000, Math.round(targetH || 300)));
   const targetRatio = safeTargetW / safeTargetH;
@@ -137,6 +169,7 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
     onError('');
     setAiNotice('');
     setImgOrigBytes(file.size);
+    setSourceFileName(file.name.replace(/\.[^.]+$/, ''));
     const reader = new FileReader();
     reader.onload = async () => {
       const url = typeof reader.result === 'string' ? reader.result : '';
@@ -534,6 +567,99 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
     onStatusToast(`ছবি (${safeTargetW}×${safeTargetH}) সফলভাবে ডাউনলোড হয়েছে।`);
   };
 
+  /* ---------- Add Current Processed Image to A4 Photo Print Sheet ---------- */
+  const handleAddToPage = () => {
+    if (!outputUrl) {
+      onError('প্রথমে একটি ছবি আপলোড করে ক্রপ বা প্রস্তুত করুন।');
+      return;
+    }
+    const copies = clampPhotoCopies(pendingCopies);
+    const widthMm = clampPhotoMm(activePrintMm.widthMm, 45, 190);
+    const heightMm = clampPhotoMm(activePrintMm.heightMm, 55, 275);
+    const newItem: PhotoSheetItem = {
+      id: `ph_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      dataUrl: outputUrl,
+      label: sourceFileName || `ছবি ${sheetItems.length + 1}`,
+      widthMm,
+      heightMm,
+      copies,
+    };
+    setSheetItems((prev) => [...prev, newItem]);
+    onStatusToast(`“${newItem.label}” (${widthMm}×${heightMm} মিমি) × ${copies} কপি A4 পাতায় যোগ হয়েছে।`);
+  };
+
+  const handleUpdateSheetItem = (id: string, patch: Partial<PhotoSheetItem>) => {
+    setSheetItems((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, ...patch } : item))
+    );
+  };
+
+  const handleDuplicateSheetItem = (item: PhotoSheetItem) => {
+    setSheetItems((prev) => [
+      ...prev,
+      { ...item, id: `ph_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, label: `${item.label} (কপি)` },
+    ]);
+  };
+
+  const handleRemoveSheetItem = (id: string) => {
+    setSheetItems((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const sheetData: PhotoPrintSheetData = {
+    items: sheetItems,
+    settings: sheetSettings,
+  };
+  const sheetLayout = computePhotoSheetLayout(sheetItems, sheetSettings);
+
+  const handlePrintSheet = () => {
+    if (sheetLayout.totalPhotos === 0) {
+      onError('প্রিন্ট করার আগে “Add to Page” দিয়ে অন্তত একটি ছবি যোগ করুন।');
+      return;
+    }
+    onPrintPhotoSheet?.(sheetData);
+  };
+
+  const handleDownloadSheetPdf = async () => {
+    if (sheetLayout.totalPhotos === 0) {
+      onError('PDF তৈরির আগে “Add to Page” দিয়ে অন্তত একটি ছবি যোগ করুন।');
+      return;
+    }
+    setSheetBusy(true);
+    try {
+      const pdfBytes = await generatePhotoSheetPdfBytes(sheetItems, sheetSettings);
+      triggerBinaryDownload(pdfBytes, `A4_Photo_Sheet_${Date.now()}.pdf`, 'application/pdf');
+      onStatusToast(`A4 ফটো শীট PDF (${sheetLayout.pageCount} পাতা) ডাউনলোড হয়েছে।`);
+    } catch {
+      onError('A4 PDF তৈরি করতে সমস্যা হয়েছে।');
+    } finally {
+      setSheetBusy(false);
+    }
+  };
+
+  const handleDownloadSheetPng = async () => {
+    if (sheetLayout.pages.length === 0) {
+      onError('PNG তৈরির আগে “Add to Page” দিয়ে অন্তত একটি ছবি যোগ করুন।');
+      return;
+    }
+    setSheetBusy(true);
+    try {
+      for (let i = 0; i < sheetLayout.pages.length; i++) {
+        const pngUrl = await renderPhotoSheetPageToPngDataUrl(sheetLayout.pages[i], sheetSettings, 250);
+        const a = document.createElement('a');
+        a.href = pngUrl;
+        a.download = `A4_Photo_Sheet_Page_${i + 1}_${Date.now()}.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+      onStatusToast(`A4 ফটো শীট PNG (${sheetLayout.pageCount} পাতা) ডাউনলোড হয়েছে।`);
+    } catch {
+      onError('PNG তৈরি করতে সমস্যা হয়েছে।');
+    } finally {
+      setSheetBusy(false);
+    }
+  };
+
   // Compute CSS preview object position & size inside the interactive crop box
   const cropRect =
     imgSrc && imgOrigDims.w > 0
@@ -571,7 +697,7 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
         <div className="space-y-1.5">
           <div className="font-semibold text-slate-600 dark:text-slate-300">দ্রুত সাইজ প্রিসেট:</div>
           <div className="flex flex-wrap gap-1.5">
-            {IMAGE_PRESETS.map((p) => {
+            {PHOTO_PRINT_PRESETS.map((p) => {
               const active = safeTargetW === p.w && safeTargetH === p.h;
               return (
                 <button
@@ -580,6 +706,8 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
                   onClick={() => {
                     setTargetW(p.w);
                     setTargetH(p.h);
+                    setActivePrintMm({ widthMm: p.widthMm, heightMm: p.heightMm });
+                    setPendingCopies(p.defaultCopies);
                     setZoom(1);
                     setPanX(0);
                     setPanY(0);
@@ -612,7 +740,16 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
               min={16}
               max={4000}
               value={targetW}
-              onChange={(e) => setTargetW(Number(e.target.value))}
+              onChange={(e) => {
+                const nw = Number(e.target.value);
+                setTargetW(nw);
+                if (nw > 0 && targetH > 0) {
+                  setActivePrintMm((prev) => ({
+                    widthMm: Math.max(10, Math.min(180, Math.round((prev.heightMm * (nw / targetH)) * 10) / 10)),
+                    heightMm: prev.heightMm,
+                  }));
+                }
+              }}
               className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 font-mono-num"
             />
           </div>
@@ -625,7 +762,16 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
               min={16}
               max={4000}
               value={targetH}
-              onChange={(e) => setTargetH(Number(e.target.value))}
+              onChange={(e) => {
+                const nh = Number(e.target.value);
+                setTargetH(nh);
+                if (targetW > 0 && nh > 0) {
+                  setActivePrintMm((prev) => ({
+                    widthMm: prev.widthMm,
+                    heightMm: Math.max(10, Math.min(260, Math.round((prev.widthMm * (nh / targetW)) * 10) / 10)),
+                  }));
+                }
+              }}
               className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 font-mono-num"
             />
           </div>
@@ -943,6 +1089,51 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
           </div>
         </div>
 
+        {/* Add to A4 Page Bar */}
+        <div className="p-3 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/30 space-y-2.5">
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <span className="font-bold text-[#1E3A8A] dark:text-blue-300">
+              A4 প্রিন্ট সাইজ: {activePrintMm.widthMm}×{activePrintMm.heightMm} মিমি
+            </span>
+            <div className="flex items-center gap-1">
+              <span className="text-slate-600 dark:text-slate-300 font-semibold">কপি:</span>
+              <button
+                type="button"
+                aria-label="কপি কমান"
+                onClick={() => setPendingCopies((c) => clampPhotoCopies(c - 1))}
+                className="w-6 h-6 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 flex items-center justify-center hover:border-[#1E3A8A]"
+              >
+                <Minus className="w-3 h-3" />
+              </button>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={pendingCopies}
+                onChange={(e) => setPendingCopies(clampPhotoCopies(Number(e.target.value)))}
+                className="w-11 text-center font-mono-num font-bold py-0.5 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"
+              />
+              <button
+                type="button"
+                aria-label="কপি বাড়ান"
+                onClick={() => setPendingCopies((c) => clampPhotoCopies(c + 1))}
+                className="w-6 h-6 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 flex items-center justify-center hover:border-[#1E3A8A]"
+              >
+                <Plus className="w-3 h-3" />
+              </button>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={!outputUrl}
+            onClick={handleAddToPage}
+            className="w-full py-2.5 rounded-lg bg-[#1E3A8A] hover:bg-blue-900 disabled:opacity-50 text-white font-semibold flex items-center justify-center gap-1.5 transition-colors"
+          >
+            <FilePlus2 className="w-4 h-4" />
+            Add to Page (A4 পাতায় যোগ করুন)
+          </button>
+        </div>
+
         <button
           type="button"
           disabled={!outputUrl}
@@ -1176,6 +1367,268 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
             </div>
           </div>
         )}
+      </div>
+
+      {/* Full-Width Bottom Section: A4 Photo Print Sheet Builder */}
+      <div className="xl:col-span-12 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
+          <div>
+            <h3 className="text-sm font-bold text-[#0B162C] dark:text-white flex items-center gap-2">
+              <Printer className="w-4 h-4 text-[#1E3A8A] dark:text-blue-400" />
+              A4 ফটো প্রিন্ট শীট (একাধিক ছবি ও আলাদা কপি সংখ্যা)
+            </h3>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              পাসপোর্ট (55×45 মিমি / 5.5×4.5 সেমি), স্ট্যাম্প বা যেকোনো ছবি Add to Page করে এক পাতায় সাজিয়ে প্রিন্ট বা PDF ডাউনলোড করুন।
+              {sheetLayout.totalPhotos > 0 && (
+                <span className="ml-2 font-bold text-[#1E3A8A] dark:text-blue-400 font-mono-num">
+                  মোট {sheetLayout.totalPhotos} টি ছবি · {sheetLayout.pageCount} টি A4 পাতা
+                </span>
+              )}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {sheetItems.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setSheetItems([])}
+                className="px-3 py-2 rounded-lg border border-rose-200 dark:border-rose-900/50 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-semibold flex items-center gap-1"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                সব মুছুন
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={sheetLayout.totalPhotos === 0}
+              onClick={handlePrintSheet}
+              className="px-3.5 py-2 rounded-lg bg-[#0B162C] dark:bg-slate-700 hover:bg-[#162849] disabled:opacity-45 text-white font-semibold flex items-center gap-1.5"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              প্রিন্ট (A4)
+            </button>
+            <button
+              type="button"
+              disabled={sheetBusy || sheetLayout.totalPhotos === 0}
+              onClick={() => void handleDownloadSheetPdf()}
+              className="px-3.5 py-2 rounded-lg bg-[#1E3A8A] hover:bg-blue-900 disabled:opacity-45 text-white font-semibold flex items-center gap-1.5"
+            >
+              <Download className="w-3.5 h-3.5" />
+              A4 PDF
+            </button>
+            <button
+              type="button"
+              disabled={sheetBusy || sheetLayout.totalPhotos === 0}
+              onClick={() => void handleDownloadSheetPng()}
+              className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 text-white font-semibold flex items-center gap-1.5"
+            >
+              <ImageIcon className="w-3.5 h-3.5" />
+              PNG শীট
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          {/* Queue List & Sheet Settings */}
+          <div className="xl:col-span-5 space-y-4">
+            <div className="space-y-2.5">
+              <div className="font-bold text-[#0B162C] dark:text-white">
+                পাতায় যুক্ত ছবিগুলো ({sheetItems.length})
+              </div>
+              {sheetItems.length === 0 ? (
+                <div className="p-6 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-center text-slate-400">
+                  এখনো কোনো ছবি যোগ করা হয়নি। উপরে ছবি প্রস্তুত করে <strong>“Add to Page”</strong> বাটনে ক্লিক করুন।
+                </div>
+              ) : (
+                <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+                  {sheetItems.map((item) => (
+                    <div
+                      key={item.id}
+                      className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex items-center gap-3"
+                    >
+                      <img
+                        src={item.dataUrl}
+                        alt={item.label}
+                        className="w-12 h-14 object-contain bg-white rounded border border-slate-200 shrink-0"
+                      />
+                      <div className="flex-1 min-w-0 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <input
+                            type="text"
+                            value={item.label}
+                            onChange={(e) => handleUpdateSheetItem(item.id, { label: e.target.value })}
+                            className="font-bold text-[11px] bg-transparent border-b border-transparent focus:border-[#1E3A8A] outline-none w-full truncate text-slate-900 dark:text-white"
+                          />
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              title="ডুপ্লিকেট"
+                              onClick={() => handleDuplicateSheetItem(item)}
+                              className="p-1 text-slate-500 hover:text-[#1E3A8A]"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              title="বাদ দিন"
+                              onClick={() => handleRemoveSheetItem(item.id)}
+                              className="p-1 text-slate-500 hover:text-rose-600"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          {/* Exact mm size */}
+                          <div className="flex items-center gap-1 text-[10px] text-slate-600 dark:text-slate-300">
+                            <input
+                              type="number"
+                              min={10}
+                              max={190}
+                              step={0.5}
+                              value={item.widthMm}
+                              onChange={(e) =>
+                                handleUpdateSheetItem(item.id, {
+                                  widthMm: clampPhotoMm(Number(e.target.value), item.widthMm, 190),
+                                })
+                              }
+                              aria-label="প্রস্থ মিমি"
+                              className="w-12 px-1 py-0.5 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-mono-num text-center"
+                            />
+                            <span>×</span>
+                            <input
+                              type="number"
+                              min={10}
+                              max={275}
+                              step={0.5}
+                              value={item.heightMm}
+                              onChange={(e) =>
+                                handleUpdateSheetItem(item.id, {
+                                  heightMm: clampPhotoMm(Number(e.target.value), item.heightMm, 275),
+                                })
+                              }
+                              aria-label="উচ্চতা মিমি"
+                              className="w-12 px-1 py-0.5 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-mono-num text-center"
+                            />
+                            <span>মিমি</span>
+                          </div>
+
+                          {/* Individual copy count stepper */}
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              aria-label="এই ছবির কপি কমান"
+                              onClick={() =>
+                                handleUpdateSheetItem(item.id, { copies: clampPhotoCopies(item.copies - 1) })
+                              }
+                              className="w-6 h-6 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 flex items-center justify-center hover:border-[#1E3A8A]"
+                            >
+                              <Minus className="w-3 h-3" />
+                            </button>
+                            <input
+                              type="number"
+                              min={1}
+                              max={100}
+                              value={item.copies}
+                              onChange={(e) =>
+                                handleUpdateSheetItem(item.id, { copies: clampPhotoCopies(Number(e.target.value)) })
+                              }
+                              aria-label="কপি সংখ্যা"
+                              className="w-10 text-center font-mono-num font-bold py-0.5 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-[#1E3A8A] dark:text-blue-400"
+                            />
+                            <button
+                              type="button"
+                              aria-label="এই ছবির কপি বাড়ান"
+                              onClick={() =>
+                                handleUpdateSheetItem(item.id, { copies: clampPhotoCopies(item.copies + 1) })
+                              }
+                              className="w-6 h-6 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 flex items-center justify-center hover:border-[#1E3A8A]"
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Sheet Margin, Gap & Border Controls */}
+            <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    মার্জিন (mm)
+                  </label>
+                  <input
+                    type="number"
+                    min={4}
+                    max={25}
+                    value={sheetSettings.marginMm}
+                    onChange={(e) =>
+                      setSheetSettings((s) => ({ ...s, marginMm: Math.max(4, Math.min(25, Number(e.target.value) || 8)) }))
+                    }
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-mono-num"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    ফাঁকা জায়গা (Gap mm)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={15}
+                    value={sheetSettings.gapMm}
+                    onChange={(e) =>
+                      setSheetSettings((s) => ({ ...s, gapMm: Math.max(0, Math.min(15, Number(e.target.value) || 0)) }))
+                    }
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-mono-num"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 text-[11px]">
+                <label className="flex items-center gap-1.5 font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={sheetSettings.showBorder}
+                    onChange={(e) => setSheetSettings((s) => ({ ...s, showBorder: e.target.checked }))}
+                    className="accent-[#1E3A8A]"
+                  />
+                  ছবির বর্ডার
+                </label>
+                <label className="flex items-center gap-1.5 font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={sheetSettings.showCutGuides}
+                    onChange={(e) => setSheetSettings((s) => ({ ...s, showCutGuides: e.target.checked }))}
+                    className="accent-[#1E3A8A]"
+                  />
+                  কাটিং গাইড
+                </label>
+              </div>
+
+              <input
+                type="text"
+                placeholder="ঐচ্ছিক শিরোনাম (যেমন: Passport Photo Print)"
+                value={sheetSettings.titleText}
+                onChange={(e) => setSheetSettings((s) => ({ ...s, titleText: e.target.value }))}
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px]"
+              />
+            </div>
+          </div>
+
+          {/* Live A4 Sheet Preview */}
+          <div className="xl:col-span-7 bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
+            <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 text-center mb-3">
+              লাইভ A4 প্রিভিউ (210 × 297 মিমি আসল স্কেল)
+            </div>
+            <PhotoPrintSheet data={sheetData} fluidPreview />
+          </div>
+        </div>
       </div>
     </div>
   );

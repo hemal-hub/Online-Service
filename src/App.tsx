@@ -95,6 +95,7 @@ import {
   IdCardPhotocopySheet,
   IdCardPhotocopySheetData,
 } from './components/IdCardPhotocopyStudio';
+import { PhotoPrintSheet, PhotoPrintSheetData } from './components/PhotoPrintSheet';
 import { BusinessReportsView } from './components/BusinessReportsView';
 import { PremiumVoucherStudio } from './components/PremiumVoucherStudio';
 import { PremiumVoucherSheet } from './components/PremiumVoucherSheet';
@@ -275,6 +276,16 @@ export default function App() {
     showLabels: false,
     titleText: '',
   });
+  const [draftPhotoSheet, setDraftPhotoSheet] = useState<PhotoPrintSheetData>({
+    items: [],
+    settings: {
+      marginMm: 8,
+      gapMm: 3,
+      showBorder: true,
+      showCutGuides: true,
+      titleText: '',
+    },
+  });
 
   const [printTarget, setPrintTarget] = useState<
     | 'voucher'
@@ -288,6 +299,7 @@ export default function App() {
     | 'pos-invoice'
     | 'formatted-doc'
     | 'id-card'
+    | 'photo-sheet'
   >('voucher');
   const [printHelperOpen, setPrintHelperOpen] = useState<boolean>(false);
 
@@ -977,6 +989,14 @@ export default function App() {
     executePrint('portrait');
   };
 
+  const handlePrintPhotoSheet = (sheetData: PhotoPrintSheetData) => {
+    flushSync(() => {
+      setDraftPhotoSheet(sheetData);
+      setPrintTarget('photo-sheet');
+    });
+    executePrint('portrait');
+  };
+
   const handleLoadVoucherFromArchive = (voucher: PremiumVoucher, triggerPrint = false) => {
     if (triggerPrint) {
       flushSync(() => {
@@ -1276,6 +1296,7 @@ export default function App() {
                     onDeletePrintOrder={handleDeletePrintOrder}
                     onPrintFormattedText={handlePrintFormattedDocument}
                     onPrintIdCardSheet={handlePrintIdCardSheet}
+                    onPrintPhotoSheet={handlePrintPhotoSheet}
                   />
                 )}
 
@@ -1535,6 +1556,8 @@ export default function App() {
               <AdminDateMakerSheet config={draftDateMaker} isPrintMode />
             ) : printTarget === 'id-card' ? (
               <IdCardPhotocopySheet data={draftIdCardSheet} isPrintMode />
+            ) : printTarget === 'photo-sheet' ? (
+              <PhotoPrintSheet data={draftPhotoSheet} isPrintMode />
             ) : (
               <CvDocumentSheet cv={{ ...draftCv, pageMode: draftCv.pageMode }} isPrintMode />
             )}

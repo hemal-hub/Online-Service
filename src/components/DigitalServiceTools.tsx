@@ -22,6 +22,7 @@ import {
 } from '../utils/pdfTools';
 import {
   ArrowDown,
+  ArrowLeftRight,
   ArrowUp,
   CheckCircle2,
   ClipboardCopy,
@@ -39,6 +40,8 @@ import {
 } from 'lucide-react';
 import { ImageCropBgStudio } from './ImageCropBgStudio';
 import { IdCardPhotocopySheetData, IdCardPhotocopyStudio } from './IdCardPhotocopyStudio';
+import { PhotoPrintSheetData } from './PhotoPrintSheet';
+import { FileConverterStudio } from './FileConverterStudio';
 
 interface DigitalServiceToolsProps {
   ownerId: string;
@@ -49,9 +52,10 @@ interface DigitalServiceToolsProps {
   onDeletePrintOrder: (id: string) => Promise<void> | void;
   onPrintFormattedText?: (title: string, body: string) => void;
   onPrintIdCardSheet?: (sheetData: IdCardPhotocopySheetData) => void;
+  onPrintPhotoSheet?: (sheetData: PhotoPrintSheetData) => void;
 }
 
-type ToolTab = 'cv' | 'pdf' | 'image' | 'id-card' | 'format' | 'orders';
+type ToolTab = 'cv' | 'pdf' | 'converter' | 'image' | 'id-card' | 'format' | 'orders';
 
 interface QueuedPdfFile {
   id: string;
@@ -85,6 +89,7 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
   onDeletePrintOrder,
   onPrintFormattedText,
   onPrintIdCardSheet,
+  onPrintPhotoSheet,
 }) => {
   const [activeTab, setActiveTab] = useState<ToolTab>('pdf');
   const [toolError, setToolError] = useState('');
@@ -254,6 +259,7 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
 
   const TABS: Array<{ id: ToolTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'pdf', label: 'PDF মার্জ ও স্প্লিট', icon: Scissors },
+    { id: 'converter', label: 'কনভার্টার (JPG ⇄ PDF)', icon: ArrowLeftRight },
     { id: 'image', label: 'ইমেজ ক্রপ ও ব্যাকগ্রাউন্ড', icon: ImageIcon },
     { id: 'id-card', label: 'আইডি কার্ড ফটোকপি (Perspective)', icon: CreditCard },
     { id: 'format', label: 'ডকুমেন্ট ফরম্যাটার', icon: Type },
@@ -446,9 +452,18 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
         </div>
       )}
 
+      {/* TAB 1B: FILE CONVERTER (JPG <-> PDF & ANY IMAGE -> JPG) */}
+      {activeTab === 'converter' && (
+        <FileConverterStudio onStatusToast={showToast} onError={setToolError} />
+      )}
+
       {/* TAB 2: SMART IMAGE CROP, RESIZE & BACKGROUND CHANGER */}
       {activeTab === 'image' && (
-        <ImageCropBgStudio onStatusToast={showToast} onError={setToolError} />
+        <ImageCropBgStudio
+          onStatusToast={showToast}
+          onError={setToolError}
+          onPrintPhotoSheet={onPrintPhotoSheet}
+        />
       )}
 
       {/* TAB 2B: ID CARD PHOTOCOPY MAKER WITH PERSPECTIVE */}

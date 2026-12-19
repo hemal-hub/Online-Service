@@ -8,6 +8,14 @@ import {
   QuadCorners,
   warpRgbaPerspective,
 } from './imageGeometry';
+import {
+  A4_HEIGHT_MM,
+  A4_WIDTH_MM,
+  computePhotoSheetLayout,
+  PhotoSheetItem,
+  PhotoSheetSettings,
+  PlacedPhotoSlot,
+} from './photoSheetLogic';
 
 let segmenterPromise: Promise<ImageSegmenter> | null = null;
 
@@ -318,3 +326,151 @@ export async function generateIdCardPhotocopyPdfBytes(
 
   return pdfDoc.save();
 }
+
+async function dataUrlToPngBytesForPdf(dataUrl: string): Promise<Uint8Array> {
+  if (dataUrl.startsWith('data:image/png')) {
+    const b64 = dataUrl.split(',')[1] || '';
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  const img = await loadImageElement(dataUrl);
+  const c = document.createElement('canvas');
+  c.width = img.width;
+  c.height = img.height;
+  const ctx = c.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D unavailable.');
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(img, 0, 0);
+  const pngUrl = c.toDataURL('image/png');
+  const b64 = pngUrl.split(',')[1] || '';
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/**
+ * Generates an exact-scale multi-page A4 PDF (210 × 297 mm) containing all queued
+ * photos at their true millimeter dimensions (e.g. 45 × 55 mm passport size).
+ */
+export async function generatePhotoSheetPdfBytes(
+  items: PhotoSheetItem[],
+  settings: PhotoSheetSettings
+): Promise<Uint8Array> {
+  const layout = computePhotoSheetLayout(items, settings);
+  if (layout.pages.length === 0) {
+    throw new Error('কোনো ছবি যোগ করা হয়নি।');
+  }
+
+  const mmToPt = 72 / 25.4;
+  const pageW = A4_WIDTH_MM * mmToPt;
+  const pageH = A4_HEIGHT_MM * mmToPt;
+
+  const pdfDoc = await PDFDocument.create();
+  const { rgb } = await import('pdf-lib');
+
+  // Cache embedded images by itemId so repeated copies don't bloat PDF file size!
+  const embeddedCache = new Map<string, Awaited<ReturnType<typeof pdfDoc.embedPng>>>();
+  for (const item of items) {
+    if (!item.dataUrl || embeddedCache.has(item.id)) continue;
+    const isJpeg = item.dataUrl.startsWith('data:image/jpeg') || item.dataUrl.startsWith('data:image/jpg');
+    if (isJpeg) {
+      const b64 = item.dataUrl.split(',')[1] || '';
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      embeddedCache.set(item.id, await pdfDoc.embedJpg(bytes));
+    } else {
+      const pngBytes = await dataUrlToPngBytesForPdf(item.dataUrl);
+      embeddedCache.set(item.id, await pdfDoc.embedPng(pngBytes));
+    }
+  }
+
+  for (const slots of layout.pages) {
+    const page = pdfDoc.addPage([pageW, pageH]);
+    for (const slot of slots) {
+      const img = embeddedCache.get(slot.itemId);
+      if (!img) continue;
+      const xPt = slot.xMm * mmToPt;
+      const wPt = slot.widthMm * mmToPt;
+      const hPt = slot.heightMm * mmToPt;
+      const yPt = pageH - (slot.yMm + slot.heightMm) * mmToPt;
+      page.drawImage(img, { x: xPt, y: yPt, width: wPt, height: hPt });
+      if (settings.showBorder) {
+        page.drawRectangle({
+          x: xPt,
+          y: yPt,
+          width: wPt,
+          height: hPt,
+          borderColor: rgb(0.35, 0.4, 0.48),
+          borderWidth: 0.6,
+        });
+      }
+      if (settings.showCutGuides) {
+        const tick = 2.2 * mmToPt;
+        const c = rgb(0.55, 0.6, 0.68);
+        const w = 0.45;
+        // subtle corner tick marks around each photo
+        page.drawLine({ start: { x: xPt - tick, y: yPt }, end: { x: xPt - 0.5, y: yPt }, thickness: w, color: c });
+        page.drawLine({ start: { x: xPt + wPt + 0.5, y: yPt }, end: { x: xPt + wPt + tick, y: yPt }, thickness: w, color: c });
+        page.drawLine({ start: { x: xPt - tick, y: yPt + hPt }, end: { x: xPt - 0.5, y: yPt + hPt }, thickness: w, color: c });
+        page.drawLine({ start: { x: xPt + wPt + 0.5, y: yPt + hPt }, end: { x: xPt + wPt + tick, y: yPt + hPt }, thickness: w, color: c });
+      }
+    }
+  }
+
+  return pdfDoc.save();
+}
+
+/**
+ * Renders a single A4 photo sheet page to a crisp 250 DPI PNG data URL.
+ */
+export async function renderPhotoSheetPageToPngDataUrl(
+  slots: PlacedPhotoSlot[],
+  settings: PhotoSheetSettings,
+  dpi = 250
+): Promise<string> {
+  const pxPerMm = dpi / 25.4;
+  const cw = Math.round(A4_WIDTH_MM * pxPerMm);
+  const ch = Math.round(A4_HEIGHT_MM * pxPerMm);
+  const canvas = document.createElement('canvas');
+  canvas.width = cw;
+  canvas.height = ch;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D unavailable.');
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, cw, ch);
+
+  if (settings.titleText.trim()) {
+    ctx.fillStyle = '#0F172A';
+    ctx.font = `bold ${Math.round(4.2 * pxPerMm)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(settings.titleText.trim(), cw / 2, (settings.marginMm + 4.5) * pxPerMm);
+  }
+
+  const imgCache = new Map<string, HTMLImageElement>();
+  for (const slot of slots) {
+    let img = imgCache.get(slot.itemId);
+    if (!img) {
+      img = await loadImageElement(slot.dataUrl);
+      imgCache.set(slot.itemId, img);
+    }
+    const x = slot.xMm * pxPerMm;
+    const y = slot.yMm * pxPerMm;
+    const w = slot.widthMm * pxPerMm;
+    const h = slot.heightMm * pxPerMm;
+    ctx.drawImage(img, x, y, w, h);
+    if (settings.showBorder) {
+      ctx.strokeStyle = '#64748B';
+      ctx.lineWidth = Math.max(1, 0.22 * pxPerMm);
+      ctx.strokeRect(x, y, w, h);
+    }
+  }
+
+  return canvas.toDataURL('image/png');
+}
+
