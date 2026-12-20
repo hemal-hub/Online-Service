@@ -16,6 +16,7 @@ import {
   convertAnyImageToJpg,
   convertImagesToPdfBytes,
   createZipFromDataUrls,
+  isPdfPasswordError,
   RenderedPdfPageJpg,
   renderPdfPagesToJpg,
 } from '../utils/fileConverterEngine';
@@ -190,8 +191,12 @@ export const FileConverterStudio: React.FC<FileConverterStudioProps> = ({
       });
       setPdfPagesOut(pages);
       onStatusToast(`PDF-এর ${pages.length} টি পাতা JPG ছবিতে রূপান্তরিত হয়েছে।`);
-    } catch {
-      onError('PDF পাতা JPG তে রূপান্তর করতে সমস্যা হয়েছে।');
+    } catch (err) {
+      if (isPdfPasswordError(err)) {
+        onError('এই PDF-টি পাসওয়ার্ড দিয়ে লক করা — আগে পাসওয়ার্ড খুলে আপলোড করুন।');
+      } else {
+        onError('PDF পাতা JPG তে রূপান্তর করতে সমস্যা হয়েছে।');
+      }
     } finally {
       setPdfRenderBusy(false);
     }

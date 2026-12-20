@@ -162,6 +162,127 @@ export async function renderPdfPagesToJpg(
   return results;
 }
 
+export function isPdfPasswordError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { name?: string; message?: string; code?: number };
+  return (
+    e.name === 'PasswordException' ||
+    e.code === 1 ||
+    e.code === 2 ||
+    /password/i.test(e.message || '')
+  );
+}
+
+/**
+ * Reads page count from any PDF (standard, owner-restricted, or non-standard xref).
+ * Uses pdf-lib first, falling back seamlessly to pdfjs-dist.
+ */
+export async function getPdfPageCountSmart(buffer: ArrayBuffer): Promise<number> {
+  try {
+    const doc = await PDFDocument.load(buffer.slice(0), { ignoreEncryption: true });
+    if (!doc.isEncrypted) {
+      return doc.getPageCount();
+    }
+  } catch {
+    // Fall through to pdfjs-dist which handles owner-encrypted and quirky PDFs reliably
+  }
+
+  const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buffer.slice(0)) });
+  const pdf = await loadingTask.promise;
+  return pdf.numPages;
+}
+
+/**
+ * Rebuilds selected pages of an encrypted/quirky PDF into an unlocked pdf-lib document
+ * at crisp 200 DPI preserving the exact original page sizes (in PDF points).
+ */
+async function appendPdfPagesViaPdfJs(
+  targetDoc: PDFDocument,
+  buffer: ArrayBuffer,
+  zeroBasedIndices?: number[]
+): Promise<void> {
+  const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buffer.slice(0)) });
+  const pdf = await loadingTask.promise;
+  const indices = zeroBasedIndices
+    ? zeroBasedIndices.filter((i) => i >= 0 && i < pdf.numPages)
+    : Array.from({ length: pdf.numPages }, (_, i) => i);
+
+  for (const idx of indices) {
+    const page = await pdf.getPage(idx + 1);
+    const baseVp = page.getViewport({ scale: 1 });
+    // Render crisp ~200 DPI (200 / 72 ≈ 2.77x), clamped reasonably for huge posters
+    const maxRenderPx = 2800;
+    const scale = Math.min(2.77, maxRenderPx / Math.max(baseVp.width, baseVp.height));
+    const vp = page.getViewport({ scale: Math.max(1.2, scale) });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(vp.width));
+    canvas.height = Math.max(1, Math.round(vp.height));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D unavailable.');
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport: vp, canvas }).promise;
+
+    const jpgUrl = canvas.toDataURL('image/jpeg', 0.9);
+    const jpgImg = await targetDoc.embedJpg(dataUrlToBytes(jpgUrl));
+    const outPage = targetDoc.addPage([baseVp.width, baseVp.height]);
+    outPage.drawImage(jpgImg, { x: 0, y: 0, width: baseVp.width, height: baseVp.height });
+  }
+}
+
+/**
+ * Merges multiple PDF buffers losslessly via pdf-lib, automatically falling back to
+ * crisp pdfjs-dist page reconstruction for owner-encrypted / quirky PDFs.
+ */
+export async function mergePdfBuffersSmart(buffers: ArrayBuffer[]): Promise<Uint8Array> {
+  const merged = await PDFDocument.create();
+  for (const buf of buffers) {
+    let copiedLosslessly = false;
+    try {
+      const src = await PDFDocument.load(buf.slice(0), { ignoreEncryption: true });
+      if (!src.isEncrypted) {
+        const copied = await merged.copyPages(src, src.getPageIndices());
+        for (const page of copied) merged.addPage(page);
+        copiedLosslessly = true;
+      }
+    } catch {
+      copiedLosslessly = false;
+    }
+    if (!copiedLosslessly) {
+      await appendPdfPagesViaPdfJs(merged, buf);
+    }
+  }
+  return merged.save();
+}
+
+/**
+ * Extracts selected zero-based pages from any PDF (including owner-restricted / quirky PDFs).
+ */
+export async function extractPdfPagesSmart(
+  buffer: ArrayBuffer,
+  zeroBasedIndices: number[]
+): Promise<Uint8Array> {
+  const out = await PDFDocument.create();
+  let copiedLosslessly = false;
+  try {
+    const src = await PDFDocument.load(buffer.slice(0), { ignoreEncryption: true });
+    if (!src.isEncrypted) {
+      const valid = zeroBasedIndices.filter((i) => i >= 0 && i < src.getPageCount());
+      const copied = await out.copyPages(src, valid);
+      for (const page of copied) out.addPage(page);
+      copiedLosslessly = true;
+    }
+  } catch {
+    copiedLosslessly = false;
+  }
+  if (!copiedLosslessly) {
+    await appendPdfPagesViaPdfJs(out, buffer, zeroBasedIndices);
+  }
+  return out.save();
+}
+
 /**
  * Bundles multiple dataUrl images into a single downloadable ZIP file.
  */

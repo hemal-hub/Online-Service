@@ -30,14 +30,14 @@ export function parsePageRangeExpression(expr: string, totalPages: number): numb
 }
 
 export async function getPdfPageCount(buffer: ArrayBuffer): Promise<number> {
-  const doc = await PDFDocument.load(buffer);
+  const doc = await PDFDocument.load(buffer.slice(0), { ignoreEncryption: true });
   return doc.getPageCount();
 }
 
 export async function mergePdfBuffers(buffers: ArrayBuffer[]): Promise<Uint8Array> {
   const merged = await PDFDocument.create();
   for (const buf of buffers) {
-    const src = await PDFDocument.load(buf);
+    const src = await PDFDocument.load(buf.slice(0), { ignoreEncryption: true });
     const copiedPages = await merged.copyPages(src, src.getPageIndices());
     for (const page of copiedPages) {
       merged.addPage(page);
@@ -50,7 +50,7 @@ export async function extractPdfPages(
   buffer: ArrayBuffer,
   zeroBasedIndices: number[]
 ): Promise<Uint8Array> {
-  const src = await PDFDocument.load(buffer);
+  const src = await PDFDocument.load(buffer.slice(0), { ignoreEncryption: true });
   const out = await PDFDocument.create();
   const validIndices = zeroBasedIndices.filter((i) => i >= 0 && i < src.getPageCount());
   const copied = await out.copyPages(src, validIndices);

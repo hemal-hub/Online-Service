@@ -14,12 +14,15 @@ import {
 } from '../utils/businessLogic';
 import { formatDisplayDate, formatTaka, getLocalIsoDate } from '../utils/documentLogic';
 import {
-  extractPdfPages,
-  getPdfPageCount,
-  mergePdfBuffers,
   parsePageRangeExpression,
   triggerBinaryDownload,
 } from '../utils/pdfTools';
+import {
+  extractPdfPagesSmart,
+  getPdfPageCountSmart,
+  isPdfPasswordError,
+  mergePdfBuffersSmart,
+} from '../utils/fileConverterEngine';
 import {
   ArrowDown,
   ArrowLeftRight,
@@ -131,19 +134,30 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
     try {
       const added: QueuedPdfFile[] = [];
       for (const f of files) {
-        const buf = await f.arrayBuffer();
-        const count = await getPdfPageCount(buf);
-        added.push({
-          id: `pdf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          name: f.name,
-          pageCount: count,
-          buffer: buf,
-        });
+        try {
+          const buf = await f.arrayBuffer();
+          const count = await getPdfPageCountSmart(buf);
+          added.push({
+            id: `pdf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            name: f.name,
+            pageCount: count,
+            buffer: buf,
+          });
+        } catch (fileErr) {
+          if (isPdfPasswordError(fileErr)) {
+            setToolError(
+              `“${f.name}” ফাইলটি পাসওয়ার্ড দিয়ে লক করা — আগে পাসওয়ার্ড খুলে আপলোড করুন।`
+            );
+          } else {
+            setToolError(
+              `“${f.name}” ফাইলটি পড়া যায়নি। এটি নষ্ট বা সঠিক PDF ফরম্যাট নয়।`
+            );
+          }
+          return;
+        }
       }
       setPdfQueue((prev) => [...prev, ...added]);
       showToast(`${added.length}টি PDF ফাইল মার্জ তালিকায় যুক্ত হয়েছে।`);
-    } catch {
-      setToolError('PDF ফাইল পড়তে সমস্যা হয়েছে। পাসওয়ার্ড-লক ছাড়া সঠিক PDF দিন।');
     } finally {
       setPdfBusy(false);
     }
@@ -164,12 +178,17 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
       return;
     }
     setPdfBusy(true);
+    setToolError('');
     try {
-      const bytes = await mergePdfBuffers(pdfQueue.map((p) => p.buffer));
+      const bytes = await mergePdfBuffersSmart(pdfQueue.map((p) => p.buffer));
       triggerBinaryDownload(bytes, `Merged_${Date.now()}.pdf`);
       showToast('PDF সফলভাবে মার্জ হয়ে ডাউনলোড হয়েছে।');
-    } catch {
-      setToolError('PDF মার্জ করতে সমস্যা হয়েছে।');
+    } catch (err) {
+      if (isPdfPasswordError(err)) {
+        setToolError('এক বা একাধিক PDF পাসওয়ার্ড দিয়ে লক করা — আগে পাসওয়ার্ড খুলে চেষ্টা করুন।');
+      } else {
+        setToolError('PDF মার্জ করতে সমস্যা হয়েছে। অনুগ্রহ করে ফাইলগুলো যাচাই করে আবার চেষ্টা করুন।');
+      }
     } finally {
       setPdfBusy(false);
     }
@@ -183,11 +202,16 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
     setToolError('');
     try {
       const buf = await file.arrayBuffer();
-      const count = await getPdfPageCount(buf);
+      const count = await getPdfPageCountSmart(buf);
       setSplitFile({ id: 'split', name: file.name, pageCount: count, buffer: buf });
       setSplitRangeExpr(count > 1 ? `1-${Math.min(2, count)}` : '1');
-    } catch {
-      setToolError('PDF ফাইল লোড করতে সমস্যা হয়েছে।');
+      showToast(`“${file.name}” লোড হয়েছে (মোট ${count} পাতা)।`);
+    } catch (err) {
+      if (isPdfPasswordError(err)) {
+        setToolError(`“${file.name}” ফাইলটি পাসওয়ার্ড দিয়ে লক করা — আগে পাসওয়ার্ড খুলে আপলোড করুন।`);
+      } else {
+        setToolError(`“${file.name}” ফাইলটি পড়া যায়নি। এটি নষ্ট বা সঠিক PDF ফরম্যাট নয়।`);
+      }
     } finally {
       setPdfBusy(false);
     }
@@ -201,12 +225,17 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
       return;
     }
     setPdfBusy(true);
+    setToolError('');
     try {
-      const bytes = await extractPdfPages(splitFile.buffer, indices);
+      const bytes = await extractPdfPagesSmart(splitFile.buffer, indices);
       triggerBinaryDownload(bytes, `Split_${splitFile.name.replace(/\.pdf$/i, '')}.pdf`);
       showToast(`${indices.length}টি পাতা আলাদা PDF হিসেবে ডাউনলোড হয়েছে।`);
-    } catch {
-      setToolError('PDF স্প্লিট করতে সমস্যা হয়েছে।');
+    } catch (err) {
+      if (isPdfPasswordError(err)) {
+        setToolError('PDF-টি পাসওয়ার্ড দিয়ে লক করা — আগে পাসওয়ার্ড খুলে চেষ্টা করুন।');
+      } else {
+        setToolError('PDF স্প্লিট করতে সমস্যা হয়েছে।');
+      }
     } finally {
       setPdfBusy(false);
     }
@@ -333,7 +362,7 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
               <span>PDF ফাইল যোগ করুন (একাধিক সিলেক্ট করা যাবে)</span>
               <input
                 type="file"
-                accept="application/pdf"
+                accept="application/pdf,.pdf"
                 multiple
                 onChange={handleAddMergePdfs}
                 className="sr-only"
@@ -411,7 +440,7 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
               <span>স্প্লিট করার জন্য PDF ফাইল বাছুন</span>
               <input
                 type="file"
-                accept="application/pdf"
+                accept="application/pdf,.pdf"
                 onChange={handlePickSplitPdf}
                 className="sr-only"
               />
