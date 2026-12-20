@@ -16,6 +16,7 @@ import {
   MessageSquare,
   Moon,
   Package,
+  Palette,
   Plus,
   Receipt,
   Sparkles,
@@ -68,6 +69,7 @@ export const SIDEBAR_GROUPS: SidebarGroup[] = [
       { id: 'institutional', label: 'প্রাতিষ্ঠানিক কাজ', icon: Building2 },
       { id: 'digital-tools', label: 'ডিজিটাল সার্ভিস টুলস', icon: Wrench },
       { id: 'date-maker', label: 'Date Maker', icon: CalendarClock },
+      { id: 'poster-maker', label: 'Poster Making', icon: Palette },
     ],
   },
   {
@@ -92,6 +94,7 @@ export const WORKSPACE_LABELS: Record<ActiveWorkspace, string> = {
   'cv-2page': 'দুই পাতার প্রফেশনাল সিভি',
   institutional: 'প্রাতিষ্ঠানিক ডকুমেন্ট স্টুডিও',
   'date-maker': 'Date Maker (MFG / Exp)',
+  'poster-maker': 'Poster Making স্টুডিও',
   prompts: 'প্রফেশনাল Prompts লাইব্রেরি',
   'chat-admin': 'এডমিনের সাথে সরাসরি কথা (Chat)',
   archive: 'সংরক্ষিত ডকুমেন্ট আর্কাইভ',

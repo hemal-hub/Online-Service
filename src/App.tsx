@@ -112,6 +112,14 @@ import { ChatWithAdminView } from './components/ChatWithAdminView';
 import { SavedArchive } from './components/SavedArchive';
 import { AdminDateMaker } from './components/AdminDateMaker';
 import { AdminDateMakerSheet } from './components/AdminDateMakerSheet';
+import { PosterMakerStudio } from './components/PosterMakerStudio';
+import { PosterDocumentSheet } from './components/PosterDocumentSheet';
+import {
+  createDefaultPosterConfig,
+  loadSavedPosterConfig,
+  persistPosterConfig,
+  PosterConfig,
+} from './utils/posterMakerLogic';
 import { UserNoticeAndAdminBar } from './components/UserNoticeAndAdminBar';
 import {
   subscribeAdminProfile,
@@ -252,6 +260,9 @@ export default function App() {
   const [draftDateMaker, setDraftDateMaker] = useState<DateMakerConfig>(() =>
     loadUserDateMakerConfig(activeUid)
   );
+  const [draftPoster, setDraftPoster] = useState<PosterConfig>(() =>
+    loadSavedPosterConfig()
+  );
 
   // Business Suite State (POS, Customers, Inventory, Expenses, Print Orders)
   const [businessLoading, setBusinessLoading] = useState<boolean>(false);
@@ -300,6 +311,7 @@ export default function App() {
     | 'formatted-doc'
     | 'id-card'
     | 'photo-sheet'
+    | 'poster'
   >('voucher');
   const [printHelperOpen, setPrintHelperOpen] = useState<boolean>(false);
 
@@ -537,6 +549,10 @@ export default function App() {
     if (!currentUser) return;
     persistUserDateMakerConfig(draftDateMaker, activeUid);
   }, [draftDateMaker, activeUid, currentUser]);
+
+  useEffect(() => {
+    persistPosterConfig(draftPoster);
+  }, [draftPoster]);
 
   // Keep @page orientation synced with active printable document
   const currentOrientation: PrintOrientation =
@@ -997,6 +1013,13 @@ export default function App() {
     executePrint('portrait');
   };
 
+  const handlePrintPoster = () => {
+    flushSync(() => {
+      setPrintTarget('poster');
+    });
+    executePrint('portrait');
+  };
+
   const handleLoadVoucherFromArchive = (voucher: PremiumVoucher, triggerPrint = false) => {
     if (triggerPrint) {
       flushSync(() => {
@@ -1129,6 +1152,8 @@ export default function App() {
       setPrintTarget(institutionalTab);
     } else if (ws === 'date-maker') {
       setPrintTarget('date-maker');
+    } else if (ws === 'poster-maker') {
+      setPrintTarget('poster');
     } else if (ws === 'voucher') {
       setPrintTarget('voucher');
     } else if (ws === 'pos') {
@@ -1313,7 +1338,7 @@ export default function App() {
                   />
                 )}
 
-                {['voucher', 'cv-1page', 'cv-2page', 'institutional', 'date-maker', 'prompts', 'chat-admin', 'archive'].includes(activeWorkspace) && (
+                {['voucher', 'cv-1page', 'cv-2page', 'institutional', 'date-maker', 'poster-maker', 'prompts', 'chat-admin', 'archive'].includes(activeWorkspace) && (
                   <div className="text-[#0F172A]">
                 {activeWorkspace === 'voucher' && (
                   <PremiumVoucherStudio
@@ -1385,6 +1410,15 @@ export default function App() {
                       onDownloadPrintFile={handleDownloadDateMakerPrintFile}
                     />
                   </div>
+                )}
+
+                {activeWorkspace === 'poster-maker' && (
+                  <PosterMakerStudio
+                    config={draftPoster}
+                    onChangeConfig={setDraftPoster}
+                    onPrint={handlePrintPoster}
+                    onResetDefault={() => setDraftPoster(createDefaultPosterConfig())}
+                  />
                 )}
 
                 {activeWorkspace === 'prompts' && <PromptsView />}
@@ -1509,6 +1543,16 @@ export default function App() {
                         handleDownloadExamRoutinePrintFile();
                       } else if (printTarget === 'date-maker') {
                         handleDownloadDateMakerPrintFile();
+                      } else if (printTarget === 'poster') {
+                        const safePoster = `${draftPoster.brandLine1 || 'Poster'}_${draftPoster.brandLine2 || ''}`
+                          .trim()
+                          .replace(/[^a-zA-Z0-9\u0980-\u09FF_-]+/g, '_');
+                        downloadPrintableHtml(
+                          '#mbc-print-sheet-root',
+                          `Poster_${safePoster || 'A4'}`,
+                          `${draftPoster.brandLine1} ${draftPoster.brandLine2}`.trim(),
+                          'portrait'
+                        );
                       } else {
                         handleDownloadCvPrintFile(currentCvPageMode);
                       }
@@ -1558,6 +1602,8 @@ export default function App() {
               <IdCardPhotocopySheet data={draftIdCardSheet} isPrintMode />
             ) : printTarget === 'photo-sheet' ? (
               <PhotoPrintSheet data={draftPhotoSheet} isPrintMode />
+            ) : printTarget === 'poster' ? (
+              <PosterDocumentSheet config={draftPoster} isPrintMode />
             ) : (
               <CvDocumentSheet cv={{ ...draftCv, pageMode: draftCv.pageMode }} isPrintMode />
             )}

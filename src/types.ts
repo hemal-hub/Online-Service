@@ -10,6 +10,7 @@ export type ActiveWorkspace =
   | 'cv-2page'
   | 'institutional'
   | 'date-maker'
+  | 'poster-maker'
   | 'prompts'
   | 'chat-admin'
   | 'archive';
