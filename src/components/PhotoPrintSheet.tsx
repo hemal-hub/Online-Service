@@ -1,8 +1,7 @@
 import React from 'react';
 import {
-  A4_HEIGHT_MM,
-  A4_WIDTH_MM,
   computePhotoSheetLayout,
+  getSheetDimensionsMm,
   PhotoSheetItem,
   PhotoSheetSettings,
 } from '../utils/photoSheetLogic';
@@ -19,8 +18,8 @@ interface PhotoPrintSheetProps {
 }
 
 /**
- * Exact physical-scale A4 Photo Print Sheet (210 × 297 mm).
- * Supports mixed photo sizes (e.g. 45×55 mm passport + 25×30 mm stamp) and
+ * Exact physical-scale A4 Photo Print Sheet (210 × 297 mm portrait or 297 × 210 mm landscape).
+ * Supports mixed photo sizes (e.g. 45×55 mm passport, 4R, A4, stamp) and
  * independent copy counts per photo across multiple A4 pages.
  */
 export const PhotoPrintSheet: React.FC<PhotoPrintSheetProps> = ({
@@ -29,6 +28,7 @@ export const PhotoPrintSheet: React.FC<PhotoPrintSheetProps> = ({
   fluidPreview = false,
 }) => {
   const layout = computePhotoSheetLayout(data.items, data.settings);
+  const { pageWidthMm, pageHeightMm } = getSheetDimensionsMm(data.settings);
 
   if (layout.pages.length === 0) {
     return (
@@ -36,8 +36,11 @@ export const PhotoPrintSheet: React.FC<PhotoPrintSheetProps> = ({
         className="w-full bg-white text-slate-400 rounded-lg border border-dashed border-slate-300 mx-auto flex flex-col items-center justify-center p-6 text-center text-xs"
         style={
           fluidPreview
-            ? { aspectRatio: '210 / 297', maxWidth: '500px' }
-            : { width: '210mm', height: '297mm' }
+            ? {
+                aspectRatio: `${pageWidthMm} / ${pageHeightMm}`,
+                maxWidth: pageWidthMm > pageHeightMm ? '680px' : '500px',
+              }
+            : { width: `${pageWidthMm}mm`, height: `${pageHeightMm}mm` }
         }
       >
         উপর থেকে ছবি ক্রপ বা ব্যাকগ্রাউন্ড ঠিক করে{' '}
@@ -60,10 +63,13 @@ export const PhotoPrintSheet: React.FC<PhotoPrintSheetProps> = ({
           }
           style={
             fluidPreview
-              ? { aspectRatio: `${A4_WIDTH_MM} / ${A4_HEIGHT_MM}`, maxWidth: '520px' }
+              ? {
+                  aspectRatio: `${layout.pageWidthMm} / ${layout.pageHeightMm}`,
+                  maxWidth: layout.pageWidthMm > layout.pageHeightMm ? '680px' : '520px',
+                }
               : {
-                  width: `${A4_WIDTH_MM}mm`,
-                  height: `${A4_HEIGHT_MM}mm`,
+                  width: `${layout.pageWidthMm}mm`,
+                  height: `${layout.pageHeightMm}mm`,
                   pageBreakAfter: pageIdx < layout.pages.length - 1 ? 'always' : 'auto',
                 }
           }
@@ -73,7 +79,7 @@ export const PhotoPrintSheet: React.FC<PhotoPrintSheetProps> = ({
               className="absolute inset-x-0 text-center font-bold text-slate-800 truncate px-4"
               style={
                 fluidPreview
-                  ? { top: `${(data.settings.marginMm / A4_HEIGHT_MM) * 100}%`, fontSize: '10px' }
+                  ? { top: `${(data.settings.marginMm / layout.pageHeightMm) * 100}%`, fontSize: '10px' }
                   : { top: `${data.settings.marginMm}mm`, fontSize: '10pt' }
               }
             >
@@ -90,10 +96,10 @@ export const PhotoPrintSheet: React.FC<PhotoPrintSheetProps> = ({
               style={
                 fluidPreview
                   ? {
-                      left: `${(slot.xMm / A4_WIDTH_MM) * 100}%`,
-                      top: `${(slot.yMm / A4_HEIGHT_MM) * 100}%`,
-                      width: `${(slot.widthMm / A4_WIDTH_MM) * 100}%`,
-                      height: `${(slot.heightMm / A4_HEIGHT_MM) * 100}%`,
+                      left: `${(slot.xMm / layout.pageWidthMm) * 100}%`,
+                      top: `${(slot.yMm / layout.pageHeightMm) * 100}%`,
+                      width: `${(slot.widthMm / layout.pageWidthMm) * 100}%`,
+                      height: `${(slot.heightMm / layout.pageHeightMm) * 100}%`,
                     }
                   : {
                       left: `${slot.xMm}mm`,

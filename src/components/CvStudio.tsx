@@ -29,9 +29,11 @@ import {
   validateSignatureFile,
 } from '../utils/signatureUtils';
 import { CvDocumentSheet } from './CvDocumentSheet';
+import { ImageCropModal } from './ImageCropModal';
 import { LocationComboInput } from './LocationComboInput';
 import {
   Check,
+  Crop,
   Download,
   ImagePlus,
   PenTool,
@@ -65,6 +67,12 @@ export const CvStudio: React.FC<CvStudioProps> = ({
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [signatureError, setSignatureError] = useState<string>('');
   const [savedNotice, setSavedNotice] = useState<boolean>(false);
+  const [rawPhotoUrl, setRawPhotoUrl] = useState<string>('');
+  const [rawSignatureUrl, setRawSignatureUrl] = useState<string>('');
+  const [cropModal, setCropModal] = useState<{ open: boolean; mode: 'photo' | 'signature' }>({
+    open: false,
+    mode: 'photo',
+  });
 
   const activeCv: CvData = { ...cv, pageMode };
   const currentSignatureScale = clampSignatureScale(activeCv.signatureScale);
@@ -87,10 +95,12 @@ export const CvStudio: React.FC<CvStudioProps> = ({
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
+        setRawPhotoUrl(reader.result);
         onChangeCv({ ...activeCv, showPhoto: true, photoDataUrl: reader.result });
       }
     };
@@ -112,6 +122,7 @@ export const CvStudio: React.FC<CvStudioProps> = ({
     setSignatureError('');
     try {
       const normalizedDataUrl = await readAndNormalizeSignatureFile(file);
+      setRawSignatureUrl(normalizedDataUrl);
       onChangeCv({
         ...activeCv,
         signatureDataUrl: normalizedDataUrl,
@@ -126,7 +137,21 @@ export const CvStudio: React.FC<CvStudioProps> = ({
 
   const handleRemoveSignature = () => {
     setSignatureError('');
+    setRawSignatureUrl('');
     onChangeCv({ ...activeCv, signatureDataUrl: '', signatureScale: 1 });
+  };
+
+  const handleApplyCrop = (croppedDataUrl: string) => {
+    if (cropModal.mode === 'photo') {
+      onChangeCv({ ...activeCv, showPhoto: true, photoDataUrl: croppedDataUrl });
+    } else {
+      onChangeCv({
+        ...activeCv,
+        signatureDataUrl: croppedDataUrl,
+        signatureScale: clampSignatureScale(activeCv.signatureScale),
+      });
+    }
+    setCropModal((prev) => ({ ...prev, open: false }));
   };
 
   const allDistricts = getDistrictList();
@@ -349,14 +374,27 @@ export const CvStudio: React.FC<CvStudioProps> = ({
                   />
                 </label>
                 {activeCv.photoDataUrl && (
-                  <button
-                    type="button"
-                    onClick={() => setField('photoDataUrl', '')}
-                    aria-label="আপলোড করা ছবি মুছুন"
-                    className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setCropModal({ open: true, mode: 'photo' })}
+                      className="px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[#1E3A8A] text-xs font-semibold flex items-center gap-1 transition-colors"
+                    >
+                      <Crop className="w-3.5 h-3.5" />
+                      ক্রপ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRawPhotoUrl('');
+                        setField('photoDataUrl', '');
+                      }}
+                      aria-label="আপলোড করা ছবি মুছুন"
+                      className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -388,14 +426,24 @@ export const CvStudio: React.FC<CvStudioProps> = ({
                     className="sr-only"
                   />
                   {activeCv.signatureDataUrl && (
-                    <button
-                      type="button"
-                      onClick={handleRemoveSignature}
-                      aria-label="স্বাক্ষর মুছুন"
-                      className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600 transition-colors"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setCropModal({ open: true, mode: 'signature' })}
+                        className="px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[#1E3A8A] text-xs font-semibold flex items-center gap-1 transition-colors whitespace-nowrap"
+                      >
+                        <Crop className="w-3.5 h-3.5" />
+                        ক্রপ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleRemoveSignature}
+                        aria-label="স্বাক্ষর মুছুন"
+                        className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600 transition-colors"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -1092,14 +1140,24 @@ export const CvStudio: React.FC<CvStudioProps> = ({
                     className="sr-only"
                   />
                   {activeCv.signatureDataUrl && (
-                    <button
-                      type="button"
-                      onClick={handleRemoveSignature}
-                      aria-label="আপলোড করা স্বাক্ষর মুছুন"
-                      className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setCropModal({ open: true, mode: 'signature' })}
+                        className="px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[#1E3A8A] text-xs font-semibold flex items-center gap-1 transition-colors whitespace-nowrap"
+                      >
+                        <Crop className="w-3.5 h-3.5" />
+                        ক্রপ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleRemoveSignature}
+                        aria-label="আপলোড করা স্বাক্ষর মুছুন"
+                        className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -1290,6 +1348,23 @@ export const CvStudio: React.FC<CvStudioProps> = ({
           </div>
         </div>
       </section>
+
+      <ImageCropModal
+        open={cropModal.open}
+        mode={cropModal.mode}
+        sourceUrl={
+          cropModal.mode === 'photo'
+            ? rawPhotoUrl || activeCv.photoDataUrl
+            : rawSignatureUrl || activeCv.signatureDataUrl
+        }
+        title={
+          cropModal.mode === 'photo'
+            ? 'সিভির ছবি ক্রপ করুন'
+            : 'স্বাক্ষরের ছবি ক্রপ ও পরিষ্কার করুন'
+        }
+        onCancel={() => setCropModal((prev) => ({ ...prev, open: false }))}
+        onApply={handleApplyCrop}
+      />
     </div>
   );
 };

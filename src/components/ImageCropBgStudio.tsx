@@ -16,10 +16,14 @@ import {
   runAiPortraitSegmentation,
 } from '../utils/bgRemovalEngine';
 import {
+  applyPhotoOrientation,
   clampPhotoCopies,
   clampPhotoMm,
   computePhotoSheetLayout,
+  getPresetDimensions,
+  getSheetDimensionsMm,
   PHOTO_PRINT_PRESETS,
+  PhotoOrientation,
   PhotoSheetItem,
   PhotoSheetSettings,
 } from '../utils/photoSheetLogic';
@@ -37,6 +41,8 @@ import {
   Pipette,
   Plus,
   Printer,
+  RectangleHorizontal,
+  RectangleVertical,
   RotateCcw,
   Sparkles,
   Trash2,
@@ -80,6 +86,7 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
   const sourceImgRef = useRef<HTMLImageElement | null>(null);
 
   /* Target dimensions & crop state (defaults to 55×45 mm / 5.5×4.5 cm Passport at 300 DPI) */
+  const [photoOrientation, setPhotoOrientation] = useState<PhotoOrientation>('portrait');
   const [targetW, setTargetW] = useState(531);
   const [targetH, setTargetH] = useState(650);
   const [activePrintMm, setActivePrintMm] = useState<{ widthMm: number; heightMm: number }>({
@@ -142,6 +149,7 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
     showBorder: true,
     showCutGuides: true,
     titleText: '',
+    sheetOrientation: 'portrait',
   });
   const [sheetBusy, setSheetBusy] = useState(false);
 
@@ -567,6 +575,19 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
     onStatusToast(`ছবি (${safeTargetW}×${safeTargetH}) সফলভাবে ডাউনলোড হয়েছে।`);
   };
 
+  /* ---------- Switch Photo Orientation (Portrait / Landscape) ---------- */
+  const handleChangePhotoOrientation = (nextOrientation: PhotoOrientation) => {
+    setPhotoOrientation(nextOrientation);
+    const nextPx = applyPhotoOrientation(safeTargetW, safeTargetH, nextOrientation);
+    const nextMm = applyPhotoOrientation(activePrintMm.widthMm, activePrintMm.heightMm, nextOrientation);
+    setTargetW(nextPx.width);
+    setTargetH(nextPx.height);
+    setActivePrintMm({ widthMm: nextMm.width, heightMm: nextMm.height });
+    setZoom(1);
+    setPanX(0);
+    setPanY(0);
+  };
+
   /* ---------- Add Current Processed Image to A4 Photo Print Sheet ---------- */
   const handleAddToPage = () => {
     if (!outputUrl) {
@@ -574,8 +595,31 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
       return;
     }
     const copies = clampPhotoCopies(pendingCopies);
-    const widthMm = clampPhotoMm(activePrintMm.widthMm, 45, 190);
-    const heightMm = clampPhotoMm(activePrintMm.heightMm, 55, 275);
+    const isFullA4 =
+      (Math.round(activePrintMm.widthMm) === 210 && Math.round(activePrintMm.heightMm) === 297) ||
+      (Math.round(activePrintMm.widthMm) === 297 && Math.round(activePrintMm.heightMm) === 210);
+    const targetSheetOrientation: PhotoOrientation = isFullA4
+      ? activePrintMm.widthMm > activePrintMm.heightMm
+        ? 'landscape'
+        : 'portrait'
+      : sheetSettings.sheetOrientation === 'landscape'
+        ? 'landscape'
+        : 'portrait';
+
+    const { pageWidthMm, pageHeightMm } = getSheetDimensionsMm({
+      sheetOrientation: targetSheetOrientation,
+    });
+    if (isFullA4) {
+      setSheetSettings((prev) => ({
+        ...prev,
+        marginMm: 0,
+        gapMm: 0,
+        sheetOrientation: targetSheetOrientation,
+      }));
+    }
+
+    const widthMm = clampPhotoMm(activePrintMm.widthMm, 45, pageWidthMm);
+    const heightMm = clampPhotoMm(activePrintMm.heightMm, 55, pageHeightMm);
     const newItem: PhotoSheetItem = {
       id: `ph_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       dataUrl: outputUrl,
@@ -585,7 +629,9 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
       copies,
     };
     setSheetItems((prev) => [...prev, newItem]);
-    onStatusToast(`“${newItem.label}” (${widthMm}×${heightMm} মিমি) × ${copies} কপি A4 পাতায় যোগ হয়েছে।`);
+    onStatusToast(
+      `“${newItem.label}” (${widthMm}×${heightMm} মিমি) × ${copies} কপি A4 পাতায় যোগ হয়েছে।`
+    );
   };
 
   const handleUpdateSheetItem = (id: string, patch: Partial<PhotoSheetItem>) => {
@@ -693,20 +739,61 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
           />
         </label>
 
-        {/* Presets */}
-        <div className="space-y-1.5">
-          <div className="font-semibold text-slate-600 dark:text-slate-300">দ্রুত সাইজ প্রিসেট:</div>
+        {/* Presets + Portrait / Landscape Toggle */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-semibold text-slate-600 dark:text-slate-300">দ্রুত সাইজ প্রিসেট:</div>
+            <div
+              className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden bg-slate-50 dark:bg-slate-800"
+              role="group"
+              aria-label="ছবির দিক (Portrait বা Landscape)"
+            >
+              <button
+                type="button"
+                onClick={() => handleChangePhotoOrientation('portrait')}
+                className={`px-2.5 py-1 text-[11px] font-semibold flex items-center gap-1 transition-colors ${
+                  photoOrientation === 'portrait'
+                    ? 'bg-[#1E3A8A] text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                }`}
+              >
+                <RectangleVertical className="w-3.5 h-3.5" />
+                পোর্ট্রেট
+              </button>
+              <button
+                type="button"
+                onClick={() => handleChangePhotoOrientation('landscape')}
+                className={`px-2.5 py-1 text-[11px] font-semibold flex items-center gap-1 border-l border-slate-300 dark:border-slate-700 transition-colors ${
+                  photoOrientation === 'landscape'
+                    ? 'bg-[#1E3A8A] text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                }`}
+              >
+                <RectangleHorizontal className="w-3.5 h-3.5" />
+                ল্যান্ডস্কেপ
+              </button>
+            </div>
+          </div>
           <div className="flex flex-wrap gap-1.5">
             {PHOTO_PRINT_PRESETS.map((p) => {
-              const active = safeTargetW === p.w && safeTargetH === p.h;
+              const oriented = getPresetDimensions(p, photoOrientation);
+              const active = safeTargetW === oriented.w && safeTargetH === oriented.h;
               return (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => {
-                    setTargetW(p.w);
-                    setTargetH(p.h);
-                    setActivePrintMm({ widthMm: p.widthMm, heightMm: p.heightMm });
+                    const useNaturalWide = p.id === 'signature';
+                    const targetOrient: PhotoOrientation = useNaturalWide
+                      ? photoOrientation === 'portrait'
+                        ? 'landscape'
+                        : photoOrientation
+                      : photoOrientation;
+                    const dims = getPresetDimensions(p, targetOrient);
+                    if (useNaturalWide) setPhotoOrientation(targetOrient);
+                    setTargetW(dims.w);
+                    setTargetH(dims.h);
+                    setActivePrintMm({ widthMm: dims.widthMm, heightMm: dims.heightMm });
                     setPendingCopies(p.defaultCopies);
                     setZoom(1);
                     setPanX(0);
@@ -744,8 +831,9 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
                 const nw = Number(e.target.value);
                 setTargetW(nw);
                 if (nw > 0 && targetH > 0) {
+                  setPhotoOrientation(nw > targetH ? 'landscape' : 'portrait');
                   setActivePrintMm((prev) => ({
-                    widthMm: Math.max(10, Math.min(180, Math.round((prev.heightMm * (nw / targetH)) * 10) / 10)),
+                    widthMm: Math.max(10, Math.min(297, Math.round((prev.heightMm * (nw / targetH)) * 10) / 10)),
                     heightMm: prev.heightMm,
                   }));
                 }
@@ -766,9 +854,10 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
                 const nh = Number(e.target.value);
                 setTargetH(nh);
                 if (targetW > 0 && nh > 0) {
+                  setPhotoOrientation(targetW > nh ? 'landscape' : 'portrait');
                   setActivePrintMm((prev) => ({
                     widthMm: prev.widthMm,
-                    heightMm: Math.max(10, Math.min(260, Math.round((prev.widthMm * (nh / targetW)) * 10) / 10)),
+                    heightMm: Math.max(10, Math.min(297, Math.round((prev.widthMm * (nh / targetW)) * 10) / 10)),
                   }));
                 }
               }}
@@ -1378,10 +1467,10 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
               A4 ফটো প্রিন্ট শীট (একাধিক ছবি ও আলাদা কপি সংখ্যা)
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-              পাসপোর্ট (55×45 মিমি / 5.5×4.5 সেমি), স্ট্যাম্প বা যেকোনো ছবি Add to Page করে এক পাতায় সাজিয়ে প্রিন্ট বা PDF ডাউনলোড করুন।
+              পাসপোর্ট (55×45 মিমি / 5.5×4.5), 4R, A4, স্ট্যাম্প বা যেকোনো ছবি Add to Page করে এক পাতায় সাজিয়ে প্রিন্ট বা PDF ডাউনলোড করুন।
               {sheetLayout.totalPhotos > 0 && (
                 <span className="ml-2 font-bold text-[#1E3A8A] dark:text-blue-400 font-mono-num">
-                  মোট {sheetLayout.totalPhotos} টি ছবি · {sheetLayout.pageCount} টি A4 পাতা
+                  মোট {sheetLayout.totalPhotos} টি ছবি · {sheetLayout.pageCount} টি A4 পাতা ({sheetLayout.pageWidthMm}×{sheetLayout.pageHeightMm} মিমি)
                 </span>
               )}
             </p>
@@ -1555,8 +1644,40 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
               )}
             </div>
 
-            {/* Sheet Margin, Gap & Border Controls */}
+            {/* Sheet Orientation, Margin, Gap & Border Controls */}
             <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  A4 পেজের দিক:
+                </span>
+                <div className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-900">
+                  <button
+                    type="button"
+                    onClick={() => setSheetSettings((s) => ({ ...s, sheetOrientation: 'portrait' }))}
+                    className={`px-2.5 py-1 text-[11px] font-semibold flex items-center gap-1 ${
+                      sheetSettings.sheetOrientation !== 'landscape'
+                        ? 'bg-[#1E3A8A] text-white'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    <RectangleVertical className="w-3 h-3" />
+                    পোর্ট্রেট
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSheetSettings((s) => ({ ...s, sheetOrientation: 'landscape' }))}
+                    className={`px-2.5 py-1 text-[11px] font-semibold flex items-center gap-1 border-l border-slate-300 dark:border-slate-700 ${
+                      sheetSettings.sheetOrientation === 'landscape'
+                        ? 'bg-[#1E3A8A] text-white'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    <RectangleHorizontal className="w-3 h-3" />
+                    ল্যান্ডস্কেপ
+                  </button>
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
@@ -1564,12 +1685,16 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
                   </label>
                   <input
                     type="number"
-                    min={4}
+                    min={0}
                     max={25}
                     value={sheetSettings.marginMm}
-                    onChange={(e) =>
-                      setSheetSettings((s) => ({ ...s, marginMm: Math.max(4, Math.min(25, Number(e.target.value) || 8)) }))
-                    }
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      setSheetSettings((s) => ({
+                        ...s,
+                        marginMm: Number.isFinite(v) ? Math.max(0, Math.min(25, v)) : 0,
+                      }));
+                    }}
                     className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-mono-num"
                   />
                 </div>
@@ -1582,9 +1707,13 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
                     min={0}
                     max={15}
                     value={sheetSettings.gapMm}
-                    onChange={(e) =>
-                      setSheetSettings((s) => ({ ...s, gapMm: Math.max(0, Math.min(15, Number(e.target.value) || 0)) }))
-                    }
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      setSheetSettings((s) => ({
+                        ...s,
+                        gapMm: Number.isFinite(v) ? Math.max(0, Math.min(15, v)) : 0,
+                      }));
+                    }}
                     className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-mono-num"
                   />
                 </div>
@@ -1624,7 +1753,7 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
           {/* Live A4 Sheet Preview */}
           <div className="xl:col-span-7 bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
             <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 text-center mb-3">
-              লাইভ A4 প্রিভিউ (210 × 297 মিমি আসল স্কেল)
+              লাইভ A4 প্রিভিউ ({sheetLayout.pageWidthMm} × {sheetLayout.pageHeightMm} মিমি আসল স্কেল)
             </div>
             <PhotoPrintSheet data={sheetData} fluidPreview />
           </div>

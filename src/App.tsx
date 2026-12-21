@@ -556,7 +556,10 @@ export default function App() {
 
   // Keep @page orientation synced with active printable document
   const currentOrientation: PrintOrientation =
-    printTarget === 'voucher' && draftVoucher.layoutMode === 'dual' ? 'landscape' : 'portrait';
+    (printTarget === 'voucher' && draftVoucher.layoutMode === 'dual') ||
+    (printTarget === 'photo-sheet' && draftPhotoSheet.settings.sheetOrientation === 'landscape')
+      ? 'landscape'
+      : 'portrait';
 
   useEffect(() => {
     applyPrintOrientation(currentOrientation);
@@ -1010,7 +1013,7 @@ export default function App() {
       setDraftPhotoSheet(sheetData);
       setPrintTarget('photo-sheet');
     });
-    executePrint('portrait');
+    executePrint(sheetData.settings.sheetOrientation === 'landscape' ? 'landscape' : 'portrait');
   };
 
   const handlePrintPoster = () => {

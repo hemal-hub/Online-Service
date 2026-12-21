@@ -9,9 +9,8 @@ import {
   warpRgbaPerspective,
 } from './imageGeometry';
 import {
-  A4_HEIGHT_MM,
-  A4_WIDTH_MM,
   computePhotoSheetLayout,
+  getSheetDimensionsMm,
   PhotoSheetItem,
   PhotoSheetSettings,
   PlacedPhotoSlot,
@@ -366,8 +365,8 @@ export async function generatePhotoSheetPdfBytes(
   }
 
   const mmToPt = 72 / 25.4;
-  const pageW = A4_WIDTH_MM * mmToPt;
-  const pageH = A4_HEIGHT_MM * mmToPt;
+  const pageW = layout.pageWidthMm * mmToPt;
+  const pageH = layout.pageHeightMm * mmToPt;
 
   const pdfDoc = await PDFDocument.create();
   const { rgb } = await import('pdf-lib');
@@ -434,8 +433,9 @@ export async function renderPhotoSheetPageToPngDataUrl(
   dpi = 250
 ): Promise<string> {
   const pxPerMm = dpi / 25.4;
-  const cw = Math.round(A4_WIDTH_MM * pxPerMm);
-  const ch = Math.round(A4_HEIGHT_MM * pxPerMm);
+  const { pageWidthMm, pageHeightMm } = getSheetDimensionsMm(settings);
+  const cw = Math.round(pageWidthMm * pxPerMm);
+  const ch = Math.round(pageHeightMm * pxPerMm);
   const canvas = document.createElement('canvas');
   canvas.width = cw;
   canvas.height = ch;
