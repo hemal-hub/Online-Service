@@ -11,6 +11,7 @@ export type ActiveWorkspace =
   | 'institutional'
   | 'date-maker'
   | 'poster-maker'
+  | 'result-sheet'
   | 'prompts'
   | 'chat-admin'
   | 'archive';

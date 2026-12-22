@@ -120,6 +120,14 @@ import {
   persistPosterConfig,
   PosterConfig,
 } from './utils/posterMakerLogic';
+import { ResultSheetStudio } from './components/ResultSheetStudio';
+import { ResultSheetDocument } from './components/ResultSheetDocument';
+import {
+  createDefaultResultSheetConfig,
+  loadSavedResultSheetConfig,
+  persistResultSheetConfig,
+  ResultSheetConfig,
+} from './utils/resultSheetLogic';
 import { UserNoticeAndAdminBar } from './components/UserNoticeAndAdminBar';
 import {
   subscribeAdminProfile,
@@ -263,6 +271,9 @@ export default function App() {
   const [draftPoster, setDraftPoster] = useState<PosterConfig>(() =>
     loadSavedPosterConfig()
   );
+  const [draftResultSheet, setDraftResultSheet] = useState<ResultSheetConfig>(() =>
+    loadSavedResultSheetConfig()
+  );
 
   // Business Suite State (POS, Customers, Inventory, Expenses, Print Orders)
   const [businessLoading, setBusinessLoading] = useState<boolean>(false);
@@ -312,6 +323,7 @@ export default function App() {
     | 'id-card'
     | 'photo-sheet'
     | 'poster'
+    | 'result-sheet'
   >('voucher');
   const [printHelperOpen, setPrintHelperOpen] = useState<boolean>(false);
 
@@ -554,10 +566,15 @@ export default function App() {
     persistPosterConfig(draftPoster);
   }, [draftPoster]);
 
+  useEffect(() => {
+    persistResultSheetConfig(draftResultSheet);
+  }, [draftResultSheet]);
+
   // Keep @page orientation synced with active printable document
   const currentOrientation: PrintOrientation =
     (printTarget === 'voucher' && draftVoucher.layoutMode === 'dual') ||
-    (printTarget === 'photo-sheet' && draftPhotoSheet.settings.sheetOrientation === 'landscape')
+    (printTarget === 'photo-sheet' && draftPhotoSheet.settings.sheetOrientation === 'landscape') ||
+    (printTarget === 'result-sheet' && draftResultSheet.layoutMode !== 'single-portrait')
       ? 'landscape'
       : 'portrait';
 
@@ -1023,6 +1040,13 @@ export default function App() {
     executePrint('portrait');
   };
 
+  const handlePrintResultSheet = () => {
+    flushSync(() => {
+      setPrintTarget('result-sheet');
+    });
+    executePrint(draftResultSheet.layoutMode === 'single-portrait' ? 'portrait' : 'landscape');
+  };
+
   const handleLoadVoucherFromArchive = (voucher: PremiumVoucher, triggerPrint = false) => {
     if (triggerPrint) {
       flushSync(() => {
@@ -1157,6 +1181,8 @@ export default function App() {
       setPrintTarget('date-maker');
     } else if (ws === 'poster-maker') {
       setPrintTarget('poster');
+    } else if (ws === 'result-sheet') {
+      setPrintTarget('result-sheet');
     } else if (ws === 'voucher') {
       setPrintTarget('voucher');
     } else if (ws === 'pos') {
@@ -1341,7 +1367,7 @@ export default function App() {
                   />
                 )}
 
-                {['voucher', 'cv-1page', 'cv-2page', 'institutional', 'date-maker', 'poster-maker', 'prompts', 'chat-admin', 'archive'].includes(activeWorkspace) && (
+                {['voucher', 'cv-1page', 'cv-2page', 'institutional', 'date-maker', 'poster-maker', 'result-sheet', 'prompts', 'chat-admin', 'archive'].includes(activeWorkspace) && (
                   <div className="text-[#0F172A]">
                 {activeWorkspace === 'voucher' && (
                   <PremiumVoucherStudio
@@ -1421,6 +1447,15 @@ export default function App() {
                     onChangeConfig={setDraftPoster}
                     onPrint={handlePrintPoster}
                     onResetDefault={() => setDraftPoster(createDefaultPosterConfig())}
+                  />
+                )}
+
+                {activeWorkspace === 'result-sheet' && (
+                  <ResultSheetStudio
+                    config={draftResultSheet}
+                    onChangeConfig={setDraftResultSheet}
+                    onPrint={handlePrintResultSheet}
+                    onResetDefault={() => setDraftResultSheet(createDefaultResultSheetConfig())}
                   />
                 )}
 
@@ -1556,6 +1591,16 @@ export default function App() {
                           `${draftPoster.brandLine1} ${draftPoster.brandLine2}`.trim(),
                           'portrait'
                         );
+                      } else if (printTarget === 'result-sheet') {
+                        const safeTitle = `${draftResultSheet.institutionName || 'ResultSheet'}`
+                          .trim()
+                          .replace(/[^a-zA-Z0-9\u0980-\u09FF_-]+/g, '_');
+                        downloadPrintableHtml(
+                          '#mbc-print-sheet-root',
+                          `ResultSheet_${safeTitle || 'A4'}`,
+                          draftResultSheet.institutionName || 'Result Sheet',
+                          draftResultSheet.layoutMode === 'single-portrait' ? 'portrait' : 'landscape'
+                        );
                       } else {
                         handleDownloadCvPrintFile(currentCvPageMode);
                       }
@@ -1607,6 +1652,8 @@ export default function App() {
               <PhotoPrintSheet data={draftPhotoSheet} isPrintMode />
             ) : printTarget === 'poster' ? (
               <PosterDocumentSheet config={draftPoster} isPrintMode />
+            ) : printTarget === 'result-sheet' ? (
+              <ResultSheetDocument config={draftResultSheet} isPrintMode />
             ) : (
               <CvDocumentSheet cv={{ ...draftCv, pageMode: draftCv.pageMode }} isPrintMode />
             )}

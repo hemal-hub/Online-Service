@@ -7,6 +7,7 @@ import {
   Building2,
   CalendarClock,
   ChevronRight,
+  ClipboardList,
   FileCheck2,
   FileSpreadsheet,
   FileText,
@@ -70,6 +71,7 @@ export const SIDEBAR_GROUPS: SidebarGroup[] = [
       { id: 'digital-tools', label: 'ডিজিটাল সার্ভিস টুলস', icon: Wrench },
       { id: 'date-maker', label: 'Date Maker', icon: CalendarClock },
       { id: 'poster-maker', label: 'Poster Making', icon: Palette },
+      { id: 'result-sheet', label: 'রেজাল্ট শিট', icon: ClipboardList },
     ],
   },
   {
@@ -95,6 +97,7 @@ export const WORKSPACE_LABELS: Record<ActiveWorkspace, string> = {
   institutional: 'প্রাতিষ্ঠানিক ডকুমেন্ট স্টুডিও',
   'date-maker': 'Date Maker (MFG / Exp)',
   'poster-maker': 'Poster Making স্টুডিও',
+  'result-sheet': 'রেজাল্ট শিট মেকার (A4 Landscape ×২)',
   prompts: 'প্রফেশনাল Prompts লাইব্রেরি',
   'chat-admin': 'এডমিনের সাথে সরাসরি কথা (Chat)',
   archive: 'সংরক্ষিত ডকুমেন্ট আর্কাইভ',
