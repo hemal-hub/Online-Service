@@ -756,6 +756,50 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
       {/* Left Column: Controls */}
       <div className="xl:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-5 text-xs">
+        {/* Compact sticky live preview strip for mobile/tablet stacked view */}
+        {imgSrc && outputUrl && (
+          <div className="xl:hidden sticky top-14 sm:top-16 z-20 -mx-5 -mt-5 mb-2 px-4 py-2.5 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-700 rounded-t-xl flex items-center justify-between gap-3 shadow-sm">
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className="w-11 h-14 rounded-md border border-slate-300 dark:border-slate-600 overflow-hidden shrink-0 flex items-center justify-center"
+                style={{
+                  backgroundImage:
+                    'linear-gradient(45deg, #e2e8f0 25%, transparent 25%), linear-gradient(-45deg, #e2e8f0 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e2e8f0 75%), linear-gradient(-45deg, transparent 75%, #e2e8f0 75%)',
+                  backgroundSize: '10px 10px',
+                  backgroundPosition: '0 0, 0 5px, 5px -5px, -5px 0',
+                }}
+              >
+                <img
+                  src={outputUrl}
+                  alt="লাইভ প্রিভিউ"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <div className="min-w-0">
+                <div className="font-bold text-[#0B162C] dark:text-white text-[11px] flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                  লাইভ প্রিভিউ ({safeTargetW}×{safeTargetH})
+                </div>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono-num">
+                  {outputBytes > 0 ? `${(outputBytes / 1024).toFixed(1)} KB` : 'প্রসেস হচ্ছে...'}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                document.getElementById('photo-live-preview-panel')?.scrollIntoView({
+                  behavior: 'smooth',
+                  block: 'start',
+                });
+              }}
+              className="px-2.5 py-1.5 rounded-lg bg-[#1E3A8A] text-white text-[10px] font-semibold shrink-0 hover:bg-blue-900 transition-colors"
+            >
+              বড় প্রিভিউ
+            </button>
+          </div>
+        )}
+
         <div>
           <h3 className="text-sm font-bold text-[#0B162C] dark:text-white flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[#1E3A8A] dark:text-blue-400" />
@@ -1501,7 +1545,10 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
       </div>
 
       {/* Right Column: Interactive Cropper + Live Result Preview + Touch-Up Brush */}
-      <div className="xl:col-span-7 space-y-5 text-xs">
+      <div
+        id="photo-live-preview-panel"
+        className="xl:col-span-7 xl:sticky xl:top-[80px] xl:self-start xl:max-h-[calc(100vh-96px)] xl:overflow-y-auto xl:pr-1 space-y-5 text-xs scroll-mt-[80px]"
+      >
         {!imgSrc ? (
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-14 text-center text-slate-400">
             বাম পাশ থেকে একটি ছবি আপলোড করলে এখানে <strong>ড্র্যাগ করে ক্রপ</strong>,{' '}
