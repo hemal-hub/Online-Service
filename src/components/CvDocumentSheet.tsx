@@ -1,6 +1,8 @@
 import React from 'react';
 import { CvData } from '../types';
 import { getPersonalProfileRows } from '../utils/documentLogic';
+import { parseExperienceLines } from '../utils/cvSkillsLogic';
+import { CvAutoFitPage } from './CvAutoFitPage';
 import { DesignerSidebarCv, EditorialLuxeCv } from './CvDesignerTemplates';
 import { CvSignatureArea } from './CvSignatureArea';
 
@@ -531,15 +533,44 @@ export const CvDocumentSheet: React.FC<CvDocumentSheetProps> = ({ cv, isPrintMod
         {renderSectionHeading('Experience', compact)}
         <div
           className={`${
-            compact ? 'text-[10px] leading-[1.35] space-y-0.5 px-1' : 'text-[12px] leading-[1.6] space-y-1.5 px-1.5'
+            compact ? 'text-[10px] leading-[1.35] space-y-1 px-1' : 'text-[12px] leading-[1.58] space-y-2 px-1.5'
           }`}
         >
-          {activeExperiences.map((exp, i) => (
-            <div key={i} className="flex items-start gap-2">
-              <span className={`${theme.bulletColor} select-none shrink-0`}>➢</span>
-              <span className="text-slate-900 font-medium">{exp}</span>
-            </div>
-          ))}
+          {activeExperiences.map((exp, i) => {
+            const lines = parseExperienceLines(exp);
+            const hasMultiple = lines.length > 1;
+            return (
+              <div key={i} className="space-y-0.5">
+                {lines.map((line, lIdx) => {
+                  if (line.text.trim().length === 0) {
+                    return <div key={lIdx} className={compact ? 'h-1' : 'h-1.5'} />;
+                  }
+                  const showLeadBullet = line.isBullet || lIdx === 0;
+                  return (
+                    <div
+                      key={lIdx}
+                      className={`flex items-start gap-2 ${
+                        lIdx > 0 && line.isBullet ? 'pl-3' : lIdx > 0 ? 'pl-4' : ''
+                      }`}
+                    >
+                      {showLeadBullet && (
+                        <span className={`${theme.bulletColor} select-none shrink-0`}>
+                          {line.isBullet && lIdx > 0 ? '•' : '➢'}
+                        </span>
+                      )}
+                      <span
+                        className={`text-slate-900 whitespace-pre-wrap ${
+                          lIdx === 0 && (hasMultiple || !line.isBullet) ? 'font-semibold' : 'font-normal'
+                        }`}
+                      >
+                        {line.text}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
         </div>
       </div>
     );
@@ -547,18 +578,21 @@ export const CvDocumentSheet: React.FC<CvDocumentSheetProps> = ({ cv, isPrintMod
 
   const renderComputerSkills = (compact: boolean) => {
     if (activeSkills.length === 0) return null;
+    const useTwoCols = activeSkills.length >= 5;
     return (
       <div className={compact ? 'mb-2' : 'mb-5'}>
         {renderSectionHeading('Computer & Technical Skills', compact)}
         <div
           className={`${
-            compact ? 'text-[10px] leading-[1.35] space-y-0.5 px-1' : 'text-[12px] leading-[1.6] space-y-1.5 px-1.5'
+            useTwoCols ? 'grid grid-cols-2 gap-x-4 gap-y-0.5' : 'space-y-0.5'
+          } ${
+            compact ? 'text-[9.5px] leading-[1.3] px-1' : 'text-[11.5px] leading-[1.48] px-1.5'
           }`}
         >
           {activeSkills.map((skill, i) => (
-            <div key={i} className="flex items-start gap-2">
+            <div key={i} className="flex items-start gap-1.5 min-w-0">
               <span className={`${theme.bulletColor} select-none shrink-0`}>➢</span>
-              <span className="text-slate-900">{skill}</span>
+              <span className="text-slate-900 break-words">{skill}</span>
             </div>
           ))}
         </div>
@@ -665,11 +699,13 @@ export const CvDocumentSheet: React.FC<CvDocumentSheetProps> = ({ cv, isPrintMod
     return (
       <div
         data-testid={isPrintMode ? 'print-cv-1page' : 'preview-cv-1page'}
-        className={`a4-sheet-exact print-page ${theme.fontClass} ${sheetCardClass} ${
-          theme.outerFrame ? 'p-[6mm]' : 'px-[10mm] py-[8mm]'
-        } flex flex-col`}
+        className={`a4-sheet-exact print-page ${theme.fontClass} ${sheetCardClass} flex flex-col`}
       >
-        {theme.outerFrame ? wrapWithClassicFrame(innerContent, true) : innerContent}
+        <CvAutoFitPage
+          className={theme.outerFrame ? 'p-[6mm] flex-1' : 'px-[10mm] py-[8mm] flex-1'}
+        >
+          {theme.outerFrame ? wrapWithClassicFrame(innerContent, true) : innerContent}
+        </CvAutoFitPage>
       </div>
     );
   }
@@ -741,11 +777,17 @@ export const CvDocumentSheet: React.FC<CvDocumentSheetProps> = ({ cv, isPrintMod
       {/* Page 2 of 2 */}
       <div
         data-testid={isPrintMode ? 'print-cv-page-2' : 'preview-cv-page-2'}
-        className={`a4-sheet-exact print-page ${theme.fontClass} ${sheetCardClass} ${
-          theme.outerFrame ? 'p-[8mm]' : 'px-[15mm] py-[13mm]'
-        } flex flex-col justify-between`}
+        className={`a4-sheet-exact print-page ${theme.fontClass} ${sheetCardClass} flex flex-col`}
       >
-        {theme.outerFrame ? wrapWithClassicFrame(page2Inner, false) : page2Inner}
+        <CvAutoFitPage
+          className={
+            theme.outerFrame
+              ? 'p-[8mm] flex-1 justify-between'
+              : 'px-[15mm] py-[13mm] flex-1 justify-between'
+          }
+        >
+          {theme.outerFrame ? wrapWithClassicFrame(page2Inner, false) : page2Inner}
+        </CvAutoFitPage>
       </div>
     </div>
   );

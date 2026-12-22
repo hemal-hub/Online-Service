@@ -28,19 +28,27 @@ import {
   SIGNATURE_MIN_SCALE,
   validateSignatureFile,
 } from '../utils/signatureUtils';
+import {
+  ALL_PRESET_COMPUTER_SKILLS,
+  CV_COMPUTER_SKILL_CATEGORIES,
+  insertBulletAtSelection,
+} from '../utils/cvSkillsLogic';
 import { CvDocumentSheet } from './CvDocumentSheet';
 import { ImageCropModal } from './ImageCropModal';
 import { LocationComboInput } from './LocationComboInput';
 import {
   Check,
+  CheckSquare,
   Crop,
   Download,
   ImagePlus,
+  List,
   PenTool,
   Plus,
   Printer,
   RotateCcw,
   Save,
+  Square,
   Trash2,
   X,
 } from 'lucide-react';
@@ -73,6 +81,9 @@ export const CvStudio: React.FC<CvStudioProps> = ({
     open: false,
     mode: 'photo',
   });
+  const [customSkillInput, setCustomSkillInput] = useState<string>('');
+  const [skillsExpanded, setSkillsExpanded] = useState<boolean>(true);
+  const expTextareaRefs = React.useRef<Record<number, HTMLTextAreaElement | null>>({});
 
   const activeCv: CvData = { ...cv, pageMode };
   const currentSignatureScale = clampSignatureScale(activeCv.signatureScale);
@@ -253,6 +264,54 @@ export const CvStudio: React.FC<CvStudioProps> = ({
       key,
       activeCv[key].filter((_, idx) => idx !== index)
     );
+  };
+
+  const handleInsertExperienceBullet = (idx: number) => {
+    const el = expTextareaRefs.current[idx];
+    const currentText = activeCv.experiences[idx] || '';
+    const start = el ? el.selectionStart : currentText.length;
+    const end = el ? el.selectionEnd : currentText.length;
+    const { nextText, nextCursor } = insertBulletAtSelection(currentText, start, end);
+    handleStringListChange('experiences', idx, nextText);
+    window.requestAnimationFrame(() => {
+      const target = expTextareaRefs.current[idx];
+      if (target) {
+        target.focus();
+        target.setSelectionRange(nextCursor, nextCursor);
+      }
+    });
+  };
+
+  const handleTogglePresetSkill = (skill: string) => {
+    const exists = activeCv.computerSkills.includes(skill);
+    if (exists) {
+      setField(
+        'computerSkills',
+        activeCv.computerSkills.filter((s) => s !== skill)
+      );
+    } else {
+      setField('computerSkills', [...activeCv.computerSkills, skill]);
+    }
+  };
+
+  const handleSelectAllPresetSkills = () => {
+    const customOnly = activeCv.computerSkills.filter(
+      (s) => !ALL_PRESET_COMPUTER_SKILLS.includes(s)
+    );
+    setField('computerSkills', [...ALL_PRESET_COMPUTER_SKILLS, ...customOnly]);
+  };
+
+  const handleClearAllSkills = () => {
+    setField('computerSkills', []);
+  };
+
+  const handleAddCustomSkill = () => {
+    const clean = customSkillInput.trim();
+    if (!clean) return;
+    if (!activeCv.computerSkills.includes(clean)) {
+      setField('computerSkills', [...activeCv.computerSkills, clean]);
+    }
+    setCustomSkillInput('');
   };
 
   const handleResetDefault = () => {
@@ -972,80 +1031,199 @@ export const CvStudio: React.FC<CvStudioProps> = ({
             ))}
           </div>
 
-          {/* 7. Experience */}
-          <div className="space-y-2.5 pb-5 border-b border-slate-200">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-900">৭. Experience</h2>
+          {/* 7. Experience (Detailed Multi-Line + Bullet Support) */}
+          <div className="space-y-3 pb-5 border-b border-slate-200">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">৭. Job Experience</h2>
+                <p className="text-[11px] text-slate-500">
+                  Enter চাপলে নিচে নতুন লাইনে লেখা যাবে; যেকোনো জায়গায় বুলেট পয়েন্ট যোগ করতে পারবেন।
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => handleAddStringItem('experiences')}
-                className="text-xs font-semibold text-[#1E3A8A] hover:underline flex items-center gap-1"
+                className="text-xs font-semibold text-[#1E3A8A] hover:underline flex items-center gap-1 shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 অভিজ্ঞতা যোগ
               </button>
             </div>
-            {activeCv.experiences.map((exp, idx) => (
-              <div key={idx} className="flex items-center gap-2">
-                <input
-                  type="text"
-                  aria-label={`অভিজ্ঞতা ${idx + 1}`}
-                  value={exp}
-                  onChange={(e) => handleStringListChange('experiences', idx, e.target.value)}
-                  className="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
-                />
-                <button
-                  type="button"
-                  onClick={() => handleRemoveStringItem('experiences', idx)}
-                  aria-label={`অভিজ্ঞতা ${idx + 1} মুছুন`}
-                  className="p-1 text-slate-400 hover:text-rose-600"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+            {activeCv.experiences.length === 0 ? (
+              <p className="text-xs text-slate-400">কোনো অভিজ্ঞতা যোগ করা নেই।</p>
+            ) : (
+              <div className="space-y-3">
+                {activeCv.experiences.map((exp, idx) => (
+                  <div
+                    key={idx}
+                    className="p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-slate-600">
+                        অভিজ্ঞতা #{idx + 1}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleInsertExperienceBullet(idx)}
+                          className="px-2 py-1 rounded border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[#1E3A8A] text-[10px] font-bold flex items-center gap-1 transition-colors"
+                          title="কার্সরের অবস্থানে বুলেট পয়েন্ট (•) বসান"
+                        >
+                          <List className="w-3 h-3" />
+                          + বুলেট পয়েন্ট
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveStringItem('experiences', idx)}
+                          aria-label={`অভিজ্ঞতা ${idx + 1} মুছুন`}
+                          className="p-1 text-slate-400 hover:text-rose-600"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                    <textarea
+                      ref={(el) => {
+                        expTextareaRefs.current[idx] = el;
+                      }}
+                      rows={Math.max(3, Math.min(8, exp.split('\n').length + 1))}
+                      aria-label={`অভিজ্ঞতা ${idx + 1}`}
+                      value={exp}
+                      onChange={(e) => handleStringListChange('experiences', idx, e.target.value)}
+                      placeholder={
+                        'পদবি — প্রতিষ্ঠানের নাম (সাল - সাল)\n• প্রধান দায়িত্ব লিখুন...\n• আরেকটি দায়িত্ব লিখুন...'
+                      }
+                      className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/15 focus:border-[#1E3A8A] resize-y"
+                    />
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
           </div>
 
-          {/* 8. Computer Skills (Optional — ideal for 2-Page CV) */}
-          <div className="space-y-2.5 pb-5 border-b border-slate-200">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-900">
-                ৮. Computer Skills (ঐচ্ছিক)
-              </h2>
+          {/* 8. Computer Skills (Selectable Multi-Option Catalog + Custom Add) */}
+          <div className="space-y-3 pb-5 border-b border-slate-200">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">
+                  ৮. Computer Skills ({activeCv.computerSkills.length}টি নির্বাচিত)
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  নিচের অপশনগুলো থেকে পছন্দমতো অথবা সবগুলো স্কিল সিলেক্ট করুন।
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={() => handleAddStringItem('computerSkills')}
-                className="text-xs font-semibold text-[#1E3A8A] hover:underline flex items-center gap-1"
+                onClick={() => setSkillsExpanded((v) => !v)}
+                className="text-[11px] font-semibold text-[#1E3A8A] hover:underline"
               >
-                <Plus className="w-3.5 h-3.5" />
-                স্কিল যোগ
+                {skillsExpanded ? 'অপশন লুকান' : 'অপশন দেখান'}
               </button>
             </div>
-            {activeCv.computerSkills.length === 0 ? (
-              <p className="text-xs text-slate-400">
-                কোনো কম্পিউটার স্কিল যোগ করা নেই (যোগ করলে সিভিতে দেখাবে)।
-              </p>
-            ) : (
-              activeCv.computerSkills.map((skill, idx) => (
-                <div key={idx} className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    aria-label={`কম্পিউটার স্কিল ${idx + 1}`}
-                    value={skill}
-                    onChange={(e) => handleStringListChange('computerSkills', idx, e.target.value)}
-                    placeholder="যেমন: MS Office (Word, Excel, PowerPoint) & Internet Browsing."
-                    className="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveStringItem('computerSkills', idx)}
-                    aria-label={`কম্পিউটার স্কিল ${idx + 1} মুছুন`}
-                    className="p-1 text-slate-400 hover:text-rose-600"
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleSelectAllPresetSkills}
+                className="px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[#1E3A8A] text-[11px] font-bold flex items-center gap-1 transition-colors"
+              >
+                <CheckSquare className="w-3.5 h-3.5" />
+                সব সিলেক্ট ({ALL_PRESET_COMPUTER_SKILLS.length})
+              </button>
+              {activeCv.computerSkills.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearAllSkills}
+                  className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold flex items-center gap-1 transition-colors"
+                >
+                  <Square className="w-3.5 h-3.5" />
+                  সব বাতিল
+                </button>
+              )}
+            </div>
+
+            {skillsExpanded && (
+              <div className="space-y-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70 max-h-[300px] overflow-y-auto">
+                {CV_COMPUTER_SKILL_CATEGORIES.map((group) => (
+                  <div key={group.category} className="space-y-1.5">
+                    <div className="text-[10.5px] font-bold text-slate-600 uppercase tracking-wide">
+                      {group.category}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {group.skills.map((skill) => {
+                        const selected = activeCv.computerSkills.includes(skill);
+                        return (
+                          <button
+                            key={skill}
+                            type="button"
+                            onClick={() => handleTogglePresetSkill(skill)}
+                            aria-pressed={selected}
+                            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-medium flex items-center gap-1.5 text-left transition-colors ${
+                              selected
+                                ? 'bg-[#1E3A8A] text-white border-[#1E3A8A] shadow-xs'
+                                : 'bg-white text-slate-700 border-slate-300 hover:border-[#1E3A8A]'
+                            }`}
+                          >
+                            {selected ? (
+                              <Check className="w-3 h-3 shrink-0" />
+                            ) : (
+                              <Plus className="w-3 h-3 shrink-0 opacity-60" />
+                            )}
+                            <span>{skill}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Add Custom Skill */}
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={customSkillInput}
+                onChange={(e) => setCustomSkillInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddCustomSkill();
+                  }
+                }}
+                placeholder="অন্য কোনো কাস্টম স্কিল লিখুন..."
+                className="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1E3A8A]"
+              />
+              <button
+                type="button"
+                onClick={handleAddCustomSkill}
+                className="px-3 py-1.5 rounded-lg bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1 shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                যোগ
+              </button>
+            </div>
+
+            {/* Editable list of currently selected skills */}
+            {activeCv.computerSkills.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {activeCv.computerSkills.map((skill, idx) => (
+                  <span
+                    key={`${skill}-${idx}`}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-blue-50 border border-blue-200 text-[#1E3A8A] text-[10.5px] font-semibold"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))
+                    <span className="truncate max-w-[260px]">{skill}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveStringItem('computerSkills', idx)}
+                      aria-label={`কম্পিউটার স্কিল ${skill} মুছুন`}
+                      className="text-blue-500 hover:text-rose-600"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
             )}
           </div>
 

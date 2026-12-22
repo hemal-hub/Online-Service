@@ -1,11 +1,62 @@
 import React from 'react';
 import { CvData } from '../types';
 import { getPersonalProfileRows } from '../utils/documentLogic';
+import { parseExperienceLines } from '../utils/cvSkillsLogic';
+import { CvAutoFitPage } from './CvAutoFitPage';
 import { CvSignatureArea } from './CvSignatureArea';
 
 interface DesignerTemplateProps {
   cv: CvData;
   isPrintMode?: boolean;
+}
+
+function renderMultiLineExperiences(
+  items: string[],
+  bulletColorClass: string,
+  compact: boolean
+) {
+  return (
+    <div className={compact ? 'space-y-1.5' : 'space-y-2.5'}>
+      {items.map((exp, i) => {
+        const lines = parseExperienceLines(exp);
+        return (
+          <div key={i} className="space-y-0.5">
+            {lines.map((line, li) => {
+              if (!line.text.trim()) {
+                return <div key={li} className={compact ? 'h-1' : 'h-1.5'} />;
+              }
+              if (line.isBullet) {
+                return (
+                  <div key={li} className="flex items-start gap-2 pl-2">
+                    <span className={`${bulletColorClass} shrink-0 leading-[1.35]`}>•</span>
+                    <span className="text-slate-900 break-words whitespace-pre-wrap flex-1">
+                      {line.text}
+                    </span>
+                  </div>
+                );
+              }
+              return (
+                <div key={li} className="flex items-start gap-2">
+                  {li === 0 ? (
+                    <span className={`${bulletColorClass} shrink-0`}>➢</span>
+                  ) : (
+                    <span className="w-3 shrink-0" />
+                  )}
+                  <span
+                    className={`break-words whitespace-pre-wrap flex-1 ${
+                      li === 0 ? 'text-slate-900 font-semibold' : 'text-slate-800'
+                    }`}
+                  >
+                    {line.text}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 function getInitials(name: string): string {
@@ -224,7 +275,8 @@ export const DesignerSidebarCv: React.FC<DesignerTemplateProps> = ({
         <line x1="0" y1="88" x2="240" y2="0" stroke="#C89B3C" strokeWidth="1.5" />
       </svg>
 
-      <div className="relative z-10 space-y-5">
+      <CvAutoFitPage minScale={0.54} className="relative z-10">
+        <div className={compact ? 'space-y-3.5' : 'space-y-5'}>
         {showPhotoAndMailing ? (
           <>
             {/* Framed Passport Portrait */}
@@ -369,7 +421,8 @@ export const DesignerSidebarCv: React.FC<DesignerTemplateProps> = ({
             </div>
           </>
         )}
-      </div>
+        </div>
+      </CvAutoFitPage>
 
       {/* Bottom Gold Accent Bar */}
       <div className="relative z-10 pt-4">
@@ -390,66 +443,63 @@ export const DesignerSidebarCv: React.FC<DesignerTemplateProps> = ({
       >
         {renderRailContent(true, true)}
 
-        <main className="flex-1 px-[8mm] py-[7mm] flex flex-col min-w-0 bg-white">
-          {/* Editorial Name Masthead */}
-          <div className="mb-2.5">
-            <div className="text-[9px] font-bold tracking-[0.24em] uppercase text-[#A17822]">
-              Curriculum Vitae Of
+        <main className="flex-1 min-w-0 bg-white flex flex-col overflow-hidden">
+          <CvAutoFitPage minScale={0.56} className="px-[8mm] py-[7mm] flex-1">
+            {/* Editorial Name Masthead */}
+            <div className="mb-2.5">
+              <div className="text-[9px] font-bold tracking-[0.24em] uppercase text-[#A17822]">
+                Curriculum Vitae Of
+              </div>
+              <h1 className="font-cv-serif text-[23px] font-bold text-[#101E33] tracking-tight leading-tight mt-0.5">
+                {cv.fullName.trim() || 'Candidate Name'}
+              </h1>
+              <div className="mt-1.5 flex items-center gap-2">
+                <span className="w-14 h-[2.5px] bg-[#C89B3C]" />
+                <span className="flex-1 h-[1px] bg-slate-200" />
+              </div>
             </div>
-            <h1 className="font-cv-serif text-[23px] font-bold text-[#101E33] tracking-tight leading-tight mt-0.5">
-              {cv.fullName.trim() || 'Candidate Name'}
-            </h1>
-            <div className="mt-1.5 flex items-center gap-2">
-              <span className="w-14 h-[2.5px] bg-[#C89B3C]" />
-              <span className="flex-1 h-[1px] bg-slate-200" />
-            </div>
-          </div>
 
-          {/* Career Objective */}
-          <div className="mb-2">
-            {renderRightHeading('Career Objective', true)}
-            <p className="text-[9.6px] leading-[1.4] text-slate-700 text-justify bg-[#F8FAFC] border border-slate-200 px-2.5 py-1.5">
-              {cv.careerObjective}
-            </p>
-          </div>
-
-          {/* Personal Profile */}
-          <div className="mb-2">
-            {renderRightHeading('Personal Profile', true)}
-            <div className="border border-slate-200/80 text-[9.5px] leading-[1.3]">
-              {personalRows.map((row) => (
-                <div
-                  key={row.label}
-                  className="odd:bg-[#F8FAFC] grid grid-cols-[14px_112px_10px_1fr] px-2 py-[1.5px] items-baseline border-b border-slate-100 last:border-b-0"
-                >
-                  <span className="text-[#C89B3C] text-[8.5px] select-none">❖</span>
-                  <span className="font-semibold text-slate-700">{row.label}</span>
-                  <span className="text-slate-500 font-semibold">:</span>
-                  <span className="text-slate-900">{row.value}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Educational Qualification */}
-          {renderEducationBlock(true)}
-
-          {/* Experience */}
-          {activeExperiences.length > 0 && (
+            {/* Career Objective */}
             <div className="mb-2">
-              {renderRightHeading('Experience', true)}
-              <div className="text-[9.6px] leading-[1.38] space-y-0.5">
-                {activeExperiences.map((exp, i) => (
-                  <div key={i} className="flex items-start gap-2">
-                    <span className="text-[#C89B3C] shrink-0">➢</span>
-                    <span className="text-slate-900 font-medium">{exp}</span>
+              {renderRightHeading('Career Objective', true)}
+              <p className="text-[9.6px] leading-[1.4] text-slate-700 text-justify bg-[#F8FAFC] border border-slate-200 px-2.5 py-1.5">
+                {cv.careerObjective}
+              </p>
+            </div>
+
+            {/* Personal Profile */}
+            <div className="mb-2">
+              {renderRightHeading('Personal Profile', true)}
+              <div className="border border-slate-200/80 text-[9.5px] leading-[1.3]">
+                {personalRows.map((row) => (
+                  <div
+                    key={row.label}
+                    className="odd:bg-[#F8FAFC] grid grid-cols-[14px_112px_10px_1fr] px-2 py-[1.5px] items-baseline border-b border-slate-100 last:border-b-0"
+                  >
+                    <span className="text-[#C89B3C] text-[8.5px] select-none">❖</span>
+                    <span className="font-semibold text-slate-700">{row.label}</span>
+                    <span className="text-slate-500 font-semibold">:</span>
+                    <span className="text-slate-900">{row.value}</span>
                   </div>
                 ))}
               </div>
             </div>
-          )}
 
-          {renderSignatureFooter(true)}
+            {/* Educational Qualification */}
+            {renderEducationBlock(true)}
+
+            {/* Experience */}
+            {activeExperiences.length > 0 && (
+              <div className="mb-2">
+                {renderRightHeading('Experience', true)}
+                <div className="text-[9.4px] leading-[1.38]">
+                  {renderMultiLineExperiences(activeExperiences, 'text-[#C89B3C]', true)}
+                </div>
+              </div>
+            )}
+
+            {renderSignatureFooter(true)}
+          </CvAutoFitPage>
         </main>
       </div>
     );
@@ -525,31 +575,28 @@ export const DesignerSidebarCv: React.FC<DesignerTemplateProps> = ({
       >
         {renderRailContent(false, false)}
 
-        <main className="flex-1 px-[10mm] py-[10mm] flex flex-col justify-between min-w-0 bg-white">
-          <div className="flex-1 flex flex-col">
-            {renderEducationBlock(false)}
+        <main className="flex-1 min-w-0 bg-white flex flex-col overflow-hidden">
+          <CvAutoFitPage minScale={0.56} className="px-[10mm] py-[10mm] flex-1 justify-between">
+            <div className="flex-1 flex flex-col">
+              {renderEducationBlock(false)}
 
-            {activeExperiences.length > 0 && (
-              <div className="mb-5">
-                {renderRightHeading('Experience', false)}
-                <div className="text-[11.5px] leading-[1.6] space-y-1.5">
-                  {activeExperiences.map((exp, i) => (
-                    <div key={i} className="flex items-start gap-2">
-                      <span className="text-[#C89B3C] shrink-0">➢</span>
-                      <span className="text-slate-900 font-medium">{exp}</span>
-                    </div>
-                  ))}
+              {activeExperiences.length > 0 && (
+                <div className="mb-5">
+                  {renderRightHeading('Experience', false)}
+                  <div className="text-[11.2px] leading-[1.56]">
+                    {renderMultiLineExperiences(activeExperiences, 'text-[#C89B3C]', false)}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {renderSignatureFooter(false)}
-          </div>
+              {renderSignatureFooter(false)}
+            </div>
 
-          <div className="pt-2.5 mt-4 border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-400">
-            <span>{cv.fullName.trim() || 'Candidate'}</span>
-            <span className="font-mono-num">Page 2 of 2</span>
-          </div>
+            <div className="pt-2.5 mt-4 border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-400">
+              <span>{cv.fullName.trim() || 'Candidate'}</span>
+              <span className="font-mono-num">Page 2 of 2</span>
+            </div>
+          </CvAutoFitPage>
         </main>
       </div>
     </div>
@@ -869,98 +916,101 @@ export const EditorialLuxeCv: React.FC<DesignerTemplateProps> = ({
     return (
       <div
         data-testid={isPrintMode ? 'print-cv-1page' : 'preview-cv-1page'}
-        className={`a4-sheet-exact print-page font-cv-sans ${sheetCardClass} px-[10mm] py-[8mm] flex flex-col bg-white`}
+        className={`a4-sheet-exact print-page font-cv-sans ${sheetCardClass} flex flex-col bg-white overflow-hidden`}
       >
-        {renderArchitecturalBanner(true)}
+        <CvAutoFitPage minScale={0.56} className="px-[10mm] py-[8mm] flex-1">
+          {renderArchitecturalBanner(true)}
 
-        <div className="mb-2">
-          {renderNumberedHeading('01', 'Career Objective', true)}
-          <p className="text-[9.8px] leading-[1.38] text-slate-800 text-justify px-1">
-            {cv.careerObjective}
-          </p>
-        </div>
-
-        <div className="mb-2">
-          {renderNumberedHeading('02', 'Personal Profile', true)}
-          <div className="border border-[#E4D7BE] text-[9.8px] leading-[1.3]">
-            {personalRows.map((row) => (
-              <div
-                key={row.label}
-                className="odd:bg-[#FAF6EE]/70 grid grid-cols-[16px_132px_12px_1fr] px-2 py-[1.5px] items-baseline border-b border-[#EFE6D5] last:border-b-0"
-              >
-                <span className="text-[#9E7524] text-[9px] select-none">❖</span>
-                <span className="font-semibold text-[#4A2030]">{row.label}</span>
-                <span className="text-[#9E7524] font-semibold">:</span>
-                <span className="text-slate-900">{row.value}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {renderEducationLuxe(true)}
-
-        {activeLanguages.length > 0 && (
           <div className="mb-2">
-            {renderNumberedHeading('04', 'Language Skill', true)}
-            <div className="text-[9.8px] leading-[1.35] space-y-0.5 px-1">
-              {activeLanguages.map((lang) => (
+            {renderNumberedHeading('01', 'Career Objective', true)}
+            <p className="text-[9.8px] leading-[1.38] text-slate-800 text-justify px-1">
+              {cv.careerObjective}
+            </p>
+          </div>
+
+          <div className="mb-2">
+            {renderNumberedHeading('02', 'Personal Profile', true)}
+            <div className="border border-[#E4D7BE] text-[9.8px] leading-[1.3]">
+              {personalRows.map((row) => (
                 <div
-                  key={lang.id}
-                  className="grid grid-cols-[16px_118px_12px_1fr] items-baseline"
+                  key={row.label}
+                  className="odd:bg-[#FAF6EE]/70 grid grid-cols-[16px_132px_12px_1fr] px-2 py-[1.5px] items-baseline border-b border-[#EFE6D5] last:border-b-0"
                 >
-                  <span className="text-[#9E7524] select-none">➢</span>
-                  <span className="font-semibold text-[#3D0C20]">{lang.label}</span>
-                  <span className="text-[#9E7524]">:</span>
-                  <span className="text-slate-900">{lang.proficiency}</span>
+                  <span className="text-[#9E7524] text-[9px] select-none">❖</span>
+                  <span className="font-semibold text-[#4A2030]">{row.label}</span>
+                  <span className="text-[#9E7524] font-semibold">:</span>
+                  <span className="text-slate-900">{row.value}</span>
                 </div>
               ))}
             </div>
           </div>
-        )}
 
-        {activeExperiences.length > 0 && (
-          <div className="mb-2">
-            {renderNumberedHeading('05', 'Experience', true)}
-            <div className="text-[9.8px] leading-[1.35] space-y-0.5 px-1">
-              {activeExperiences.map((exp, i) => (
-                <div key={i} className="flex items-start gap-2">
-                  <span className="text-[#9E7524] shrink-0">➢</span>
-                  <span className="text-slate-900 font-medium">{exp}</span>
-                </div>
-              ))}
+          {renderEducationLuxe(true)}
+
+          {activeLanguages.length > 0 && (
+            <div className="mb-2">
+              {renderNumberedHeading('04', 'Language Skill', true)}
+              <div className="text-[9.8px] leading-[1.35] space-y-0.5 px-1">
+                {activeLanguages.map((lang) => (
+                  <div
+                    key={lang.id}
+                    className="grid grid-cols-[16px_118px_12px_1fr] items-baseline"
+                  >
+                    <span className="text-[#9E7524] select-none">➢</span>
+                    <span className="font-semibold text-[#3D0C20]">{lang.label}</span>
+                    <span className="text-[#9E7524]">:</span>
+                    <span className="text-slate-900">{lang.proficiency}</span>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {activeSkills.length > 0 && (
-          <div className="mb-2">
-            {renderNumberedHeading('06', 'Computer & Technical Skills', true)}
-            <div className="text-[9.8px] leading-[1.35] space-y-0.5 px-1">
-              {activeSkills.map((skill, i) => (
-                <div key={i} className="flex items-start gap-2">
-                  <span className="text-[#9E7524] shrink-0">➢</span>
-                  <span className="text-slate-900">{skill}</span>
-                </div>
-              ))}
+          {activeExperiences.length > 0 && (
+            <div className="mb-2">
+              {renderNumberedHeading('05', 'Experience', true)}
+              <div className="text-[9.6px] leading-[1.36] px-1">
+                {renderMultiLineExperiences(activeExperiences, 'text-[#9E7524]', true)}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {activeHobbies.length > 0 && (
-          <div className="mb-2">
-            {renderNumberedHeading(activeSkills.length > 0 ? '06B' : '06', 'Hobbies and Interests', true)}
-            <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[9.8px] leading-[1.35] px-1">
-              {activeHobbies.map((hobby, i) => (
-                <div key={i} className="flex items-start gap-2">
-                  <span className="text-[#9E7524] shrink-0">➢</span>
-                  <span className="text-slate-900">{hobby}</span>
-                </div>
-              ))}
+          {activeSkills.length > 0 && (
+            <div className="mb-2">
+              {renderNumberedHeading('06', 'Computer & Technical Skills', true)}
+              <div
+                className={`${
+                  activeSkills.length >= 5
+                    ? 'grid grid-cols-2 gap-x-4 gap-y-0.5 text-[9.1px]'
+                    : 'space-y-0.5 text-[9.8px]'
+                } leading-[1.34] px-1`}
+              >
+                {activeSkills.map((skill, i) => (
+                  <div key={i} className="flex items-start gap-2">
+                    <span className="text-[#9E7524] shrink-0">➢</span>
+                    <span className="text-slate-900">{skill}</span>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {renderFooterLuxe(true)}
+          {activeHobbies.length > 0 && (
+            <div className="mb-2">
+              {renderNumberedHeading(activeSkills.length > 0 ? '06B' : '06', 'Hobbies and Interests', true)}
+              <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[9.8px] leading-[1.35] px-1">
+                {activeHobbies.map((hobby, i) => (
+                  <div key={i} className="flex items-start gap-2">
+                    <span className="text-[#9E7524] shrink-0">➢</span>
+                    <span className="text-slate-900">{hobby}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {renderFooterLuxe(true)}
+        </CvAutoFitPage>
       </div>
     );
   }
@@ -1013,92 +1063,95 @@ export const EditorialLuxeCv: React.FC<DesignerTemplateProps> = ({
       {/* Page 2 of 2 */}
       <div
         data-testid={isPrintMode ? 'print-cv-page-2' : 'preview-cv-page-2'}
-        className={`a4-sheet-exact print-page font-cv-sans ${sheetCardClass} px-[15mm] py-[13mm] flex flex-col justify-between bg-white`}
+        className={`a4-sheet-exact print-page font-cv-sans ${sheetCardClass} flex flex-col bg-white overflow-hidden`}
       >
-        <div className="flex-1 flex flex-col">
-          <div className="h-2 bg-[#3D0C20] -mx-[15mm] -mt-[13mm]" />
-          <div className="h-[2.5px] bg-[#C69C43] -mx-[15mm] mb-[6mm]" />
+        <CvAutoFitPage minScale={0.56} className="px-[15mm] py-[13mm] flex-1 justify-between">
+          <div className="flex-1 flex flex-col">
+            <div className="h-2 bg-[#3D0C20] -mx-[15mm] -mt-[13mm]" />
+            <div className="h-[2.5px] bg-[#C69C43] -mx-[15mm] mb-[6mm]" />
 
-          <div className="flex items-center justify-between pb-2 mb-5 border-b border-[#E4D7BE] text-[10.5px] text-[#6B5444]">
-            <span className="font-cv-serif font-bold text-[#3D0C20]">
-              {cv.fullName.trim() || 'Candidate Name'}
-            </span>
-            <span className="font-mono-num">
-              {cv.mailingMobile}
-              {cv.mailingDistrict ? ` · ${cv.mailingDistrict}` : ''}
-            </span>
+            <div className="flex items-center justify-between pb-2 mb-5 border-b border-[#E4D7BE] text-[10.5px] text-[#6B5444]">
+              <span className="font-cv-serif font-bold text-[#3D0C20]">
+                {cv.fullName.trim() || 'Candidate Name'}
+              </span>
+              <span className="font-mono-num">
+                {cv.mailingMobile}
+                {cv.mailingDistrict ? ` · ${cv.mailingDistrict}` : ''}
+              </span>
+            </div>
+
+            {renderEducationLuxe(false)}
+
+            {activeLanguages.length > 0 && (
+              <div className="mb-5">
+                {renderNumberedHeading('04', 'Language Skill', false)}
+                <div className="text-[12px] leading-[1.6] space-y-1 px-1.5">
+                  {activeLanguages.map((lang) => (
+                    <div
+                      key={lang.id}
+                      className="grid grid-cols-[20px_148px_16px_1fr] items-baseline"
+                    >
+                      <span className="text-[#9E7524] select-none">➢</span>
+                      <span className="font-semibold text-[#3D0C20]">{lang.label}</span>
+                      <span className="text-[#9E7524]">:</span>
+                      <span className="text-slate-900">{lang.proficiency}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {activeExperiences.length > 0 && (
+              <div className="mb-5">
+                {renderNumberedHeading('05', 'Experience', false)}
+                <div className="text-[11.5px] leading-[1.56] px-1.5">
+                  {renderMultiLineExperiences(activeExperiences, 'text-[#9E7524]', false)}
+                </div>
+              </div>
+            )}
+
+            {activeSkills.length > 0 && (
+              <div className="mb-5">
+                {renderNumberedHeading('06', 'Computer & Technical Skills', false)}
+                <div
+                  className={`${
+                    activeSkills.length >= 5
+                      ? 'grid grid-cols-2 gap-x-5 gap-y-1 text-[10.8px]'
+                      : 'space-y-1.5 text-[12px]'
+                  } leading-[1.5] px-1.5`}
+                >
+                  {activeSkills.map((skill, i) => (
+                    <div key={i} className="flex items-start gap-2">
+                      <span className="text-[#9E7524] shrink-0">➢</span>
+                      <span className="text-slate-900">{skill}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {activeHobbies.length > 0 && (
+              <div className="mb-5">
+                {renderNumberedHeading(activeSkills.length > 0 ? '06B' : '06', 'Hobbies and Interests', false)}
+                <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-[12px] leading-[1.55] px-1.5">
+                  {activeHobbies.map((hobby, i) => (
+                    <div key={i} className="flex items-start gap-2">
+                      <span className="text-[#9E7524] shrink-0">➢</span>
+                      <span className="text-slate-900">{hobby}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {renderFooterLuxe(false)}
           </div>
 
-          {renderEducationLuxe(false)}
-
-          {activeLanguages.length > 0 && (
-            <div className="mb-5">
-              {renderNumberedHeading('04', 'Language Skill', false)}
-              <div className="text-[12px] leading-[1.6] space-y-1 px-1.5">
-                {activeLanguages.map((lang) => (
-                  <div
-                    key={lang.id}
-                    className="grid grid-cols-[20px_148px_16px_1fr] items-baseline"
-                  >
-                    <span className="text-[#9E7524] select-none">➢</span>
-                    <span className="font-semibold text-[#3D0C20]">{lang.label}</span>
-                    <span className="text-[#9E7524]">:</span>
-                    <span className="text-slate-900">{lang.proficiency}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {activeExperiences.length > 0 && (
-            <div className="mb-5">
-              {renderNumberedHeading('05', 'Experience', false)}
-              <div className="text-[12px] leading-[1.6] space-y-1.5 px-1.5">
-                {activeExperiences.map((exp, i) => (
-                  <div key={i} className="flex items-start gap-2">
-                    <span className="text-[#9E7524] shrink-0">➢</span>
-                    <span className="text-slate-900 font-medium">{exp}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {activeSkills.length > 0 && (
-            <div className="mb-5">
-              {renderNumberedHeading('06', 'Computer & Technical Skills', false)}
-              <div className="text-[12px] leading-[1.6] space-y-1.5 px-1.5">
-                {activeSkills.map((skill, i) => (
-                  <div key={i} className="flex items-start gap-2">
-                    <span className="text-[#9E7524] shrink-0">➢</span>
-                    <span className="text-slate-900">{skill}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {activeHobbies.length > 0 && (
-            <div className="mb-5">
-              {renderNumberedHeading(activeSkills.length > 0 ? '06B' : '06', 'Hobbies and Interests', false)}
-              <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-[12px] leading-[1.55] px-1.5">
-                {activeHobbies.map((hobby, i) => (
-                  <div key={i} className="flex items-start gap-2">
-                    <span className="text-[#9E7524] shrink-0">➢</span>
-                    <span className="text-slate-900">{hobby}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {renderFooterLuxe(false)}
-        </div>
-
-        <div className="pt-2.5 mt-4 border-t border-[#E4D7BE] flex items-center justify-between text-[10px] text-[#6B5444]">
-          <span>Curriculum Vitae — {cv.fullName.trim() || 'Candidate'}</span>
-          <span className="font-mono-num font-semibold text-[#3D0C20]">Page 2 of 2</span>
-        </div>
+          <div className="pt-2.5 mt-4 border-t border-[#E4D7BE] flex items-center justify-between text-[10px] text-[#6B5444]">
+            <span>Curriculum Vitae — {cv.fullName.trim() || 'Candidate'}</span>
+            <span className="font-mono-num font-semibold text-[#3D0C20]">Page 2 of 2</span>
+          </div>
+        </CvAutoFitPage>
       </div>
     </div>
   );

@@ -289,7 +289,7 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
   const TABS: Array<{ id: ToolTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'pdf', label: 'PDF মার্জ ও স্প্লিট', icon: Scissors },
     { id: 'converter', label: 'কনভার্টার (JPG ⇄ PDF)', icon: ArrowLeftRight },
-    { id: 'image', label: 'ইমেজ ক্রপ ও ব্যাকগ্রাউন্ড', icon: ImageIcon },
+    { id: 'image', label: 'ছবি এডিট ও প্রিন্ট', icon: ImageIcon },
     { id: 'id-card', label: 'আইডি কার্ড ফটোকপি (Perspective)', icon: CreditCard },
     { id: 'format', label: 'ডকুমেন্ট ফরম্যাটার', icon: Type },
     { id: 'orders', label: `প্রিন্ট ও স্ক্যান অর্ডার (${printOrders.length})`, icon: Printer },

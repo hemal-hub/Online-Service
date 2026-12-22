@@ -22,6 +22,15 @@ export interface PhotoPresetDef {
  */
 export const PHOTO_PRINT_PRESETS: PhotoPresetDef[] = [
   {
+    id: 'passport-1.6x2',
+    label: 'পাসপোর্ট (1.6×2 ইঞ্চি)',
+    w: 480,
+    h: 600,
+    widthMm: 40.6,
+    heightMm: 50.8,
+    defaultCopies: 8,
+  },
+  {
     id: 'passport-55x45',
     label: 'পাসপোর্ট (55×45 মিমি / 5.5×4.5)',
     w: 531,

@@ -27,10 +27,22 @@ import {
   PhotoSheetItem,
   PhotoSheetSettings,
 } from '../utils/photoSheetLogic';
+import {
+  applyPhotoAdjustmentsRgba,
+  createDefaultPhotoAdjustments,
+  createZeroSelectiveColor,
+  hasActivePhotoAdjustments,
+  PHOTO_FILTER_PRESETS,
+  PhotoAdjustments,
+  SELECTIVE_COLOR_TARGETS,
+  SelectiveColorTarget,
+} from '../utils/photoAdjustments';
 import { triggerBinaryDownload } from '../utils/pdfTools';
 import { PhotoPrintSheet, PhotoPrintSheetData } from './PhotoPrintSheet';
+import { SizeConverterModal } from './SizeConverterModal';
 import {
   CheckCircle2,
+  ChevronDown,
   Copy,
   Download,
   Eraser,
@@ -44,6 +56,8 @@ import {
   RectangleHorizontal,
   RectangleVertical,
   RotateCcw,
+  Ruler,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Undo2,
@@ -85,19 +99,28 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
   const [sourceFileName, setSourceFileName] = useState('');
   const sourceImgRef = useRef<HTMLImageElement | null>(null);
 
-  /* Target dimensions & crop state (defaults to 55×45 mm / 5.5×4.5 cm Passport at 300 DPI) */
+  /* Target dimensions & crop state (defaults to Passport 1.6×2 in = 480×600 px at 300 DPI) */
   const [photoOrientation, setPhotoOrientation] = useState<PhotoOrientation>('portrait');
-  const [targetW, setTargetW] = useState(531);
-  const [targetH, setTargetH] = useState(650);
+  const [targetW, setTargetW] = useState(480);
+  const [targetH, setTargetH] = useState(600);
   const [activePrintMm, setActivePrintMm] = useState<{ widthMm: number; heightMm: number }>({
-    widthMm: 45,
-    heightMm: 55,
+    widthMm: 40.6,
+    heightMm: 50.8,
   });
-  const [pendingCopies, setPendingCopies] = useState(6);
+  const [activeSizeLabel, setActiveSizeLabel] = useState('পাসপোর্ট (1.6×2 ইঞ্চি)');
+  const [sizeMenuOpen, setSizeMenuOpen] = useState(false);
+  const [converterOpen, setConverterOpen] = useState(false);
+  const [pendingCopies, setPendingCopies] = useState(8);
   const [fitMode, setFitMode] = useState<FitMode>('crop');
   const [zoom, setZoom] = useState(1);
   const [panX, setPanX] = useState(0);
   const [panY, setPanY] = useState(0);
+
+  /* Photoshop-style Photo Adjustments */
+  const [photoAdj, setPhotoAdj] = useState<PhotoAdjustments>(() => createDefaultPhotoAdjustments());
+  const [editPanelOpen, setEditPanelOpen] = useState(true);
+  const [selectiveTarget, setSelectiveTarget] = useState<SelectiveColorTarget>('skin');
+  const sizeDropdownRef = useRef<HTMLDivElement | null>(null);
   const draggingCropRef = useRef<{
     startX: number;
     startY: number;
@@ -265,6 +288,18 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
     buildCroppedWorkingBuffer();
     setMatteVersion((v) => v + 1);
   }, [imgSrc, safeTargetW, safeTargetH, fitMode, zoom, panX, panY, buildCroppedWorkingBuffer]);
+
+  // Close Size dropdown when clicking outside
+  useEffect(() => {
+    if (!sizeMenuOpen) return;
+    const handleOutside = (ev: MouseEvent) => {
+      if (sizeDropdownRef.current && !sizeDropdownRef.current.contains(ev.target as Node)) {
+        setSizeMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [sizeMenuOpen]);
 
   /* ---------- Compute Active Alpha Matte ---------- */
   const recomputeMatte = useCallback(
@@ -445,8 +480,12 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
 
     if (composited.length !== w * h * 4) return;
 
+    const finalPixels = hasActivePhotoAdjustments(photoAdj)
+      ? applyPhotoAdjustmentsRgba(composited, w, h, photoAdj)
+      : composited;
+
     ctx.clearRect(0, 0, w, h);
-    ctx.putImageData(new ImageData(new Uint8ClampedArray(composited), w, h), 0, 0);
+    ctx.putImageData(new ImageData(new Uint8ClampedArray(finalPixels), w, h), 0, 0);
 
     // Update live final sized output URL & KB size
     const outCanvas = document.createElement('canvas');
@@ -476,6 +515,7 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
     activeBgRgb?.g,
     activeBgRgb?.b,
     defringe,
+    photoAdj,
     safeTargetW,
     safeTargetH,
     effectiveMime,
@@ -719,11 +759,10 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
         <div>
           <h3 className="text-sm font-bold text-[#0B162C] dark:text-white flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[#1E3A8A] dark:text-blue-400" />
-            স্মার্ট ক্রপ, রিসাইজ ও ব্যাকগ্রাউন্ড চেঞ্জার
+            ছবি এডিট ও প্রিন্ট স্টুডিও
           </h3>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-            ছবি টেনে প্রসারিত না করে (No Stretch) গ্রাহকের সাইজ অনুযায়ী নিখুঁত ক্রপ করুন এবং AI দিয়ে
-            ব্যাকগ্রাউন্ড বদলান।
+            ডিফল্ট পাসপোর্ট সাইজ (1.6×2 ইঞ্চি) — ক্রপ, ব্যাকগ্রাউন্ড চেঞ্জ, সাইজ কনভার্টার এবং ফটোশপ কালার এডিটিং এক জায়গায়।
           </p>
         </div>
 
@@ -739,80 +778,126 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
           />
         </label>
 
-        {/* Presets + Portrait / Landscape Toggle */}
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="font-semibold text-slate-600 dark:text-slate-300">দ্রুত সাইজ প্রিসেট:</div>
-            <div
-              className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden bg-slate-50 dark:bg-slate-800"
-              role="group"
-              aria-label="ছবির দিক (Portrait বা Landscape)"
-            >
+        {/* Compact Action Buttons: Size Dropdown + Size Converter */}
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Size Button (Dropdown holding ALL presets + Portrait/Landscape) */}
+            <div ref={sizeDropdownRef} className="relative flex-1 min-w-[165px]">
               <button
                 type="button"
-                onClick={() => handleChangePhotoOrientation('portrait')}
-                className={`px-2.5 py-1 text-[11px] font-semibold flex items-center gap-1 transition-colors ${
-                  photoOrientation === 'portrait'
-                    ? 'bg-[#1E3A8A] text-white'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
-                }`}
+                onClick={() => setSizeMenuOpen((o) => !o)}
+                aria-expanded={sizeMenuOpen}
+                className="w-full px-3 py-2.5 rounded-lg border border-[#1E3A8A] bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100/80 text-[#1E3A8A] dark:text-blue-200 font-bold text-xs flex items-center justify-between gap-2 transition-colors"
               >
-                <RectangleVertical className="w-3.5 h-3.5" />
-                পোর্ট্রেট
+                <span className="truncate">
+                  Size: <span className="font-semibold">{activeSizeLabel}</span>
+                </span>
+                <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${sizeMenuOpen ? 'rotate-180' : ''}`} />
               </button>
-              <button
-                type="button"
-                onClick={() => handleChangePhotoOrientation('landscape')}
-                className={`px-2.5 py-1 text-[11px] font-semibold flex items-center gap-1 border-l border-slate-300 dark:border-slate-700 transition-colors ${
-                  photoOrientation === 'landscape'
-                    ? 'bg-[#1E3A8A] text-white'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
-                }`}
-              >
-                <RectangleHorizontal className="w-3.5 h-3.5" />
-                ল্যান্ডস্কেপ
-              </button>
+
+              {sizeMenuOpen && (
+                <div className="absolute left-0 right-0 mt-1.5 z-40 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl p-2.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+                    <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                      সকল সাইজ অপশন
+                    </span>
+                    <div
+                      className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden bg-slate-50 dark:bg-slate-800"
+                      role="group"
+                      aria-label="ছবির দিক (Portrait বা Landscape)"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleChangePhotoOrientation('portrait')}
+                        className={`px-2 py-1 text-[10px] font-semibold flex items-center gap-1 transition-colors ${
+                          photoOrientation === 'portrait'
+                            ? 'bg-[#1E3A8A] text-white'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                        }`}
+                      >
+                        <RectangleVertical className="w-3 h-3" />
+                        পোর্ট্রেট
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleChangePhotoOrientation('landscape')}
+                        className={`px-2 py-1 text-[10px] font-semibold flex items-center gap-1 border-l border-slate-300 dark:border-slate-700 transition-colors ${
+                          photoOrientation === 'landscape'
+                            ? 'bg-[#1E3A8A] text-white'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                        }`}
+                      >
+                        <RectangleHorizontal className="w-3 h-3" />
+                        ল্যান্ডস্কেপ
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="max-h-[430px] overflow-y-auto space-y-1 pr-0.5">
+                    {PHOTO_PRINT_PRESETS.map((p) => {
+                      const oriented = getPresetDimensions(p, photoOrientation);
+                      const active = safeTargetW === oriented.w && safeTargetH === oriented.h;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            const useNaturalWide = p.id === 'signature';
+                            const targetOrient: PhotoOrientation = useNaturalWide
+                              ? photoOrientation === 'portrait'
+                                ? 'landscape'
+                                : photoOrientation
+                              : photoOrientation;
+                            const dims = getPresetDimensions(p, targetOrient);
+                            if (useNaturalWide) setPhotoOrientation(targetOrient);
+                            setTargetW(dims.w);
+                            setTargetH(dims.h);
+                            setActivePrintMm({ widthMm: dims.widthMm, heightMm: dims.heightMm });
+                            setActiveSizeLabel(p.label);
+                            setPendingCopies(p.defaultCopies);
+                            setZoom(1);
+                            setPanX(0);
+                            setPanY(0);
+                            if (p.id === 'signature') {
+                              setBgMode('signature');
+                              setBgColorValue('#FFFFFF');
+                            }
+                            setSizeMenuOpen(false);
+                          }}
+                          className={`w-full px-2.5 py-2 rounded-lg text-left text-[11px] font-semibold flex items-center justify-between gap-2 transition-colors ${
+                            active
+                              ? 'bg-[#1E3A8A] text-white'
+                              : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+                          }`}
+                        >
+                          <span className="truncate">{p.label}</span>
+                          <span className={`font-mono-num text-[10px] shrink-0 ${active ? 'text-blue-100' : 'text-slate-400'}`}>
+                            {oriented.w}×{oriented.h}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
+
+            {/* Size Converter Button */}
+            <button
+              type="button"
+              onClick={() => setConverterOpen(true)}
+              className="px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#1E3A8A] hover:text-[#1E3A8A] text-slate-800 dark:text-slate-100 font-bold text-xs flex items-center gap-1.5 whitespace-nowrap transition-colors"
+            >
+              <Ruler className="w-3.5 h-3.5 text-[#1E3A8A] dark:text-blue-400" />
+              Size Converter
+            </button>
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {PHOTO_PRINT_PRESETS.map((p) => {
-              const oriented = getPresetDimensions(p, photoOrientation);
-              const active = safeTargetW === oriented.w && safeTargetH === oriented.h;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => {
-                    const useNaturalWide = p.id === 'signature';
-                    const targetOrient: PhotoOrientation = useNaturalWide
-                      ? photoOrientation === 'portrait'
-                        ? 'landscape'
-                        : photoOrientation
-                      : photoOrientation;
-                    const dims = getPresetDimensions(p, targetOrient);
-                    if (useNaturalWide) setPhotoOrientation(targetOrient);
-                    setTargetW(dims.w);
-                    setTargetH(dims.h);
-                    setActivePrintMm({ widthMm: dims.widthMm, heightMm: dims.heightMm });
-                    setPendingCopies(p.defaultCopies);
-                    setZoom(1);
-                    setPanX(0);
-                    setPanY(0);
-                    if (p.id === 'signature') {
-                      setBgMode('signature');
-                      setBgColorValue('#FFFFFF');
-                    }
-                  }}
-                  className={`px-2.5 py-1.5 rounded-lg border font-semibold text-[11px] transition-colors ${
-                    active
-                      ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
-                      : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-[#1E3A8A] text-slate-700 dark:text-slate-200'
-                  }`}
-                >
-                  {p.label}
-                </button>
-              );
-            })}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[10px] text-slate-500 dark:text-slate-400 font-mono-num">
+            <span>
+              বর্তমান সাইজ: {safeTargetW}×{safeTargetH} px · {activePrintMm.widthMm}×{activePrintMm.heightMm} মিমি
+            </span>
+            <span>{photoOrientation === 'landscape' ? 'Landscape' : 'Portrait'}</span>
           </div>
         </div>
 
@@ -1143,6 +1228,187 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
                   {aiNotice}
                 </div>
               )}
+            </div>
+          )}
+        </div>
+
+        {/* Photoshop-Style Photo Color & Tone Editor */}
+        <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setEditPanelOpen((o) => !o)}
+              className="font-bold text-[#0B162C] dark:text-white flex items-center gap-1.5"
+            >
+              <SlidersHorizontal className="w-4 h-4 text-[#1E3A8A] dark:text-blue-400" />
+              <span>ফটো এডিটিং (Brightness, Contrast, Selective Color)</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+                  editPanelOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+            {hasActivePhotoAdjustments(photoAdj) && (
+              <button
+                type="button"
+                onClick={() => setPhotoAdj(createDefaultPhotoAdjustments())}
+                className="text-[11px] font-semibold text-rose-600 hover:underline flex items-center gap-1 shrink-0"
+              >
+                <RotateCcw className="w-3 h-3" />
+                রিসেট
+              </button>
+            )}
+          </div>
+
+          {editPanelOpen && (
+            <div className="space-y-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+              {/* Quick Studio Filter Presets */}
+              <div className="flex flex-wrap gap-1.5">
+                {PHOTO_FILTER_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => setPhotoAdj(preset.apply())}
+                    className="px-2 py-1 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:border-[#1E3A8A] hover:text-[#1E3A8A] text-[10px] font-bold transition-colors"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Core Tone Sliders */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2">
+                {(
+                  [
+                    { key: 'brightness', label: 'Brightness', min: -100, max: 100 },
+                    { key: 'contrast', label: 'Contrast', min: -100, max: 100 },
+                    { key: 'exposure', label: 'Exposure', min: -50, max: 50 },
+                    { key: 'saturation', label: 'Saturation', min: -100, max: 100 },
+                    { key: 'highlights', label: 'Highlights', min: -50, max: 50 },
+                    { key: 'shadows', label: 'Shadows', min: -50, max: 50 },
+                    { key: 'temperature', label: 'Warmth / Temp', min: -50, max: 50 },
+                    { key: 'tint', label: 'Tint (Green/Pink)', min: -50, max: 50 },
+                    { key: 'sharpness', label: 'Sharpness', min: 0, max: 100 },
+                  ] as Array<{ key: keyof Omit<PhotoAdjustments, 'selectiveColors'>; label: string; min: number; max: number }>
+                ).map((ctrl) => (
+                  <div key={ctrl.key}>
+                    <div className="flex items-center justify-between text-[10px] mb-0.5">
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">
+                        {ctrl.label}
+                      </span>
+                      <span className="font-mono-num text-slate-500">
+                        {photoAdj[ctrl.key] > 0 ? `+${photoAdj[ctrl.key]}` : photoAdj[ctrl.key]}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={ctrl.min}
+                      max={ctrl.max}
+                      value={photoAdj[ctrl.key]}
+                      onChange={(e) =>
+                        setPhotoAdj((prev) => ({ ...prev, [ctrl.key]: Number(e.target.value) }))
+                      }
+                      className="w-full h-1.5 accent-[#1E3A8A] cursor-pointer"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              {/* Selective Color Controls */}
+              <div className="pt-2.5 border-t border-slate-200 dark:border-slate-700 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-[#1E3A8A] dark:text-blue-300">
+                    Selective Color (নির্দিষ্ট রঙ এডিট)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPhotoAdj((prev) => ({
+                        ...prev,
+                        selectiveColors: {
+                          ...prev.selectiveColors,
+                          [selectiveTarget]: createZeroSelectiveColor(),
+                        },
+                      }))
+                    }
+                    className="text-[10px] font-semibold text-slate-500 hover:text-rose-600"
+                  >
+                    এই রঙ রিসেট
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-1">
+                  {SELECTIVE_COLOR_TARGETS.map((t) => {
+                    const active = selectiveTarget === t.id;
+                    const vals = photoAdj.selectiveColors[t.id];
+                    const modified =
+                      vals.cyanRed !== 0 || vals.saturation !== 0 || vals.lightness !== 0;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setSelectiveTarget(t.id)}
+                        className={`px-2 py-1 rounded border text-[10px] font-semibold flex items-center gap-1 transition-colors ${
+                          active
+                            ? 'border-[#1E3A8A] bg-white dark:bg-slate-900 text-[#1E3A8A] dark:text-blue-300 ring-1 ring-[#1E3A8A]/30'
+                            : modified
+                              ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
+                              : 'border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/50 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        <span
+                          className="w-2.5 h-2.5 rounded-full border border-slate-300 shrink-0"
+                          style={{ backgroundColor: t.swatch }}
+                        />
+                        <span>{t.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 pt-1">
+                  {(
+                    [
+                      { key: 'cyanRed', label: 'Cyan ↔ Red (টোন শিফট)' },
+                      { key: 'saturation', label: 'Saturation (রঙের গাঢ়ত্ব)' },
+                      { key: 'lightness', label: 'Lightness (উজ্জ্বলতা)' },
+                    ] as const
+                  ).map((sc) => {
+                    const val = photoAdj.selectiveColors[selectiveTarget][sc.key];
+                    return (
+                      <div key={sc.key}>
+                        <div className="flex items-center justify-between text-[10px] mb-0.5">
+                          <span className="font-semibold text-slate-600 dark:text-slate-300">
+                            {sc.label}
+                          </span>
+                          <span className="font-mono-num text-slate-500">
+                            {val > 0 ? `+${val}` : val}
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={-100}
+                          max={100}
+                          value={val}
+                          onChange={(e) =>
+                            setPhotoAdj((prev) => ({
+                              ...prev,
+                              selectiveColors: {
+                                ...prev.selectiveColors,
+                                [selectiveTarget]: {
+                                  ...prev.selectiveColors[selectiveTarget],
+                                  [sc.key]: Number(e.target.value),
+                                },
+                              },
+                            }))
+                          }
+                          className="w-full h-1.5 accent-[#1E3A8A] cursor-pointer"
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           )}
         </div>
@@ -1759,6 +2025,25 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Size Converter Modal */}
+      <SizeConverterModal
+        open={converterOpen}
+        initialWidthMm={activePrintMm.widthMm}
+        initialHeightMm={activePrintMm.heightMm}
+        onClose={() => setConverterOpen(false)}
+        onApply={({ w, h, widthMm, heightMm, label }) => {
+          setTargetW(w);
+          setTargetH(h);
+          setActivePrintMm({ widthMm, heightMm });
+          setPhotoOrientation(w > h ? 'landscape' : 'portrait');
+          if (label) setActiveSizeLabel(label);
+          setZoom(1);
+          setPanX(0);
+          setPanY(0);
+          onStatusToast(`কনভার্ট করা সাইজ (${w}×${h} px / ${widthMm}×${heightMm} মিমি) প্রয়োগ হয়েছে।`);
+        }}
+      />
     </div>
   );
 };
