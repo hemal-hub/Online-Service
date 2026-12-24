@@ -102,6 +102,7 @@ import { PremiumVoucherSheet } from './components/PremiumVoucherSheet';
 import { CvStudio } from './components/CvStudio';
 import { CvDocumentSheet } from './components/CvDocumentSheet';
 import { InstitutionalWorkspace } from './components/InstitutionalWorkspace';
+import { MadrasaWorkStudio } from './components/MadrasaWorkStudio';
 import { AdmissionDocumentSheet } from './components/AdmissionDocumentSheet';
 import { ExamRoutineDocumentSheet } from './components/ExamRoutineDocumentSheet';
 import { FeeReceiptDocumentSheet } from './components/FeeReceiptDocumentSheet';
@@ -1177,6 +1178,8 @@ export default function App() {
       setPrintTarget('cv');
     } else if (ws === 'institutional') {
       setPrintTarget(institutionalTab);
+    } else if (ws === 'madrasa-work') {
+      setPrintTarget('exam-routine');
     } else if (ws === 'date-maker') {
       setPrintTarget('date-maker');
     } else if (ws === 'poster-maker') {
@@ -1367,7 +1370,7 @@ export default function App() {
                   />
                 )}
 
-                {['voucher', 'cv-1page', 'cv-2page', 'institutional', 'date-maker', 'poster-maker', 'result-sheet', 'prompts', 'chat-admin', 'archive'].includes(activeWorkspace) && (
+                {['voucher', 'cv-1page', 'cv-2page', 'institutional', 'madrasa-work', 'date-maker', 'poster-maker', 'result-sheet', 'prompts', 'chat-admin', 'archive'].includes(activeWorkspace) && (
                   <div className="text-[#0F172A]">
                 {activeWorkspace === 'voucher' && (
                   <PremiumVoucherStudio
@@ -1424,6 +1427,24 @@ export default function App() {
                     examRoutine={draftExamRoutine}
                     onChangeExamRoutine={setDraftExamRoutine}
                     onSaveExamRoutine={handleSaveExamRoutine}
+                    onPrintExamRoutine={() => handlePrintExamRoutine(draftExamRoutine)}
+                    onDownloadExamRoutine={handleDownloadExamRoutinePrintFile}
+                  />
+                )}
+
+                {activeWorkspace === 'madrasa-work' && (
+                  <MadrasaWorkStudio
+                    examRoutine={draftExamRoutine}
+                    savedExamRoutines={savedExamRoutines}
+                    onChangeExamRoutine={setDraftExamRoutine}
+                    onSaveExamRoutine={handleSaveExamRoutine}
+                    onLoadExamRoutine={(er) => {
+                      setDraftExamRoutine(er);
+                      setPrintTarget('exam-routine');
+                    }}
+                    onDeleteExamRoutine={(id) =>
+                      setSavedExamRoutines((prev) => prev.filter((item) => item.id !== id))
+                    }
                     onPrintExamRoutine={() => handlePrintExamRoutine(draftExamRoutine)}
                     onDownloadExamRoutine={handleDownloadExamRoutinePrintFile}
                   />

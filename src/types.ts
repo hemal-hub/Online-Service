@@ -12,6 +12,7 @@ export type ActiveWorkspace =
   | 'date-maker'
   | 'poster-maker'
   | 'result-sheet'
+  | 'madrasa-work'
   | 'prompts'
   | 'chat-admin'
   | 'archive';
@@ -420,13 +421,20 @@ export type ExamRoutineDesignId =
   | 'modern-teal'
   | 'classic-ledger';
 
+export interface ExamRoutineExtraColumn {
+  id: string;
+  label: string;
+}
+
 export interface ExamRoutineRow {
   id: string;
   dateText: string;
   dayName: string;
   morningSubject: string;
+  morningTag?: string;
   afternoonSubject: string;
   afternoonTag: string;
+  extraValues?: Record<string, string>;
 }
 
 export interface ExamRoutineData {
@@ -448,12 +456,17 @@ export interface ExamRoutineData {
   colDayLabel: string;
   colMorningLabel: string;
   colAfternoonLabel: string;
+  extraColumns?: ExamRoutineExtraColumn[];
   rows: ExamRoutineRow[];
   instructionsHeading: string;
   instructions: string[];
+  footerNote?: string;
   controllerTitle: string;
   controllerName: string;
   signatureDataUrl: string;
+  secondaryControllerTitle?: string;
+  secondaryControllerName?: string;
+  secondarySignatureDataUrl?: string;
 }
 
 /* ---------- Business Expansion Modules (100% Additive) ---------- */

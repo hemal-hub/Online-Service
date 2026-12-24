@@ -3,6 +3,7 @@ import { ActiveWorkspace, ThemeMode } from '../types';
 import {
   Archive,
   BarChart3,
+  BookOpenCheck,
   Briefcase,
   Building2,
   CalendarClock,
@@ -72,6 +73,7 @@ export const SIDEBAR_GROUPS: SidebarGroup[] = [
       { id: 'date-maker', label: 'Date Maker', icon: CalendarClock },
       { id: 'poster-maker', label: 'Poster Making', icon: Palette },
       { id: 'result-sheet', label: 'রেজাল্ট শিট', icon: ClipboardList },
+      { id: 'madrasa-work', label: 'মাদ্রাসার কাজ', icon: BookOpenCheck },
     ],
   },
   {
@@ -98,6 +100,7 @@ export const WORKSPACE_LABELS: Record<ActiveWorkspace, string> = {
   'date-maker': 'Date Maker (MFG / Exp)',
   'poster-maker': 'Poster Making স্টুডিও',
   'result-sheet': 'রেজাল্ট শিট মেকার (A4 Landscape ×২)',
+  'madrasa-work': 'মাদ্রাসার কাজ — পরীক্ষার রুটিন স্টুডিও',
   prompts: 'প্রফেশনাল Prompts লাইব্রেরি',
   'chat-admin': 'এডমিনের সাথে সরাসরি কথা (Chat)',
   archive: 'সংরক্ষিত ডকুমেন্ট আর্কাইভ',
@@ -184,6 +187,12 @@ const WORKSPACE_ACCENTS: Record<
     activeBg: 'bg-gradient-to-r from-emerald-600 to-lime-600 text-white shadow-md shadow-emerald-600/25',
     activeText: 'text-white',
     chevron: 'text-lime-100',
+  },
+  'madrasa-work': {
+    badge: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300',
+    activeBg: 'bg-gradient-to-r from-[#065F46] to-teal-600 text-white shadow-md shadow-emerald-700/30',
+    activeText: 'text-white',
+    chevron: 'text-emerald-100',
   },
   prompts: {
     badge: 'bg-purple-100 text-purple-600 dark:bg-purple-950/70 dark:text-purple-300',
