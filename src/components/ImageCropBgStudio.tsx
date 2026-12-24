@@ -882,8 +882,8 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
         </div>
 
         {/* Upload */}
-        <label className="flex items-center justify-center gap-2 p-4 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-[#1E3A8A] cursor-pointer font-semibold text-slate-700 dark:text-slate-200 transition-colors">
-          <Upload className="w-4 h-4 text-[#1E3A8A] dark:text-blue-400" />
+        <label className="group flex items-center justify-center gap-2 p-4 rounded-xl border-2 border-dashed border-blue-300 dark:border-blue-800 bg-gradient-to-r from-blue-50/60 via-indigo-50/40 to-cyan-50/60 dark:from-blue-950/30 dark:via-indigo-950/20 dark:to-cyan-950/25 hover:border-indigo-500 cursor-pointer font-bold text-indigo-700 dark:text-blue-200 transition-colors">
+          <Upload className="w-4 h-4 text-blue-600 dark:text-blue-400 transition-transform duration-200 group-hover:-translate-y-0.5" />
           <span>{imgSrc ? 'অন্য ছবি আপলোড করুন' : 'ছবি আপলোড করুন (JPG / PNG / WEBP)'}</span>
           <input
             type="file"
@@ -902,12 +902,12 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
                 type="button"
                 onClick={() => setSizeMenuOpen((o) => !o)}
                 aria-expanded={sizeMenuOpen}
-                className="w-full px-3 py-2.5 rounded-lg border border-[#1E3A8A] bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100/80 text-[#1E3A8A] dark:text-blue-200 font-bold text-xs flex items-center justify-between gap-2 transition-colors"
+                className="btn-anim btn-anim-primary w-full px-3 py-2.5 rounded-xl font-bold text-xs flex items-center justify-between gap-2"
               >
                 <span className="truncate">
-                  Size: <span className="font-semibold">{activeSizeLabel}</span>
+                  Size: <span className="font-semibold text-blue-100">{activeSizeLabel}</span>
                 </span>
-                <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${sizeMenuOpen ? 'rotate-180' : ''}`} />
+                <ChevronDown className={`w-4 h-4 shrink-0 transition-transform duration-200 ${sizeMenuOpen ? 'rotate-180' : ''}`} />
               </button>
 
               {sizeMenuOpen && (
@@ -1001,9 +1001,9 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
             <button
               type="button"
               onClick={() => setConverterOpen(true)}
-              className="px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#1E3A8A] hover:text-[#1E3A8A] text-slate-800 dark:text-slate-100 font-bold text-xs flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              className="btn-anim btn-anim-violet px-3.5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 whitespace-nowrap"
             >
-              <Ruler className="w-3.5 h-3.5 text-[#1E3A8A] dark:text-blue-400" />
+              <Ruler className="w-3.5 h-3.5" />
               Size Converter
             </button>
           </div>
@@ -1250,7 +1250,7 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
                     type="button"
                     disabled={aiLoading || !imgSrc}
                     onClick={() => void recomputeMatte(true)}
-                    className="w-full py-1.5 rounded-lg bg-[#0B162C] dark:bg-blue-600 text-white font-semibold disabled:opacity-50"
+                    className="btn-anim btn-anim-violet w-full py-2 rounded-xl font-bold disabled:opacity-45"
                   >
                     {aiLoading ? 'AI প্রসেস চলছে...' : 'পুনরায় AI ব্যাকগ্রাউন্ড ডিটেক্ট করুন'}
                   </button>
@@ -1624,7 +1624,7 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
             type="button"
             disabled={!outputUrl}
             onClick={handleAddToPage}
-            className="w-full py-2.5 rounded-lg bg-[#1E3A8A] hover:bg-blue-900 disabled:opacity-50 text-white font-semibold flex items-center justify-center gap-1.5 transition-colors"
+            className="btn-anim btn-anim-primary w-full py-2.5 rounded-xl disabled:opacity-45 font-bold flex items-center justify-center gap-1.5"
           >
             <FilePlus2 className="w-4 h-4" />
             Add to Page (A4 পাতায় যোগ করুন)
@@ -1635,7 +1635,7 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
           type="button"
           disabled={!outputUrl}
           onClick={handleDownload}
-          className="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold flex items-center justify-center gap-1.5 transition-colors"
+          className="btn-anim btn-anim-emerald w-full py-2.5 rounded-xl disabled:opacity-45 font-bold flex items-center justify-center gap-1.5"
         >
           <Download className="w-4 h-4" />
           ফাইনাল ছবি ডাউনলোড ({safeTargetW}×{safeTargetH})

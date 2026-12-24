@@ -286,20 +286,68 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
     showToast(`অর্ডার #${newOrder.orderNo} যুক্ত হয়েছে।`);
   };
 
-  const TABS: Array<{ id: ToolTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-    { id: 'pdf', label: 'PDF মার্জ ও স্প্লিট', icon: Scissors },
-    { id: 'converter', label: 'কনভার্টার (JPG ⇄ PDF)', icon: ArrowLeftRight },
-    { id: 'image', label: 'ছবি এডিট ও প্রিন্ট', icon: ImageIcon },
-    { id: 'id-card', label: 'আইডি কার্ড ফটোকপি (Perspective)', icon: CreditCard },
-    { id: 'format', label: 'ডকুমেন্ট ফরম্যাটার', icon: Type },
-    { id: 'orders', label: `প্রিন্ট ও স্ক্যান অর্ডার (${printOrders.length})`, icon: Printer },
-    { id: 'cv', label: 'প্রফেশনাল সিভি মেকার', icon: FileCheck2 },
+  const TABS: Array<{
+    id: ToolTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    activeCls: string;
+    idleCls: string;
+  }> = [
+    {
+      id: 'pdf',
+      label: 'PDF মার্জ ও স্প্লিট',
+      icon: Scissors,
+      activeCls: 'bg-gradient-to-r from-rose-500 to-pink-600 text-white shadow-md shadow-rose-500/30',
+      idleCls: 'text-rose-700 dark:text-rose-300 bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100/90 dark:hover:bg-rose-950/60',
+    },
+    {
+      id: 'converter',
+      label: 'কনভার্টার (JPG ⇄ PDF)',
+      icon: ArrowLeftRight,
+      activeCls: 'bg-gradient-to-r from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/30',
+      idleCls: 'text-indigo-700 dark:text-indigo-300 bg-indigo-50/70 dark:bg-indigo-950/30 hover:bg-indigo-100/90 dark:hover:bg-indigo-950/60',
+    },
+    {
+      id: 'image',
+      label: 'ছবি এডিট ও প্রিন্ট',
+      icon: ImageIcon,
+      activeCls: 'bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-md shadow-blue-500/30',
+      idleCls: 'text-blue-700 dark:text-blue-300 bg-blue-50/70 dark:bg-blue-950/30 hover:bg-blue-100/90 dark:hover:bg-blue-950/60',
+    },
+    {
+      id: 'id-card',
+      label: 'আইডি কার্ড ফটোকপি (Perspective)',
+      icon: CreditCard,
+      activeCls: 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-500/30',
+      idleCls: 'text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100/90 dark:hover:bg-emerald-950/60',
+    },
+    {
+      id: 'format',
+      label: 'ডকুমেন্ট ফরম্যাটার',
+      icon: Type,
+      activeCls: 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md shadow-amber-500/30',
+      idleCls: 'text-amber-700 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100/90 dark:hover:bg-amber-950/60',
+    },
+    {
+      id: 'orders',
+      label: `প্রিন্ট ও স্ক্যান অর্ডার (${printOrders.length})`,
+      icon: Printer,
+      activeCls: 'bg-gradient-to-r from-sky-600 to-blue-600 text-white shadow-md shadow-sky-500/30',
+      idleCls: 'text-sky-700 dark:text-sky-300 bg-sky-50/70 dark:bg-sky-950/30 hover:bg-sky-100/90 dark:hover:bg-sky-950/60',
+    },
+    {
+      id: 'cv',
+      label: 'প্রফেশনাল সিভি মেকার',
+      icon: FileCheck2,
+      activeCls: 'bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-md shadow-purple-500/30',
+      idleCls: 'text-purple-700 dark:text-purple-300 bg-purple-50/70 dark:bg-purple-950/30 hover:bg-purple-100/90 dark:hover:bg-purple-950/60',
+    },
   ];
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div className="panel-enter max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-6">
       {/* Segmented Tool Tab Bar */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 flex flex-wrap gap-1.5">
+      <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200/80 dark:border-slate-800 rounded-2xl p-2.5 flex flex-wrap gap-2 shadow-xs">
         {TABS.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -311,13 +359,11 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
                 setActiveTab(t.id);
                 setToolError('');
               }}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-                active
-                  ? 'bg-[#1E3A8A] dark:bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+              className={`btn-anim-soft group px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap ${
+                active ? `${t.activeCls} btn-anim` : t.idleCls
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon className="w-3.5 h-3.5 transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-6" />
               <span>{t.label}</span>
             </button>
           );
@@ -346,19 +392,22 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
       {activeTab === 'pdf' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Merge Card */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
+          <div className="card-interactive relative overflow-hidden bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 space-y-4 shadow-xs">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-cyan-500" />
             <div>
               <h3 className="text-sm font-bold text-[#0B162C] dark:text-white flex items-center gap-2">
-                <FilePlus2 className="w-4 h-4 text-[#1E3A8A] dark:text-blue-400" />
+                <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center shadow-sm shadow-blue-500/30">
+                  <FilePlus2 className="w-4 h-4" />
+                </span>
                 একাধিক PDF মার্জ (Merge PDF)
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 একাধিক PDF ফাইল নির্বাচন করে ক্রমানুসারে একটি PDF ফাইলে যুক্ত করুন।
               </p>
             </div>
 
-            <label className="flex items-center justify-center gap-2 p-4 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-[#1E3A8A] cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
-              <Upload className="w-4 h-4 text-[#1E3A8A] dark:text-blue-400" />
+            <label className="group flex items-center justify-center gap-2 p-5 rounded-xl border-2 border-dashed border-blue-200 dark:border-blue-800/80 bg-blue-50/40 dark:bg-blue-950/20 hover:border-indigo-500 hover:bg-blue-50/80 dark:hover:bg-blue-950/40 cursor-pointer text-xs font-bold text-indigo-700 dark:text-blue-200 transition-colors">
+              <Upload className="w-4 h-4 text-indigo-600 dark:text-blue-400 transition-transform duration-200 group-hover:-translate-y-0.5" />
               <span>PDF ফাইল যোগ করুন (একাধিক সিলেক্ট করা যাবে)</span>
               <input
                 type="file"
@@ -416,7 +465,7 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
               type="button"
               disabled={pdfBusy || pdfQueue.length < 2}
               onClick={handleMergeAndDownload}
-              className="w-full py-2.5 rounded-lg bg-[#1E3A8A] hover:bg-[#172D6B] disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+              className="btn-anim btn-anim-primary w-full py-2.5 rounded-xl disabled:opacity-45 text-xs font-bold flex items-center justify-center gap-1.5"
             >
               <Download className="w-4 h-4" />
               {pdfBusy ? 'প্রসেস হচ্ছে...' : 'মার্জ করে PDF ডাউনলোড করুন'}
@@ -424,19 +473,22 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
           </div>
 
           {/* Split Card */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
+          <div className="card-interactive relative overflow-hidden bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 space-y-4 shadow-xs">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-rose-500 via-pink-500 to-orange-400" />
             <div>
               <h3 className="text-sm font-bold text-[#0B162C] dark:text-white flex items-center gap-2">
-                <Scissors className="w-4 h-4 text-[#1E3A8A] dark:text-blue-400" />
+                <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-rose-500 to-pink-600 text-white flex items-center justify-center shadow-sm shadow-rose-500/30">
+                  <Scissors className="w-4 h-4" />
+                </span>
                 PDF স্প্লিট / পাতা আলাদা (Split PDF)
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 যেকোনো PDF থেকে নির্দিষ্ট পাতা (যেমন: 1-3, 5) আলাদা করে নিন।
               </p>
             </div>
 
-            <label className="flex items-center justify-center gap-2 p-4 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-[#1E3A8A] cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
-              <Upload className="w-4 h-4 text-[#1E3A8A] dark:text-blue-400" />
+            <label className="group flex items-center justify-center gap-2 p-5 rounded-xl border-2 border-dashed border-rose-200 dark:border-rose-800/80 bg-rose-50/40 dark:bg-rose-950/20 hover:border-rose-500 hover:bg-rose-50/80 dark:hover:bg-rose-950/40 cursor-pointer text-xs font-bold text-rose-700 dark:text-rose-200 transition-colors">
+              <Upload className="w-4 h-4 text-rose-600 dark:text-rose-400 transition-transform duration-200 group-hover:-translate-y-0.5" />
               <span>স্প্লিট করার জন্য PDF ফাইল বাছুন</span>
               <input
                 type="file"
@@ -472,7 +524,7 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
               type="button"
               disabled={pdfBusy || !splitFile}
               onClick={handleSplitAndDownload}
-              className="w-full py-2.5 rounded-lg bg-[#0B162C] dark:bg-blue-600 hover:bg-[#162849] disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+              className="btn-anim btn-anim-rose w-full py-2.5 rounded-xl disabled:opacity-45 text-xs font-bold flex items-center justify-center gap-1.5"
             >
               <Download className="w-4 h-4" />
               আলাদা পাতা ডাউনলোড করুন
@@ -520,28 +572,28 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
               <button
                 type="button"
                 onClick={() => setDocText((t) => convertDigitsToBengali(t))}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold"
+                className="btn-anim-soft px-3 py-1.5 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 hover:bg-amber-100 font-bold"
               >
                 ১-৯ বাংলা সংখ্যা
               </button>
               <button
                 type="button"
                 onClick={() => setDocText((t) => convertDigitsToEnglish(t))}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold"
+                className="btn-anim-soft px-3 py-1.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 text-blue-800 dark:text-blue-200 hover:bg-blue-100 font-bold"
               >
                 0-9 ইংরেজি সংখ্যা
               </button>
               <button
                 type="button"
                 onClick={() => setDocText((t) => normalizeDocumentWhitespace(t))}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold"
+                className="btn-anim-soft px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 font-bold"
               >
                 ফাঁকা স্পেস ঠিক করুন
               </button>
               <button
                 type="button"
                 onClick={() => setDocText((t) => toTitleCaseEnglish(t))}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold"
+                className="btn-anim-soft px-3 py-1.5 rounded-xl border border-violet-200 dark:border-violet-800 bg-violet-50/70 dark:bg-violet-950/40 text-violet-800 dark:text-violet-200 hover:bg-violet-100 font-bold"
               >
                 Title Case
               </button>
@@ -576,16 +628,16 @@ export const DigitalServiceTools: React.FC<DigitalServiceToolsProps> = ({
                   await navigator.clipboard?.writeText(docText);
                   showToast('ফরম্যাট করা লেখা ক্লিপবোর্ডে কপি হয়েছে।');
                 }}
-                className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 font-semibold flex items-center gap-1.5"
+                className="btn-anim-soft px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold flex items-center gap-1.5"
               >
-                <ClipboardCopy className="w-3.5 h-3.5" />
+                <ClipboardCopy className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                 কপি করুন
               </button>
               {onPrintFormattedText && (
                 <button
                   type="button"
                   onClick={() => onPrintFormattedText(docTitle, docText)}
-                  className="px-4 py-2 rounded-lg bg-[#1E3A8A] text-white font-semibold flex items-center gap-1.5"
+                  className="btn-anim btn-anim-sunset px-4 py-2 rounded-xl font-bold flex items-center gap-1.5"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   A4 প্রিন্ট করুন

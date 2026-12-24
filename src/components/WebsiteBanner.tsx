@@ -30,14 +30,14 @@ export const WebsiteBanner: React.FC<WebsiteBannerProps> = ({
       className={
         compactPreview
           ? 'rounded-xl overflow-hidden border border-rose-950/60 bg-gradient-to-br from-[#070508] via-[#17060A] to-[#2B0910] text-white'
-          : 'px-6 lg:px-10 pt-6 pb-2 bg-[#F8FAFC]'
+          : 'px-6 lg:px-10 pt-6 pb-2'
       }
     >
       <div
         className={
           compactPreview
             ? ''
-            : 'max-w-[1400px] mx-auto rounded-2xl overflow-hidden border border-rose-950/35 bg-gradient-to-br from-[#070508] via-[#16060A] to-[#2C0810] text-white shadow-xl'
+            : 'relative overflow-hidden max-w-[1400px] mx-auto rounded-2xl border border-rose-900/40 bg-gradient-to-br from-[#070508] via-[#1a070d] to-[#310a14] text-white shadow-2xl shadow-rose-950/20'
         }
       >
         <div
@@ -78,10 +78,10 @@ export const WebsiteBanner: React.FC<WebsiteBannerProps> = ({
                 <button
                   type="button"
                   onClick={onPrimaryAction}
-                  className="px-5 py-2.5 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs sm:text-sm font-bold transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+                  className="btn-anim btn-anim-rose group px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap"
                 >
                   {banner.ctaLabel}
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
                 </button>
               </div>
             )}

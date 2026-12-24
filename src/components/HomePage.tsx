@@ -321,9 +321,13 @@ export const HomePage: React.FC<HomePageProps> = ({
   };
 
   return (
-    <div className="no-print min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-[#0F172A] dark:text-slate-100 flex flex-col overflow-x-hidden transition-colors duration-200">
+    <div className="no-print min-h-screen text-[#0F172A] dark:text-slate-100 flex flex-col overflow-x-hidden transition-colors duration-200">
       {/* Strictly 3-Zone Top Bar Contract */}
-      <header className="sticky top-0 z-30 h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-b border-slate-200 dark:border-slate-800 px-6 lg:px-10">
+      <header className="sticky top-0 z-30 h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-6 lg:px-10">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-blue-500/70 via-violet-500/70 to-emerald-500/70"
+        />
         <div className="max-w-[1400px] mx-auto h-full flex items-center justify-between gap-8">
           {/* Zone 1: Single-line Wordmark */}
           <a
@@ -334,14 +338,16 @@ export const HomePage: React.FC<HomePageProps> = ({
             }}
             className="text-lg font-extrabold tracking-tight text-[#0B162C] dark:text-white whitespace-nowrap shrink-0"
           >
-            Hemal Online Service
+            <span className="bg-gradient-to-r from-[#0B162C] via-indigo-700 to-violet-700 dark:from-white dark:via-blue-200 dark:to-violet-300 bg-clip-text text-transparent">
+              Hemal Online Service
+            </span>
           </a>
 
           {/* Zone 2: Clean Single-Line Text Links */}
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600 dark:text-slate-300">
+          <nav className="hidden md:flex items-center gap-7 text-sm font-semibold text-slate-600 dark:text-slate-300">
             <a
               href="#capabilities"
-              className="hover:text-[#0B162C] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
+              className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors whitespace-nowrap shrink-0"
             >
               সেবাসমূহ
             </a>
@@ -351,7 +357,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 e.preventDefault();
                 scrollToAuth('register');
               }}
-              className="hover:text-[#0B162C] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
+              className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors whitespace-nowrap shrink-0"
             >
               অ্যাকাউন্ট খুলুন
             </a>
@@ -361,32 +367,32 @@ export const HomePage: React.FC<HomePageProps> = ({
                 e.preventDefault();
                 scrollToAuth('login');
               }}
-              className="hover:text-[#0B162C] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
+              className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors whitespace-nowrap shrink-0"
             >
               ইউজার লগইন
             </a>
           </nav>
 
           {/* Zone 3: Primary Action + Theme Toggle */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             {onToggleTheme && (
               <button
                 type="button"
                 onClick={onToggleTheme}
                 aria-label={themeMode === 'dark' ? 'লাইট মোড' : 'ডার্ক মোড'}
-                className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="btn-anim-soft group p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:border-indigo-400 dark:hover:border-amber-400"
               >
                 {themeMode === 'dark' ? (
-                  <Sun className="w-4 h-4 text-amber-400" />
+                  <Sun className="w-4 h-4 text-amber-400 transition-transform duration-300 group-hover:rotate-45" />
                 ) : (
-                  <Moon className="w-4 h-4 text-[#1E3A8A]" />
+                  <Moon className="w-4 h-4 text-indigo-600 transition-transform duration-300 group-hover:-rotate-12" />
                 )}
               </button>
             )}
             <button
               type="button"
               onClick={() => scrollToAuth('login')}
-              className="px-4 py-2 rounded-lg bg-[#0B162C] dark:bg-blue-600 hover:bg-[#162849] dark:hover:bg-blue-500 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+              className="btn-anim btn-anim-primary px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0"
             >
               লগইন করুন
             </button>
@@ -409,17 +415,17 @@ export const HomePage: React.FC<HomePageProps> = ({
       />
 
       {/* Hero Section — Balanced 2-Column Editorial Split */}
-      <section className="px-6 lg:px-10 pt-10 pb-12 lg:pt-14 lg:pb-16 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <section className="px-6 lg:px-10 pt-10 pb-12 lg:pt-14 lg:pb-16 border-b border-slate-200/80 dark:border-slate-800 bg-gradient-to-br from-white via-blue-50/35 to-violet-50/35 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/30">
         <div className="max-w-[1400px] mx-auto space-y-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
             {/* Left Copy & Focal CTA */}
             <div className="lg:col-span-6 flex flex-col justify-between py-2">
               <div className="space-y-5">
-                <p className="text-xs font-semibold text-[#1E3A8A] dark:text-blue-400 tracking-wide">
+                <p className="text-xs font-bold text-indigo-600 dark:text-indigo-400 tracking-wide">
                   Hemal Online Service · ডিজিটাল প্রিন্ট ও বিজনেস ম্যানেজমেন্ট প্ল্যাটফর্ম
                 </p>
 
-                <h1 className="text-3xl sm:text-4xl lg:text-[46px] font-extrabold text-[#0B162C] dark:text-white tracking-tight leading-[1.15] text-balance max-w-xl">
+                <h1 className="text-3xl sm:text-4xl lg:text-[46px] font-extrabold tracking-tight leading-[1.16] text-balance max-w-xl bg-gradient-to-r from-[#0B162C] via-[#1E3A8A] to-[#6D28D9] dark:from-white dark:via-blue-100 dark:to-violet-200 bg-clip-text text-transparent">
                   প্রিমিয়াম ভাউচার, POS বিলিং ও প্রফেশনাল সিভি তৈরি করুন একটিই প্ল্যাটফর্মে
                 </h1>
 
@@ -435,16 +441,16 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <button
                     type="button"
                     onClick={() => scrollToAuth('register')}
-                    className="px-6 py-3 rounded-lg bg-[#1E3A8A] hover:bg-[#172D6B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-sm font-semibold transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
+                    className="btn-anim btn-anim-violet group px-6 py-3 rounded-xl text-sm font-bold flex items-center gap-2 whitespace-nowrap shrink-0"
                   >
                     নতুন অ্যাকাউন্ট খুলুন
-                    <ArrowRight className="w-4 h-4" />
+                    <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
                   </button>
 
                   <button
                     type="button"
                     onClick={() => scrollToAuth('login')}
-                    className="text-sm font-semibold text-[#0B162C] dark:text-slate-200 hover:text-[#1E3A8A] dark:hover:text-blue-400 transition-colors underline underline-offset-4 whitespace-nowrap"
+                    className="btn-anim-soft px-4 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white/80 dark:bg-slate-800/80 text-sm font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 whitespace-nowrap"
                   >
                     ইতিমধ্যে অ্যাকাউন্ট আছে? লগইন করুন
                   </button>
@@ -535,37 +541,41 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           </div>
 
-          {/* 4-Column Hairline-Divided Capability Strip */}
+          {/* 4-Column Colorful Capability Strip */}
           <div
             id="capabilities"
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-slate-200 dark:border-slate-800 pt-8 gap-8"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-slate-200/80 dark:border-slate-800 pt-8 gap-5"
           >
-            <div className="space-y-1.5">
-              <div className="text-xs font-mono-num font-bold text-[#1E3A8A] dark:text-blue-400">01</div>
+            <div className="card-interactive relative overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-blue-900/50 p-5 space-y-2 shadow-xs">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-500 to-cyan-500" />
+              <div className="text-xs font-mono-num font-extrabold text-blue-600 dark:text-blue-400">01</div>
               <h2 className="text-sm font-bold text-[#0B162C] dark:text-white">বিজনেস ড্যাশবোর্ড ও POS</h2>
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                 দৈনিক ও মাসিক বিক্রয় অ্যানালিটিক্স, অটো ইনভয়েস নম্বর, বকেয়া ট্র্যাকিং ও PDF ইনভয়েস এক্সপোর্ট।
               </p>
             </div>
 
-            <div className="space-y-1.5">
-              <div className="text-xs font-mono-num font-bold text-[#1E3A8A] dark:text-blue-400">02</div>
+            <div className="card-interactive relative overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-emerald-100 dark:border-emerald-900/50 p-5 space-y-2 shadow-xs">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-500" />
+              <div className="text-xs font-mono-num font-extrabold text-emerald-600 dark:text-emerald-400">02</div>
               <h2 className="text-sm font-bold text-[#0B162C] dark:text-white">গ্রাহক, স্টক ও লাভ-ক্ষতি রিপোর্ট</h2>
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                 গ্রাহকের অর্ডার ইতিহাস, লো-স্টক অ্যালার্ট এবং Excel/PDF আকারে দৈনিক, সাপ্তাহিক ও মাসিক রিপোর্ট।
               </p>
             </div>
 
-            <div className="space-y-1.5">
-              <div className="text-xs font-mono-num font-bold text-[#1E3A8A] dark:text-blue-400">03</div>
+            <div className="card-interactive relative overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-violet-100 dark:border-violet-900/50 p-5 space-y-2 shadow-xs">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-violet-500 to-fuchsia-500" />
+              <div className="text-xs font-mono-num font-extrabold text-violet-600 dark:text-violet-400">03</div>
               <h2 className="text-sm font-bold text-[#0B162C] dark:text-white">ভাউচার, ৬টি সিভি ও প্রাতিষ্ঠানিক কাজ</h2>
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                 A4 ২-আপ ক্যাশ মেমো, ১ ও ২ পাতার প্রফেশনাল সিভি, ভর্তি ফরম, বেতন রশিদ, পরীক্ষার রুটিন ও OMR।
               </p>
             </div>
 
-            <div className="space-y-1.5">
-              <div className="text-xs font-mono-num font-bold text-[#1E3A8A] dark:text-blue-400">04</div>
+            <div className="card-interactive relative overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-amber-100 dark:border-amber-900/50 p-5 space-y-2 shadow-xs">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-500 to-orange-500" />
+              <div className="text-xs font-mono-num font-extrabold text-amber-600 dark:text-amber-400">04</div>
               <h2 className="text-sm font-bold text-[#0B162C] dark:text-white">ডিজিটাল সার্ভিস টুলস</h2>
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                 PDF মার্জ ও স্প্লিট, ইমেজ রিসাইজ/কম্প্রেস, ডকুমেন্ট ফরম্যাটার এবং প্রিন্ট ও স্ক্যান অর্ডার ম্যানেজমেন্ট।
@@ -579,45 +589,51 @@ export const HomePage: React.FC<HomePageProps> = ({
       <section id="auth-portal" className="px-6 lg:px-10 py-14 flex-1">
         <div className="max-w-[1400px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           {/* Left Column: Clean 3-Step User Onboarding Guide */}
-          <div className="lg:col-span-5 space-y-8">
-            <div className="space-y-3">
-              <h2 className="text-2xl font-extrabold text-[#0B162C] tracking-tight">
+          <div className="lg:col-span-5 space-y-6">
+            <div className="space-y-2.5">
+              <h2 className="text-2xl font-extrabold text-[#0B162C] dark:text-white tracking-tight">
                 ইউজার অ্যাকাউন্ট খুলুন অথবা লগইন করুন
               </h2>
-              <p className="text-sm text-slate-600 leading-relaxed">
+              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                 আপনার নাম, ছবি, মোবাইল নম্বর, ঠিকানা এবং ইমেইল ও পাসওয়ার্ড দিয়ে অ্যাকাউন্ট তৈরি করলে
                 আপনার দোকানের নিজস্ব ভাউচার ও সিভি স্টুডিও চালু হয়ে যাবে।
               </p>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-200">
-              <div className="p-5 flex items-start gap-3.5">
-                <span className="text-xs font-mono-num font-bold text-[#1E3A8A] pt-0.5">01</span>
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800 shadow-xs overflow-hidden">
+              <div className="p-5 flex items-start gap-3.5 hover:bg-blue-50/40 dark:hover:bg-blue-950/20 transition-colors">
+                <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-500 text-white text-xs font-mono-num font-bold flex items-center justify-center shrink-0 shadow-sm">
+                  01
+                </span>
                 <div className="space-y-1">
-                  <h3 className="text-sm font-bold text-[#0B162C]">নিজস্ব ইউজার প্রোফাইল তৈরি</h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <h3 className="text-sm font-bold text-[#0B162C] dark:text-white">নিজস্ব ইউজার প্রোফাইল তৈরি</h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                     নাম, দোকানের নাম, ছবি, মোবাইল, ঠিকানা ও ইমেইল-পাসওয়ার্ড দিয়ে সহজেই রেজিস্ট্রেশন
                     করুন।
                   </p>
                 </div>
               </div>
 
-              <div className="p-5 flex items-start gap-3.5">
-                <span className="text-xs font-mono-num font-bold text-[#1E3A8A] pt-0.5">02</span>
+              <div className="p-5 flex items-start gap-3.5 hover:bg-violet-50/40 dark:hover:bg-violet-950/20 transition-colors">
+                <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white text-xs font-mono-num font-bold flex items-center justify-center shrink-0 shadow-sm">
+                  02
+                </span>
                 <div className="space-y-1">
-                  <h3 className="text-sm font-bold text-[#0B162C]">নিজস্ব দোকানের হেডার ও রেট কার্ড</h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <h3 className="text-sm font-bold text-[#0B162C] dark:text-white">নিজস্ব দোকানের হেডার ও রেট কার্ড</h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                     আপনার প্রতিটি ভাউচারে আপনার দোকানের নাম, ঠিকানা ও সেভ করা পণ্যের দর অটোমেটিক যুক্ত
                     থাকবে।
                   </p>
                 </div>
               </div>
 
-              <div className="p-5 flex items-start gap-3.5">
-                <span className="text-xs font-mono-num font-bold text-[#1E3A8A] pt-0.5">03</span>
+              <div className="p-5 flex items-start gap-3.5 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20 transition-colors">
+                <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white text-xs font-mono-num font-bold flex items-center justify-center shrink-0 shadow-sm">
+                  03
+                </span>
                 <div className="space-y-1">
-                  <h3 className="text-sm font-bold text-[#0B162C]">তাৎক্ষণিক A4 প্রিন্ট ও আর্কাইভ</h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <h3 className="text-sm font-bold text-[#0B162C] dark:text-white">তাৎক্ষণিক A4 প্রিন্ট ও আর্কাইভ</h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                     A4 ল্যান্ডস্কেপ ২-আপ ভাউচার এবং ১ ও ২ পাতার গ্রাফিক ডিজাইনার সিভি এক ক্লিকেই প্রিন্ট
                     করুন।
                   </p>
@@ -627,9 +643,10 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
 
           {/* Right Column: Registration & Login Card */}
-          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-6">
+          <div className="lg:col-span-7 relative overflow-hidden bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 sm:p-8 space-y-6 shadow-lg shadow-indigo-950/5">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-500 via-violet-500 to-fuchsia-500" />
             {/* Segmented Mode Switcher */}
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+            <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
               <button
                 type="button"
                 onClick={() => {
@@ -638,10 +655,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                   setInfoNotice('');
                   setNeedsEmailProvider(false);
                 }}
-                className={`flex-1 py-2.5 px-4 rounded-md text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                className={`btn-anim-soft flex-1 py-2.5 px-4 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap ${
                   authTab === 'register'
-                    ? 'bg-white text-[#0B162C] shadow-xs'
-                    : 'text-slate-600 hover:text-[#0B162C]'
+                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-[#0B162C] dark:hover:text-white'
                 }`}
               >
                 <UserPlus className="w-3.5 h-3.5" />
@@ -655,10 +672,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                   setInfoNotice('');
                   setNeedsEmailProvider(false);
                 }}
-                className={`flex-1 py-2.5 px-4 rounded-md text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                className={`btn-anim-soft flex-1 py-2.5 px-4 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap ${
                   authTab === 'login'
-                    ? 'bg-white text-[#0B162C] shadow-xs'
-                    : 'text-slate-600 hover:text-[#0B162C]'
+                    ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-[#0B162C] dark:hover:text-white'
                 }`}
               >
                 <LogIn className="w-3.5 h-3.5" />
@@ -770,7 +787,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="যেমন: মো: রফিকুল ইসলাম"
-                      className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
+                      className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
                     />
                   </div>
 
@@ -787,7 +804,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       value={shopName}
                       onChange={(e) => setShopName(e.target.value)}
                       placeholder="যেমন: ডিজিটাল কম্পিউটার পয়েন্ট"
-                      className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
+                      className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
                     />
                   </div>
                 </div>
@@ -806,7 +823,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       value={mobile}
                       onChange={(e) => setMobile(e.target.value)}
                       placeholder="01XXXXXXXXX"
-                      className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
+                      className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3 py-2 text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
                     />
                   </div>
 
@@ -823,7 +840,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
                       placeholder="বাজার / রোড, উপজেলা, জেলা"
-                      className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
+                      className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
                     />
                   </div>
                 </div>
@@ -842,7 +859,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="example@gmail.com"
-                      className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
+                      className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
                     />
                   </div>
 
@@ -860,7 +877,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
+                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3 py-2 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
                       />
                       <button
                         type="button"
@@ -882,22 +899,22 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <button
                     type="submit"
                     disabled={busy}
-                    className="w-full py-2.5 px-4 rounded-lg bg-[#1E3A8A] hover:bg-[#172D6B] disabled:opacity-60 text-white text-sm font-semibold transition-colors"
+                    className="btn-anim btn-anim-primary w-full py-3 px-4 rounded-xl disabled:opacity-60 text-sm font-bold"
                   >
                     {busy ? 'অ্যাকাউন্ট তৈরি হচ্ছে...' : 'ইমেইল ও পাসওয়ার্ড দিয়ে অ্যাকাউন্ট খুলুন'}
                   </button>
 
                   <div className="relative py-1 flex items-center">
-                    <div className="flex-1 border-t border-slate-200" />
+                    <div className="flex-1 border-t border-slate-200 dark:border-slate-700" />
                     <span className="px-3 text-[11px] text-slate-400">অথবা তাৎক্ষণিক রেজিস্ট্রেশন</span>
-                    <div className="flex-1 border-t border-slate-200" />
+                    <div className="flex-1 border-t border-slate-200 dark:border-slate-700" />
                   </div>
 
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => handleGoogleSignUpOrLogin(true)}
-                    className="w-full py-2.5 px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-800 text-xs font-semibold transition-colors"
+                    className="btn-anim-soft w-full py-2.5 px-4 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-800 hover:bg-indigo-50/70 dark:hover:bg-indigo-950/50 disabled:opacity-60 text-indigo-800 dark:text-indigo-200 text-xs font-bold"
                   >
                     Google অ্যাকাউন্ট দিয়ে সরাসরি ইউজার হোন
                   </button>
@@ -918,7 +935,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
                     placeholder="example@gmail.com"
-                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
                   />
                 </div>
 
@@ -936,7 +953,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
+                      className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3 py-2 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
                     />
                     <button
                       type="button"
@@ -957,22 +974,22 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <button
                     type="submit"
                     disabled={busy}
-                    className="w-full py-2.5 px-4 rounded-lg bg-[#1E3A8A] hover:bg-[#172D6B] disabled:opacity-60 text-white text-sm font-semibold transition-colors"
+                    className="btn-anim btn-anim-violet w-full py-3 px-4 rounded-xl disabled:opacity-60 text-sm font-bold"
                   >
                     {busy ? 'লগইন হচ্ছে...' : 'লগইন করুন'}
                   </button>
 
                   <div className="relative py-1 flex items-center">
-                    <div className="flex-1 border-t border-slate-200" />
+                    <div className="flex-1 border-t border-slate-200 dark:border-slate-700" />
                     <span className="px-3 text-[11px] text-slate-400">অথবা</span>
-                    <div className="flex-1 border-t border-slate-200" />
+                    <div className="flex-1 border-t border-slate-200 dark:border-slate-700" />
                   </div>
 
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => handleGoogleSignUpOrLogin(false)}
-                    className="w-full py-2.5 px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-800 text-xs font-semibold transition-colors"
+                    className="btn-anim-soft w-full py-2.5 px-4 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-800 hover:bg-indigo-50/70 dark:hover:bg-indigo-950/50 disabled:opacity-60 text-indigo-800 dark:text-indigo-200 text-xs font-bold"
                   >
                     Google দিয়ে লগইন করুন
                   </button>
