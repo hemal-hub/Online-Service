@@ -464,24 +464,27 @@ export function computePerceptualColorDistance(
 export function sampleBorderSeedColors(rgba: Uint8ClampedArray, w: number, h: number): RgbColor[] {
   const seeds: RgbColor[] = [];
   const pushIfDistinct = (r: number, g: number, b: number) => {
-    const exists = seeds.some((s) => computePerceptualColorDistance(s.r, s.g, s.b, r, g, b) < 18);
+    const exists = seeds.some((s) => computePerceptualColorDistance(s.r, s.g, s.b, r, g, b) < 16);
     if (!exists) seeds.push({ r, g, b });
   };
 
-  const stepX = Math.max(1, Math.floor(w / 16));
-  const stepY = Math.max(1, Math.floor(h / 16));
+  const stepX = Math.max(1, Math.floor(w / 18));
+  const stepY = Math.max(1, Math.floor(h / 18));
+  const band = Math.max(1, Math.min(6, Math.floor(Math.min(w, h) * 0.025)));
 
-  for (let x = 0; x < w; x += stepX) {
-    const i = x * 4;
-    pushIfDistinct(rgba[i], rgba[i + 1], rgba[i + 2]);
+  for (let d = 0; d < band; d += Math.max(1, Math.floor(band / 2))) {
+    for (let x = 0; x < w; x += stepX) {
+      const i = (d * w + x) * 4;
+      pushIfDistinct(rgba[i], rgba[i + 1], rgba[i + 2]);
+    }
+    for (let y = 0; y < Math.floor(h * 0.85); y += stepY) {
+      const left = (y * w + d) * 4;
+      pushIfDistinct(rgba[left], rgba[left + 1], rgba[left + 2]);
+      const right = (y * w + Math.max(0, w - 1 - d)) * 4;
+      pushIfDistinct(rgba[right], rgba[right + 1], rgba[right + 2]);
+    }
   }
-  for (let y = 0; y < Math.floor(h * 0.85); y += stepY) {
-    const left = (y * w) * 4;
-    pushIfDistinct(rgba[left], rgba[left + 1], rgba[left + 2]);
-    const right = (y * w + (w - 1)) * 4;
-    pushIfDistinct(rgba[right], rgba[right + 1], rgba[right + 2]);
-  }
-  return seeds.slice(0, 14);
+  return seeds.slice(0, 22);
 }
 
 /**
@@ -703,6 +706,286 @@ export function refineAiConfidenceMask(
 }
 
 /**
+ * Connected-component cleanup: removes small disconnected foreground islands
+ * (stray wall patches, floating hair specks, background crumbs) while keeping
+ * the primary subject(s).
+ */
+export function removeSmallForegroundIslands(
+  mask: Float32Array,
+  w: number,
+  h: number,
+  minAreaRatio = 0.008
+): Float32Array {
+  const total = w * h;
+  const out = new Float32Array(mask);
+  const visited = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  const components: Array<{ pixels: number[]; size: number }> = [];
+  let maxSize = 0;
+
+  for (let start = 0; start < total; start++) {
+    if (visited[start] || out[start] < 0.18) continue;
+    visited[start] = 1;
+    let head = 0;
+    let tail = 0;
+    queue[tail++] = start;
+    const pixels: number[] = [];
+
+    while (head < tail) {
+      const p = queue[head++];
+      pixels.push(p);
+      const x = p % w;
+      const y = (p - x) / w;
+      if (x > 0 && !visited[p - 1] && out[p - 1] >= 0.18) {
+        visited[p - 1] = 1;
+        queue[tail++] = p - 1;
+      }
+      if (x < w - 1 && !visited[p + 1] && out[p + 1] >= 0.18) {
+        visited[p + 1] = 1;
+        queue[tail++] = p + 1;
+      }
+      if (y > 0 && !visited[p - w] && out[p - w] >= 0.18) {
+        visited[p - w] = 1;
+        queue[tail++] = p - w;
+      }
+      if (y < h - 1 && !visited[p + w] && out[p + w] >= 0.18) {
+        visited[p + w] = 1;
+        queue[tail++] = p + w;
+      }
+    }
+
+    if (pixels.length > maxSize) maxSize = pixels.length;
+    components.push({ pixels, size: pixels.length });
+  }
+
+  const threshold = Math.max(8, Math.floor(Math.max(total * minAreaRatio, maxSize * 0.04)));
+  for (const comp of components) {
+    if (comp.size < maxSize && comp.size < threshold) {
+      for (let i = 0; i < comp.pixels.length; i++) {
+        out[comp.pixels[i]] = 0;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Samples representative background palette directly from confirmed AI background
+ * regions (`rawConfidence < 0.10`) plus the image border band so hybrid cleanup
+ * knows the exact wall/shadow/vignette colors around the subject.
+ */
+function sampleAiBackgroundPalette(
+  rawConfidence: Float32Array,
+  srcRgba: Uint8ClampedArray,
+  w: number,
+  h: number
+): RgbColor[] {
+  const palette = sampleBorderSeedColors(srcRgba, w, h);
+  const pushIfDistinct = (r: number, g: number, b: number) => {
+    if (palette.length >= 34) return;
+    if (!palette.some((s) => computePerceptualColorDistance(s.r, s.g, s.b, r, g, b) < 18)) {
+      palette.push({ r, g, b });
+    }
+  };
+
+  const stride = Math.max(2, Math.floor(Math.min(w, h) / 48));
+  for (let y = 0; y < h; y += stride) {
+    const row = y * w;
+    for (let x = 0; x < w; x += stride) {
+      const p = row + x;
+      if (rawConfidence[p] < 0.10) {
+        const i = p * 4;
+        pushIfDistinct(srcRgba[i], srcRgba[i + 1], srcRgba[i + 2]);
+      }
+    }
+  }
+  return palette;
+}
+
+export interface HybridAiCleanupOptions {
+  cutoff?: number; // 0.15..0.88
+  softness?: number; // 0.02..0.35
+  shrinkPx?: number; // 0..4
+  cleanupStrength?: number; // 0..100 (0 = pure AI, higher = stronger leftover patch stripping)
+  removeIslands?: boolean;
+}
+
+/**
+ * Hybrid AI + Color-Guided Edge & Patch Cleanup:
+ * 1. Thresholds AI confidence mask smoothly.
+ * 2. Learns actual background palette from AI background pixels + border band.
+ * 3. Strips stubborn background-colored fringes & enclosed pockets connected to
+ *    the outer silhouette (without touching high-confidence face/skin/clothes).
+ * 4. Removes stray floating foreground noise islands.
+ * 5. Applies morphological halo choke & gentle anti-aliasing.
+ */
+export function refineAiWithColorCleanup(
+  rawConfidence: Float32Array,
+  srcRgba: Uint8ClampedArray,
+  w: number,
+  h: number,
+  opts: HybridAiCleanupOptions = {}
+): Float32Array {
+  const cutoff = opts.cutoff ?? 0.52;
+  const softness = opts.softness ?? 0.12;
+  const shrinkPx = opts.shrinkPx ?? 1;
+  const cleanupStrength = Math.max(0, Math.min(100, opts.cleanupStrength ?? 55));
+  const removeIslands = opts.removeIslands ?? true;
+
+  const base = refineAiConfidenceMask(rawConfidence, w, h, cutoff, softness, 0);
+
+  if (cleanupStrength > 0 && srcRgba.length === w * h * 4) {
+    const bgPalette = sampleAiBackgroundPalette(rawConfidence, srcRgba, w, h);
+    if (bgPalette.length > 0) {
+      const total = w * h;
+      const minBgDist = (idx4: number) => {
+        const r = srcRgba[idx4];
+        const g = srcRgba[idx4 + 1];
+        const b = srcRgba[idx4 + 2];
+        let best = Infinity;
+        for (let s = 0; s < bgPalette.length; s++) {
+          const sc = bgPalette[s];
+          const d = computePerceptualColorDistance(r, g, b, sc.r, sc.g, sc.b);
+          if (d < best) best = d;
+        }
+        return best;
+      };
+
+      const edgeTol = 20 + cleanupStrength * 0.42; // 20..62 perceptual distance
+      const protectAi = 0.88 - cleanupStrength * 0.0008; // still firmly protects face/shirt (0.80..0.88)
+
+      // Pass A: Clean uncertain fringe pixels that clearly match the learned background palette
+      for (let p = 0; p < total; p++) {
+        const a = base[p];
+        if (a <= 0.01 || rawConfidence[p] >= protectAi) continue;
+        const d = minBgDist(p * 4);
+        if (d <= edgeTol * 0.72) {
+          base[p] = 0;
+        } else if (d < edgeTol) {
+          const factor = (d - edgeTol * 0.72) / Math.max(1, edgeTol * 0.28);
+          base[p] = Math.min(a, factor);
+        }
+      }
+
+      // Pass B: Flood-inward sweep from confirmed background pixels to clear stubborn pockets
+      // stuck next to hair, ears, collar, and shoulders (never pierces solid protected face/clothes)
+      const visited = new Uint8Array(total);
+      const queue = new Int32Array(total);
+      let head = 0;
+      let tail = 0;
+      const floodTol = 18 + cleanupStrength * 0.46;
+      const floodProtect = Math.max(0.76, 0.92 - cleanupStrength * 0.0014);
+
+      for (let p = 0; p < total; p++) {
+        if (base[p] <= 0.05) {
+          visited[p] = 1;
+          queue[tail++] = p;
+        }
+      }
+
+      const tryPush = (np: number) => {
+        if (visited[np]) return;
+        visited[np] = 1;
+        if (rawConfidence[np] >= floodProtect) return;
+        const d = minBgDist(np * 4);
+        if (d <= floodTol) {
+          base[np] = 0;
+          queue[tail++] = np;
+        } else if (d <= floodTol + 14) {
+          const f = (d - floodTol) / 14;
+          base[np] = Math.min(base[np], f);
+        }
+      };
+
+      while (head < tail) {
+        const p = queue[head++];
+        const x = p % w;
+        const y = (p - x) / w;
+        if (x > 0) tryPush(p - 1);
+        if (x < w - 1) tryPush(p + 1);
+        if (y > 0) tryPush(p - w);
+        if (y < h - 1) tryPush(p + w);
+      }
+    }
+  }
+
+  const cleaned = removeIslands ? removeSmallForegroundIslands(base, w, h, 0.006) : base;
+  return shrinkAndFeatherMask(cleaned, w, h, shrinkPx, shrinkPx > 0 ? 1 : 0);
+}
+
+/**
+ * One-click Magic Patch Eraser: flood-fills ONLY the connected color region starting
+ * at (startX, startY) and writes 0 (erased) into `manualDelta` with a soft feathered edge.
+ * Returns number of newly erased pixels.
+ */
+export function applyMagicEraseFloodFill(
+  manualDelta: Float32Array,
+  srcRgba: Uint8ClampedArray,
+  w: number,
+  h: number,
+  startX: number,
+  startY: number,
+  tolerance = 38
+): number {
+  const ix = Math.max(0, Math.min(w - 1, Math.round(startX)));
+  const iy = Math.max(0, Math.min(h - 1, Math.round(startY)));
+  const startP = iy * w + ix;
+  const s4 = startP * 4;
+  const seedR = srcRgba[s4];
+  const seedG = srcRgba[s4 + 1];
+  const seedB = srcRgba[s4 + 2];
+
+  const safeTol = Math.max(8, Math.min(120, tolerance));
+  const softBand = Math.max(6, Math.round(safeTol * 0.25));
+  const total = w * h;
+  const visited = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let head = 0;
+  let tail = 0;
+  let erased = 0;
+
+  visited[startP] = 1;
+  queue[tail++] = startP;
+  manualDelta[startP] = 0;
+  erased++;
+
+  const tryNeighbor = (np: number) => {
+    if (visited[np]) return;
+    visited[np] = 1;
+    const i4 = np * 4;
+    const d = computePerceptualColorDistance(
+      srcRgba[i4],
+      srcRgba[i4 + 1],
+      srcRgba[i4 + 2],
+      seedR,
+      seedG,
+      seedB
+    );
+    if (d <= safeTol) {
+      manualDelta[np] = 0;
+      queue[tail++] = np;
+      erased++;
+    } else if (d < safeTol + softBand) {
+      const featherVal = (d - safeTol) / softBand;
+      const existing = manualDelta[np];
+      manualDelta[np] = Number.isNaN(existing) ? featherVal : Math.min(existing, featherVal);
+    }
+  };
+
+  while (head < tail) {
+    const p = queue[head++];
+    const x = p % w;
+    const y = (p - x) / w;
+    if (x > 0) tryNeighbor(p - 1);
+    if (x < w - 1) tryNeighbor(p + 1);
+    if (y > 0) tryNeighbor(p - w);
+    if (y < h - 1) tryNeighbor(p + w);
+  }
+
+  return erased;
+}
+
+/**
  * Composites foreground pixels over a solid target background color (or transparent if null),
  * applying gentle edge color decontamination to eliminate old-background fringe halos.
  */
@@ -741,33 +1024,36 @@ export function compositeForegroundWithBackground(
       let fgG = srcRgba[i + 1];
       let fgB = srcRgba[i + 2];
 
-      // Edge color decontamination: replace semi-transparent fringe color with nearest solid foreground neighbor
-      if (defringe && a < 0.92 && a > 0.02) {
+      // Edge color decontamination: replace semi-transparent fringe color with nearest solid foreground neighbors
+      // Uses a wider +-4px weighted search so thick hair/shoulder halos are cleanly neutralized.
+      if (defringe && a < 0.94 && a > 0.02) {
         let sumR = 0;
         let sumG = 0;
         let sumB = 0;
-        let cnt = 0;
-        for (let dy = -2; dy <= 2; dy++) {
+        let weightSum = 0;
+        for (let dy = -4; dy <= 4; dy++) {
           const ny = y + dy;
           if (ny < 0 || ny >= h) continue;
-          for (let dx = -2; dx <= 2; dx++) {
+          for (let dx = -4; dx <= 4; dx++) {
             const nx = x + dx;
             if (nx < 0 || nx >= w) continue;
             const np = ny * w + nx;
             if (alphaMask[np] >= 0.95) {
+              const dist2 = dx * dx + dy * dy;
+              const wt = dist2 > 0 ? 1 / dist2 : 1;
               const ni = np * 4;
-              sumR += srcRgba[ni];
-              sumG += srcRgba[ni + 1];
-              sumB += srcRgba[ni + 2];
-              cnt++;
+              sumR += srcRgba[ni] * wt;
+              sumG += srcRgba[ni + 1] * wt;
+              sumB += srcRgba[ni + 2] * wt;
+              weightSum += wt;
             }
           }
         }
-        if (cnt > 0) {
-          const cleanR = sumR / cnt;
-          const cleanG = sumG / cnt;
-          const cleanB = sumB / cnt;
-          const mix = Math.min(0.85, 1 - a);
+        if (weightSum > 0) {
+          const cleanR = sumR / weightSum;
+          const cleanG = sumG / weightSum;
+          const cleanB = sumB / weightSum;
+          const mix = Math.min(0.92, (1 - a) * 1.15);
           fgR = fgR * (1 - mix) + cleanR * mix;
           fgG = fgG * (1 - mix) + cleanG * mix;
           fgB = fgB * (1 - mix) + cleanB * mix;

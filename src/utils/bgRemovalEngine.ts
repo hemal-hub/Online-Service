@@ -16,47 +16,117 @@ import {
   PlacedPhotoSlot,
 } from './photoSheetLogic';
 
-let segmenterPromise: Promise<ImageSegmenter> | null = null;
+type AiSegmenterModel = 'multiclass' | 'selfie';
+
+interface LoadedSegmenter {
+  segmenter: ImageSegmenter;
+  model: AiSegmenterModel;
+}
+
+let segmenterPromise: Promise<LoadedSegmenter> | null = null;
 
 /**
- * Lazily loads Google MediaPipe ImageSegmenter (selfie_segmenter float16 model)
- * for accurate browser-side portrait/human background removal with zero server upload.
+ * Lazily loads Google MediaPipe ImageSegmenter in the browser (zero server upload).
+ * Prefers `selfie_multiclass_256x256` (class 0 = background, 1–5 = hair/skin/face/clothes/others)
+ * for dramatically sharper hair & shoulder separation, falling back to `selfie_segmenter` float16.
  */
-async function getSelfieSegmenter(): Promise<ImageSegmenter> {
+async function getBestPortraitSegmenter(): Promise<LoadedSegmenter> {
   if (segmenterPromise) return segmenterPromise;
   segmenterPromise = (async () => {
     const vision = await FilesetResolver.forVisionTasks(
       'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm'
     );
     try {
-      return await ImageSegmenter.createFromOptions(vision, {
+      const multiclass = await ImageSegmenter.createFromOptions(vision, {
         baseOptions: {
           modelAssetPath:
-            'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite',
+            'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite',
           delegate: 'CPU',
         },
         runningMode: 'IMAGE',
         outputCategoryMask: false,
         outputConfidenceMasks: true,
       });
-    } catch (err) {
-      segmenterPromise = null;
-      throw err;
+      return { segmenter: multiclass, model: 'multiclass' };
+    } catch {
+      try {
+        const selfie = await ImageSegmenter.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath:
+              'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite',
+            delegate: 'CPU',
+          },
+          runningMode: 'IMAGE',
+          outputCategoryMask: false,
+          outputConfidenceMasks: true,
+        });
+        return { segmenter: selfie, model: 'selfie' };
+      } catch (err) {
+        segmenterPromise = null;
+        throw err;
+      }
     }
   })();
   return segmenterPromise;
 }
 
+function bilinearResampleMask(
+  raw: Float32Array,
+  mw: number,
+  mh: number,
+  w: number,
+  h: number,
+  invert: boolean
+): Float32Array {
+  if (mw === w && mh === h && raw.length === w * h) {
+    const out = new Float32Array(raw.length);
+    for (let i = 0; i < raw.length; i++) {
+      const v = invert ? 1 - raw[i] : raw[i];
+      out[i] = v < 0 ? 0 : v > 1 ? 1 : v;
+    }
+    return out;
+  }
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const sy = (y / Math.max(1, h - 1)) * (mh - 1);
+    const y0 = Math.floor(sy);
+    const y1 = Math.min(mh - 1, y0 + 1);
+    const fy = sy - y0;
+    for (let x = 0; x < w; x++) {
+      const sx = (x / Math.max(1, w - 1)) * (mw - 1);
+      const x0 = Math.floor(sx);
+      const x1 = Math.min(mw - 1, x0 + 1);
+      const fx = sx - x0;
+      const v00 = raw[y0 * mw + x0];
+      const v10 = raw[y0 * mw + x1];
+      const v01 = raw[y1 * mw + x0];
+      const v11 = raw[y1 * mw + x1];
+      const val =
+        v00 * (1 - fx) * (1 - fy) +
+        v10 * fx * (1 - fy) +
+        v01 * (1 - fx) * fy +
+        v11 * fx * fy;
+      const res = invert ? 1 - val : val;
+      out[y * w + x] = res < 0 ? 0 : res > 1 ? 1 : res;
+    }
+  }
+  return out;
+}
+
+export interface EnhancedSegmentationResult {
+  confidence: Float32Array;
+  modelUsed: AiSegmenterModel;
+}
+
 /**
- * Runs AI portrait segmentation on an HTMLImageElement or HTMLCanvasElement
- * and returns a normalized [0..1] foreground confidence Float32Array sized w×h.
- * Returns null if segmentation model cannot be loaded (e.g., offline) or fails.
+ * Runs enhanced AI portrait segmentation and returns both the [0..1] foreground
+ * confidence array and which model produced it.
  */
-export async function runAiPortraitSegmentation(
+export async function runEnhancedAiPortraitSegmentation(
   source: HTMLImageElement | HTMLCanvasElement,
   w: number,
   h: number
-): Promise<Float32Array | null> {
+): Promise<EnhancedSegmentationResult | null> {
   try {
     const canvas = document.createElement('canvas');
     canvas.width = w;
@@ -65,7 +135,7 @@ export async function runAiPortraitSegmentation(
     if (!ctx) return null;
     ctx.drawImage(source, 0, 0, w, h);
 
-    const segmenter = await getSelfieSegmenter();
+    const { segmenter, model } = await getBestPortraitSegmenter();
     const result = segmenter.segment(canvas);
     const masks = result.confidenceMasks;
     if (!masks || masks.length === 0) {
@@ -73,54 +143,44 @@ export async function runAiPortraitSegmentation(
       return null;
     }
 
-    // selfie_segmenter returns 1 mask: foreground confidence (0 = background, 1 = person)
-    // Multi-class models return [background, person, ...]; pick index 1 when length > 1.
-    const fgMask = masks.length > 1 ? masks[1] : masks[0];
-    const mw = fgMask.width;
-    const mh = fgMask.height;
-    const raw = fgMask.getAsFloat32Array();
-
-    let copied: Float32Array;
-    if (mw === w && mh === h && raw.length === w * h) {
-      copied = new Float32Array(raw);
-    } else {
-      // Bilinear resample mask to exact w×h
-      copied = new Float32Array(w * h);
-      for (let y = 0; y < h; y++) {
-        const sy = (y / Math.max(1, h - 1)) * (mh - 1);
-        const y0 = Math.floor(sy);
-        const y1 = Math.min(mh - 1, y0 + 1);
-        const fy = sy - y0;
-        for (let x = 0; x < w; x++) {
-          const sx = (x / Math.max(1, w - 1)) * (mw - 1);
-          const x0 = Math.floor(sx);
-          const x1 = Math.min(mw - 1, x0 + 1);
-          const fx = sx - x0;
-          const v00 = raw[y0 * mw + x0];
-          const v10 = raw[y0 * mw + x1];
-          const v01 = raw[y1 * mw + x0];
-          const v11 = raw[y1 * mw + x1];
-          copied[y * w + x] =
-            v00 * (1 - fx) * (1 - fy) +
-            v10 * fx * (1 - fy) +
-            v01 * (1 - fx) * fy +
-            v11 * fx * fy;
-        }
-      }
-    }
+    // For multiclass (6 masks: 0=background, 1=hair, 2=body, 3=face, 4=clothes, 5=others),
+    // foreground probability = 1 - background_mask gives the sharpest silhouette with hair & accessories.
+    const useInvert = model === 'multiclass' && masks.length >= 2;
+    const targetMask = useInvert ? masks[0] : masks.length > 1 ? masks[1] : masks[0];
+    const copied = bilinearResampleMask(
+      targetMask.getAsFloat32Array(),
+      targetMask.width,
+      targetMask.height,
+      w,
+      h,
+      useInvert
+    );
 
     result.close();
 
-    // Check if the returned mask is meaningfully populated (not blank/all-bg or all-fg)
+    // Ensure the returned mask confidently detected a foreground subject;
+    // otherwise fall back seamlessly to smart color-key cleanup.
     let sum = 0;
     for (let i = 0; i < copied.length; i += 16) sum += copied[i];
     const avg = sum / Math.max(1, Math.ceil(copied.length / 16));
-    if (avg < 0.03) return null;
+    if (avg < 0.09 || avg > 0.96) return null;
 
-    return copied;
+    return { confidence: copied, modelUsed: model };
   } catch {
     return null;
   }
+}
+
+/**
+ * Backward-compatible helper returning only the confidence Float32Array.
+ */
+export async function runAiPortraitSegmentation(
+  source: HTMLImageElement | HTMLCanvasElement,
+  w: number,
+  h: number
+): Promise<Float32Array | null> {
+  const res = await runEnhancedAiPortraitSegmentation(source, w, h);
+  return res ? res.confidence : null;
 }
 
 export function loadImageElement(src: string): Promise<HTMLImageElement> {

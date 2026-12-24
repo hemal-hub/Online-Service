@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyHomography,
+  applyMagicEraseFloodFill,
   applyPhotocopyEnhancement,
   buildColorKeyBackgroundMask,
   buildSignatureAlphaMask,
@@ -9,6 +10,8 @@ import {
   computeCoverCropRect,
   computeHomographyMatrix,
   QuadCorners,
+  refineAiWithColorCleanup,
+  removeSmallForegroundIslands,
   warpRgbaPerspective,
 } from './imageGeometry';
 
@@ -144,4 +147,108 @@ test('buildSignatureAlphaMask and applyPhotocopyEnhancement produce clean scan o
   const bw = applyPhotocopyEnhancement(sig, 'bw-photocopy', 10, 10);
   assert.equal(bw[0], 255); // paper pushed to pure white
   assert.ok(bw[4] < 40); // dark ink stays crisp & dark
+});
+
+test('removeSmallForegroundIslands strips stray floating background patches while keeping main subject', () => {
+  const w = 30;
+  const h = 30;
+  const mask = new Float32Array(w * h);
+  // Main subject block (12x12 = 144 px)
+  for (let y = 9; y < 21; y++) {
+    for (let x = 9; x < 21; x++) {
+      mask[y * w + x] = 1;
+    }
+  }
+  // Small floating speck/patch in corner (2x2 = 4 px)
+  mask[2 * w + 2] = 1;
+  mask[2 * w + 3] = 1;
+  mask[3 * w + 2] = 1;
+  mask[3 * w + 3] = 1;
+
+  const cleaned = removeSmallForegroundIslands(mask, w, h, 0.01);
+  assert.equal(cleaned[15 * w + 15], 1);
+  assert.equal(cleaned[2 * w + 2], 0);
+});
+
+test('refineAiWithColorCleanup removes leftover wall-colored fringe while protecting solid subject', () => {
+  const w = 24;
+  const h = 24;
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  const rawConf = new Float32Array(w * h);
+
+  // Fill background with light gray-blue wall (210, 222, 234)
+  for (let i = 0; i < w * h; i++) {
+    rgba[i * 4] = 210;
+    rgba[i * 4 + 1] = 222;
+    rgba[i * 4 + 2] = 234;
+    rgba[i * 4 + 3] = 255;
+    rawConf[i] = 0.02;
+  }
+
+  // Uncertain leftover wall pocket at (7, 10) where AI mistakenly gave 0.65 confidence
+  rawConf[10 * w + 7] = 0.65;
+
+  // Solid dark navy subject center (9..14, 8..16) with high AI confidence (0.97)
+  for (let y = 8; y <= 16; y++) {
+    for (let x = 9; x <= 14; x++) {
+      const p = y * w + x;
+      rgba[p * 4] = 22;
+      rgba[p * 4 + 1] = 42;
+      rgba[p * 4 + 2] = 92;
+      rawConf[p] = 0.97;
+    }
+  }
+
+  const hybrid = refineAiWithColorCleanup(rawConf, rgba, w, h, {
+    cutoff: 0.5,
+    softness: 0.1,
+    shrinkPx: 0,
+    cleanupStrength: 65,
+    removeIslands: true,
+  });
+
+  // Wall-colored uncertain pocket stripped completely
+  assert.equal(hybrid[10 * w + 7], 0);
+  // Solid subject stays fully opaque
+  assert.ok(hybrid[12 * w + 12] > 0.95);
+});
+
+test('applyMagicEraseFloodFill clears only the clicked connected color patch', () => {
+  const w = 16;
+  const h = 16;
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  const manual = new Float32Array(w * h);
+  manual.fill(NaN);
+
+  // Dark foreground background
+  for (let i = 0; i < w * h; i++) {
+    rgba[i * 4] = 25;
+    rgba[i * 4 + 1] = 35;
+    rgba[i * 4 + 2] = 60;
+    rgba[i * 4 + 3] = 255;
+  }
+  // Left leftover light patch (2..5, 2..5)
+  for (let y = 2; y <= 5; y++) {
+    for (let x = 2; x <= 5; x++) {
+      const idx = (y * w + x) * 4;
+      rgba[idx] = 230;
+      rgba[idx + 1] = 235;
+      rgba[idx + 2] = 240;
+    }
+  }
+  // Separate light collar highlight on right (11..13, 11..13) — must NOT be erased
+  for (let y = 11; y <= 13; y++) {
+    for (let x = 11; x <= 13; x++) {
+      const idx = (y * w + x) * 4;
+      rgba[idx] = 230;
+      rgba[idx + 1] = 235;
+      rgba[idx + 2] = 240;
+    }
+  }
+
+  const erased = applyMagicEraseFloodFill(manual, rgba, w, h, 3, 3, 32);
+  assert.equal(erased, 16);
+  assert.equal(manual[3 * w + 3], 0);
+  assert.ok(Number.isNaN(manual[12 * w + 12]), 'disconnected region must stay untouched');
+  assert.ok(Number.isNaN(manual[0]), 'dark subject pixel must stay untouched');
 });

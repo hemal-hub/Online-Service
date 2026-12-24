@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  applyMagicEraseFloodFill,
   buildColorKeyBackgroundMask,
   buildSignatureAlphaMask,
   compositeForegroundWithBackground,
   computeCoverCropRect,
   hexToRgb,
-  refineAiConfidenceMask,
+  refineAiWithColorCleanup,
+  removeSmallForegroundIslands,
   RgbColor,
   sampleBorderSeedColors,
 } from '../utils/imageGeometry';
@@ -13,7 +15,7 @@ import {
   generatePhotoSheetPdfBytes,
   loadImageElement,
   renderPhotoSheetPageToPngDataUrl,
-  runAiPortraitSegmentation,
+  runEnhancedAiPortraitSegmentation,
 } from '../utils/bgRemovalEngine';
 import {
   applyPhotoOrientation,
@@ -74,7 +76,7 @@ interface ImageCropBgStudioProps {
 
 type BgMode = 'keep' | 'ai-portrait' | 'color-key' | 'signature';
 type FitMode = 'crop' | 'contain';
-type BrushMode = 'off' | 'erase' | 'restore';
+type BrushMode = 'off' | 'magic' | 'erase' | 'restore';
 
 const BG_SWATCHES: Array<{ id: string; label: string; value: string; hex: string | null }> = [
   { id: 'white', label: 'সাদা', value: '#FFFFFF', hex: '#FFFFFF' },
@@ -132,9 +134,11 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
   const [bgMode, setBgMode] = useState<BgMode>('keep');
   const [bgColorValue, setBgColorValue] = useState('#FFFFFF');
   const [customBgHex, setCustomBgHex] = useState('#3B82F6');
-  const [aiCutoff, setAiCutoff] = useState(52); // 15..85
+  const [aiCutoff, setAiCutoff] = useState(54); // 15..85
+  const [cleanupStrength, setCleanupStrength] = useState(60); // 0..100 hybrid leftover patch stripping
+  const [autoCleanIslands, setAutoCleanIslands] = useState(true);
   const [edgeShrink, setEdgeShrink] = useState(1); // 0..4 px
-  const [colorTol, setColorTol] = useState(44); // 10..120
+  const [colorTol, setColorTol] = useState(48); // 10..120
   const [colorFeather, setColorFeather] = useState(14); // 2..50
   const [removeIslands, setRemoveIslands] = useState(true);
   const [sigThreshold, setSigThreshold] = useState(185);
@@ -144,17 +148,20 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
 
   /* Working-resolution cropped image & alpha matte (atomic buffer+dims to prevent stale ImageData mismatches) */
   const workBufRef = useRef<{ rgba: Uint8ClampedArray; w: number; h: number } | null>(null);
-  const aiRawConfRef = useRef<{ data: Float32Array; w: number; h: number } | null>(null);
+  const aiRawConfRef = useRef<{ data: Float32Array; w: number; h: number; modelUsed?: 'multiclass' | 'selfie' } | null>(null);
   const activeAlphaRef = useRef<{ data: Float32Array; w: number; h: number } | null>(null);
   const manualDeltaRef = useRef<{ data: Float32Array; w: number; h: number } | null>(null); // NaN = untouched, 0 = erased, 1 = restored
+  const undoStackRef = useRef<Float32Array[]>([]);
+  const [undoCount, setUndoCount] = useState(0);
   const [matteVersion, setMatteVersion] = useState(0);
   const [workVersion, setWorkVersion] = useState(0);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiNotice, setAiNotice] = useState('');
 
-  /* Manual touch-up brush */
+  /* Manual touch-up brush & one-click magic eraser */
   const [brushMode, setBrushMode] = useState<BrushMode>('off');
   const [brushSize, setBrushSize] = useState(18);
+  const [magicTol, setMagicTol] = useState(38);
   const brushingRef = useRef(false);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -279,6 +286,8 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
     }
     aiRawConfRef.current = null;
     activeAlphaRef.current = null;
+    undoStackRef.current = [];
+    setUndoCount(0);
     setWorkVersion((v) => v + 1);
   }, [activeBgRgb?.r, activeBgRgb?.g, activeBgRgb?.b, fitMode, panX, panY, safeTargetH, safeTargetW, zoom]);
 
@@ -326,7 +335,7 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
       if (bgMode === 'color-key') {
         const borderSeeds = sampleBorderSeedColors(rgba, w, h);
         const allSeeds = [...extraSeeds, ...borderSeeds];
-        const mask = buildColorKeyBackgroundMask(
+        const rawMask = buildColorKeyBackgroundMask(
           rgba,
           w,
           h,
@@ -336,13 +345,16 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
           removeIslands,
           edgeShrink
         );
-        activeAlphaRef.current = { data: mask, w, h };
+        const cleanedMask = removeIslands
+          ? removeSmallForegroundIslands(rawMask, w, h, 0.008)
+          : rawMask;
+        activeAlphaRef.current = { data: cleanedMask, w, h };
         setMatteVersion((v) => v + 1);
         return;
       }
 
-      // bgMode === 'ai-portrait'
-      let rawConfEntry = aiRawConfRef.current;
+      // bgMode === 'ai-portrait' (Hybrid Multiclass AI + Color-Guided Cleanup)
+      const rawConfEntry = aiRawConfRef.current;
       let rawConf =
         rawConfEntry &&
         rawConfEntry.w === w &&
@@ -353,7 +365,8 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
 
       if (!rawConf || runFreshAi) {
         setAiLoading(true);
-        setAiNotice('AI পোর্ট্রেট মডেল দিয়ে ব্যাকগ্রাউন্ড আলাদা করা হচ্ছে...');
+        setAiNotice('উন্নত AI Multiclass মডেল দিয়ে ব্যাকগ্রাউন্ড আলাদা করা হচ্ছে...');
+        let modelUsed: 'multiclass' | 'selfie' = 'multiclass';
         try {
           const tempCanvas = document.createElement('canvas');
           tempCanvas.width = w;
@@ -361,7 +374,11 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
           const tCtx = tempCanvas.getContext('2d');
           if (tCtx && rgba.length === w * h * 4) {
             tCtx.putImageData(new ImageData(new Uint8ClampedArray(rgba), w, h), 0, 0);
-            rawConf = await runAiPortraitSegmentation(tempCanvas, w, h);
+            const seg = await runEnhancedAiPortraitSegmentation(tempCanvas, w, h);
+            if (seg) {
+              rawConf = seg.confidence;
+              modelUsed = seg.modelUsed;
+            }
           }
         } catch {
           rawConf = null;
@@ -373,13 +390,17 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
         if (workBufRef.current !== buf) return;
 
         if (rawConf && rawConf.length === w * h) {
-          aiRawConfRef.current = { data: rawConf, w, h };
-          setAiNotice('AI দিয়ে মানুষ ও ব্যাকগ্রাউন্ড নিখুঁতভাবে আলাদা হয়েছে! এজ বা ব্রাশ দিয়ে ফাইন-টিউন করতে পারেন।');
+          aiRawConfRef.current = { data: rawConf, w, h, modelUsed };
+          setAiNotice(
+            modelUsed === 'multiclass'
+              ? 'উন্নত AI Multiclass + স্মার্ট কালার ক্লিনআপ সম্পন্ন! কোনো অংশ বাকি থাকলে “ম্যাজিক মুছুন” দিয়ে এক ক্লিকেই পরিষ্কার করুন।'
+              : 'AI পোর্ট্রেট + স্মার্ট কালার ক্লিনআপ সম্পন্ন! কোনো অংশ বাকি থাকলে “ম্যাজিক মুছুন” বা ব্রাশ ব্যবহার করুন।'
+          );
         } else {
-          // Seamless fallback to perceptual color removal when offline / non-human
+          // Seamless fallback to stronger perceptual color removal when offline / non-human
           const borderSeeds = sampleBorderSeedColors(rgba, w, h);
           const allSeeds = [...extraSeeds, ...borderSeeds];
-          const fallback = buildColorKeyBackgroundMask(
+          const rawFallback = buildColorKeyBackgroundMask(
             rgba,
             w,
             h,
@@ -389,20 +410,40 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
             removeIslands,
             edgeShrink
           );
+          const fallback = removeIslands
+            ? removeSmallForegroundIslands(rawFallback, w, h, 0.008)
+            : rawFallback;
           activeAlphaRef.current = { data: fallback, w, h };
           setAiNotice(
-            'AI মডেল লোড হয়নি (অফলাইন/অন্য ছবি) — স্বয়ংক্রিয় স্মার্ট কালার মোডে ব্যাকগ্রাউন্ড পরিষ্কার করা হয়েছে। প্রয়োজনে আইড্রপার বা ব্রাশ ব্যবহার করুন।'
+            'AI মডেল লোড হয়নি (অফলাইন/অন্য ছবি) — স্মার্ট কালার ক্লিনআপে ব্যাকগ্রাউন্ড পরিষ্কার করা হয়েছে। বাকি দাগ “ম্যাজিক মুছুন” দিয়ে এক ক্লিকে মুছুন।'
           );
           setMatteVersion((v) => v + 1);
           return;
         }
       }
 
-      const refined = refineAiConfidenceMask(rawConf, w, h, aiCutoff / 100, 0.12, edgeShrink);
+      const refined = refineAiWithColorCleanup(rawConf, rgba, w, h, {
+        cutoff: aiCutoff / 100,
+        softness: 0.11,
+        shrinkPx: edgeShrink,
+        cleanupStrength,
+        removeIslands: autoCleanIslands,
+      });
       activeAlphaRef.current = { data: refined, w, h };
       setMatteVersion((v) => v + 1);
     },
-    [aiCutoff, bgMode, colorFeather, colorTol, edgeShrink, extraSeeds, removeIslands, sigThreshold]
+    [
+      aiCutoff,
+      autoCleanIslands,
+      bgMode,
+      cleanupStrength,
+      colorFeather,
+      colorTol,
+      edgeShrink,
+      extraSeeds,
+      removeIslands,
+      sigThreshold,
+    ]
   );
 
   // Trigger matte recomputation when background controls or working buffer change
@@ -421,6 +462,8 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
     workVersion,
     bgMode,
     aiCutoff,
+    cleanupStrength,
+    autoCleanIslands,
     edgeShrink,
     colorTol,
     colorFeather,
@@ -549,8 +592,25 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
     draggingCropRef.current = null;
   };
 
-  /* ---------- Manual Touch-Up Brush & Eyedropper on Preview Canvas ---------- */
-  const paintBrushAt = (clientX: number, clientY: number) => {
+  /* ---------- Manual Touch-Up Brush, Magic Patch Eraser & Eyedropper ---------- */
+  const pushUndoSnapshot = () => {
+    const manual = manualDeltaRef.current?.data;
+    if (!manual) return;
+    undoStackRef.current.push(new Float32Array(manual));
+    if (undoStackRef.current.length > 15) undoStackRef.current.shift();
+    setUndoCount(undoStackRef.current.length);
+  };
+
+  const handleUndoManual = () => {
+    const manualEntry = manualDeltaRef.current;
+    const prev = undoStackRef.current.pop();
+    if (!manualEntry || !prev || prev.length !== manualEntry.data.length) return;
+    manualEntry.data.set(prev);
+    setUndoCount(undoStackRef.current.length);
+    setMatteVersion((v) => v + 1);
+  };
+
+  const paintBrushAt = (clientX: number, clientY: number, isStart = false) => {
     const canvas = previewCanvasRef.current;
     const buf = workBufRef.current;
     const manualEntry = manualDeltaRef.current;
@@ -578,7 +638,18 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
       return;
     }
 
-    if (brushMode === 'off') return;
+    if (brushMode === 'magic' && isStart) {
+      pushUndoSnapshot();
+      const erasedCount = applyMagicEraseFloodFill(manual, rgba, w, h, x, y, magicTol);
+      setMatteVersion((v) => v + 1);
+      if (erasedCount > 0) {
+        onStatusToast('অবশিষ্ট ব্যাকগ্রাউন্ড অংশ পরিষ্কার করা হয়েছে। (আনডু করতে ↩ বাটনে ক্লিক করুন)');
+      }
+      return;
+    }
+
+    if (brushMode === 'off' || brushMode === 'magic') return;
+    if (isStart) pushUndoSnapshot();
     const radius = Math.max(3, (brushSize / 2) * (w / Math.max(1, rect.width)));
     const val = brushMode === 'erase' ? 0 : 1;
     const r2 = radius * radius;
@@ -1113,9 +1184,27 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
                 </div>
               </div>
 
-              {/* AI Portrait Fine-Tune */}
+              {/* Hybrid AI Portrait Fine-Tune */}
               {bgMode === 'ai-portrait' && (
                 <div className="space-y-2.5">
+                  <div>
+                    <div className="flex justify-between mb-1">
+                      <span className="font-semibold text-slate-600 dark:text-slate-300">
+                        বাকি ব্যাকগ্রাউন্ড ক্লিনআপ (শক্তি)
+                      </span>
+                      <span className="font-mono-num font-bold text-[#1E3A8A] dark:text-blue-400">
+                        {cleanupStrength}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={cleanupStrength}
+                      onChange={(e) => setCleanupStrength(Number(e.target.value))}
+                      className="w-full accent-[#1E3A8A]"
+                    />
+                  </div>
                   <div>
                     <div className="flex justify-between mb-1">
                       <span className="font-semibold text-slate-600 dark:text-slate-300">
@@ -1148,6 +1237,15 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
                       className="w-full accent-[#1E3A8A]"
                     />
                   </div>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={autoCleanIslands}
+                      onChange={(e) => setAutoCleanIslands(e.target.checked)}
+                      className="accent-[#1E3A8A]"
+                    />
+                    বিচ্ছিন্ন ছোট দাগ/প্যাচ অটো মুছুন
+                  </label>
                   <button
                     type="button"
                     disabled={aiLoading || !imgSrc}
@@ -1675,13 +1773,13 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
                   onPointerDown={(e) => {
                     if (brushMode !== 'off' || eyedropperActive) {
                       e.currentTarget.setPointerCapture(e.pointerId);
-                      brushingRef.current = true;
-                      paintBrushAt(e.clientX, e.clientY);
+                      brushingRef.current = brushMode !== 'magic' && !eyedropperActive;
+                      paintBrushAt(e.clientX, e.clientY, true);
                     }
                   }}
                   onPointerMove={(e) => {
-                    if (brushingRef.current && brushMode !== 'off') {
-                      paintBrushAt(e.clientX, e.clientY);
+                    if (brushingRef.current && (brushMode === 'erase' || brushMode === 'restore')) {
+                      paintBrushAt(e.clientX, e.clientY, false);
                     }
                   }}
                   onPointerUp={() => {
@@ -1691,7 +1789,7 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
                     brushingRef.current = false;
                   }}
                   className={`w-full h-full object-contain touch-none ${
-                    eyedropperActive
+                    eyedropperActive || brushMode === 'magic'
                       ? 'cursor-crosshair'
                       : brushMode !== 'off'
                         ? 'cursor-cell'
@@ -1705,19 +1803,20 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
                 )}
               </div>
 
-              {/* Manual Touch-Up Brush Toolbar */}
+              {/* Manual Touch-Up Brush & One-Click Magic Patch Eraser Toolbar */}
               {bgMode !== 'keep' && (
                 <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1">
                       <Eraser className="w-3.5 h-3.5" />
-                      ম্যানুয়াল টাচ-আপ:
+                      টাচ-আপ ও প্যাচ ক্লিনার:
                     </span>
-                    <div className="flex items-center gap-1">
+                    <div className="flex flex-wrap items-center gap-1">
                       {(
                         [
                           { id: 'off', label: 'বন্ধ' },
-                          { id: 'erase', label: 'মুছুন' },
+                          { id: 'magic', label: 'ম্যাজিক মুছুন' },
+                          { id: 'erase', label: 'ব্রাশ মুছুন' },
                           { id: 'restore', label: 'ফেরান' },
                         ] as Array<{ id: BrushMode; label: string }>
                       ).map((b) => (
@@ -1728,10 +1827,12 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
                             setBrushMode(b.id);
                             setEyedropperActive(false);
                           }}
-                          className={`px-2 py-1 rounded text-[11px] font-semibold border ${
+                          className={`px-2 py-1 rounded text-[11px] font-semibold border transition-colors ${
                             brushMode === b.id
-                              ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
-                              : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600'
+                              ? b.id === 'magic'
+                                ? 'bg-amber-600 text-white border-amber-600'
+                                : 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
+                              : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600 hover:border-[#1E3A8A]'
                           }`}
                         >
                           {b.label}
@@ -1739,18 +1840,50 @@ export const ImageCropBgStudio: React.FC<ImageCropBgStudioProps> = ({
                       ))}
                       <button
                         type="button"
-                        title="ব্রাশ দাগ রিসেট"
-                        onClick={() => {
-                          manualDeltaRef.current?.data.fill(NaN);
-                          setMatteVersion((v) => v + 1);
-                        }}
-                        className="p-1 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:text-rose-600"
+                        disabled={undoCount === 0}
+                        title="শেষ ধাপ আনডু"
+                        onClick={handleUndoManual}
+                        className="px-1.5 py-1 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:text-[#1E3A8A] disabled:opacity-40 text-[10px] font-semibold flex items-center gap-0.5"
                       >
                         <Undo2 className="w-3.5 h-3.5" />
+                        আনডু
+                      </button>
+                      <button
+                        type="button"
+                        title="সব ব্রাশ দাগ রিসেট"
+                        onClick={() => {
+                          if (manualDeltaRef.current) {
+                            pushUndoSnapshot();
+                            manualDeltaRef.current.data.fill(NaN);
+                            setMatteVersion((v) => v + 1);
+                          }
+                        }}
+                        className="px-1.5 py-1 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:text-rose-600 text-[10px] font-semibold"
+                      >
+                        রিসেট
                       </button>
                     </div>
                   </div>
-                  {brushMode !== 'off' && (
+                  {brushMode === 'magic' && (
+                    <div className="space-y-1 text-[11px]">
+                      <div className="text-amber-700 dark:text-amber-300 font-medium">
+                        যে জায়গায় ব্যাকগ্রাউন্ড থেকে গেছে সেখানে সরাসরি ক্লিক করুন—এক ক্লিকেই ওই অংশ মুছে যাবে।
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span>ম্যাজিক টলারেন্স:</span>
+                        <input
+                          type="range"
+                          min={12}
+                          max={95}
+                          value={magicTol}
+                          onChange={(e) => setMagicTol(Number(e.target.value))}
+                          className="flex-1 accent-amber-600"
+                        />
+                        <span className="font-mono-num w-7 text-right">{magicTol}</span>
+                      </div>
+                    </div>
+                  )}
+                  {(brushMode === 'erase' || brushMode === 'restore') && (
                     <div className="flex items-center gap-2 text-[11px]">
                       <span>ব্রাশ সাইজ:</span>
                       <input
