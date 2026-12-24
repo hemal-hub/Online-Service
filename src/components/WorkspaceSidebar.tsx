@@ -100,7 +100,7 @@ export const WORKSPACE_LABELS: Record<ActiveWorkspace, string> = {
   'date-maker': 'Date Maker (MFG / Exp)',
   'poster-maker': 'Poster Making স্টুডিও',
   'result-sheet': 'রেজাল্ট শিট মেকার (A4 Landscape ×২)',
-  'madrasa-work': 'মাদ্রাসার কাজ — পরীক্ষার রুটিন স্টুডিও',
+  'madrasa-work': 'মাদ্রাসার কাজ — সাপ্তাহিক পরিক্ষার তালিকা',
   prompts: 'প্রফেশনাল Prompts লাইব্রেরি',
   'chat-admin': 'এডমিনের সাথে সরাসরি কথা (Chat)',
   archive: 'সংরক্ষিত ডকুমেন্ট আর্কাইভ',

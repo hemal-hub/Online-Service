@@ -35,8 +35,22 @@ import {
   validateExamRoutine,
 } from '../utils/institutionalLogic';
 import { ExamRoutineDocumentSheet } from './ExamRoutineDocumentSheet';
+import { MadrasaWeeklyListEditor } from './MadrasaWeeklyListEditor';
+import { MadrasaWeeklyListConfig } from '../utils/madrasaWeeklyLogic';
+
+export type MadrasaWorkSection = 'weekly' | 'routine';
 
 interface MadrasaWorkStudioProps {
+  activeSection: MadrasaWorkSection;
+  onSelectSection: (section: MadrasaWorkSection) => void;
+  weeklyList: MadrasaWeeklyListConfig;
+  savedWeeklyLists: MadrasaWeeklyListConfig[];
+  onChangeWeeklyList: (next: MadrasaWeeklyListConfig) => void;
+  onSaveWeeklyList: (item: MadrasaWeeklyListConfig) => void;
+  onLoadWeeklyList: (item: MadrasaWeeklyListConfig) => void;
+  onDeleteWeeklyList: (id: string) => void;
+  onPrintWeeklyList: () => void;
+  onDownloadWeeklyList: () => void;
   examRoutine: ExamRoutineData;
   savedExamRoutines: ExamRoutineData[];
   onChangeExamRoutine: (next: ExamRoutineData) => void;
@@ -181,6 +195,16 @@ function createBlankMadrasaRoutine(): ExamRoutineData {
 }
 
 export const MadrasaWorkStudio: React.FC<MadrasaWorkStudioProps> = ({
+  activeSection,
+  onSelectSection,
+  weeklyList,
+  savedWeeklyLists,
+  onChangeWeeklyList,
+  onSaveWeeklyList,
+  onLoadWeeklyList,
+  onDeleteWeeklyList,
+  onPrintWeeklyList,
+  onDownloadWeeklyList,
   examRoutine,
   savedExamRoutines,
   onChangeExamRoutine,
@@ -456,7 +480,7 @@ export const MadrasaWorkStudio: React.FC<MadrasaWorkStudioProps> = ({
 
   return (
     <div className="panel-enter max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
-      {/* Top Studio Header */}
+      {/* Shared Top Studio Header with Section Switcher */}
       <div className="relative overflow-hidden rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 p-4 sm:p-5 text-white shadow-lg shadow-emerald-900/10">
         <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10 blur-2xl" />
         <div className="pointer-events-none absolute -left-8 -bottom-14 h-40 w-40 rounded-full bg-amber-300/15 blur-2xl" />
@@ -468,87 +492,126 @@ export const MadrasaWorkStudio: React.FC<MadrasaWorkStudioProps> = ({
             </div>
             <div>
               <h1 className="text-lg sm:text-xl font-extrabold tracking-tight leading-snug">
-                মাদ্রাসার কাজ — পরীক্ষার রুটিন স্টুডিও
+                মাদ্রাসার কাজ —{' '}
+                {activeSection === 'weekly' ? 'সাপ্তাহিক পরিক্ষার তালিকা' : 'পরীক্ষার রুটিন'}
               </h1>
               <p className="text-[12.5px] sm:text-[13px] text-emerald-50/90 mt-0.5 leading-relaxed">
-                নূরানী বোর্ড ১৪৪৮ ফরম্যাটে রেডি রুটিন — হেডার, লোগো, কলাম, সারি, নির্দেশিকা, নোট ও
-                দুইজন স্বাক্ষরকারী সবকিছু ইচ্ছেমতো পরিবর্তন বা যুক্ত করুন।
+                {activeSection === 'weekly'
+                  ? 'আল-আকসা মডেল মাদরাসার ফরম্যাটে সাপ্তাহিক তালিকা — দিন, বিষয়, পড়া, অতিরিক্ত কলাম, অভিভাবকের করণীয়, লোগো ও স্বাক্ষর সবকিছু ইচ্ছেমতো পরিবর্তন করুন।'
+                  : 'নূরানী বোর্ড ১৪৪৮ ফরম্যাটে রেডি রুটিন — হেডার, লোগো, কলাম, সারি, নির্দেশিকা, নোট ও দুইজন স্বাক্ষরকারী সবকিছু ইচ্ছেমতো পরিবর্তন বা যুক্ত করুন।'}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 bg-white/15 p-1.5 rounded-2xl border border-white/25 backdrop-blur self-start lg:self-center">
             <button
               type="button"
-              onClick={handleSave}
-              className="btn-anim btn-anim-soft inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-[12.5px] font-bold backdrop-blur cursor-pointer"
+              onClick={() => onSelectSection('weekly')}
+              className={`btn-anim px-3.5 py-2 rounded-xl text-[12.5px] font-extrabold cursor-pointer transition-all ${
+                activeSection === 'weekly'
+                  ? 'bg-white text-emerald-800 shadow-md'
+                  : 'text-white hover:bg-white/15'
+              }`}
             >
-              <Save className="w-4 h-4" />
-              সংরক্ষণ
+              সাপ্তাহিক পরিক্ষার তালিকা
             </button>
             <button
               type="button"
-              onClick={handleDownload}
-              className="btn-anim btn-anim-soft inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-[12.5px] font-bold backdrop-blur cursor-pointer"
+              onClick={() => onSelectSection('routine')}
+              className={`btn-anim px-3.5 py-2 rounded-xl text-[12.5px] font-extrabold cursor-pointer transition-all ${
+                activeSection === 'routine'
+                  ? 'bg-white text-emerald-800 shadow-md'
+                  : 'text-white hover:bg-white/15'
+              }`}
             >
-              <Download className="w-4 h-4" />
-              প্রিন্ট ফাইল
-            </button>
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="btn-anim inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-emerald-800 hover:bg-emerald-50 text-[12.5px] font-extrabold shadow-md cursor-pointer"
-            >
-              <Printer className="w-4 h-4" />
-              প্রিন্ট (A4)
+              পরীক্ষার রুটিন
             </button>
           </div>
-        </div>
-
-        {/* Preset Switcher Row */}
-        <div className="relative mt-4 pt-3.5 border-t border-white/20 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11.5px] font-bold text-emerald-100 inline-flex items-center gap-1 mr-1">
-              <Sparkles className="w-3.5 h-3.5" />
-              ফরম্যাট:
-            </span>
-            <button
-              type="button"
-              onClick={() => applyPreset('noorani')}
-              className="btn-anim px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 border border-white/25 text-[12px] font-bold text-white cursor-pointer inline-flex items-center gap-1.5"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              নূরানী বোর্ড ১৪৪৮
-            </button>
-            <button
-              type="button"
-              onClick={() => applyPreset('term')}
-              className="btn-anim px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/20 text-[12px] font-semibold text-white cursor-pointer"
-            >
-              মাদ্রাসা সাময়িক পরীক্ষা
-            </button>
-            <button
-              type="button"
-              onClick={() => applyPreset('blank')}
-              className="btn-anim px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/20 text-[12px] font-semibold text-white cursor-pointer inline-flex items-center gap-1.5"
-            >
-              <FilePlus2 className="w-3.5 h-3.5" />
-              নতুন ফাঁকা রুটিন
-            </button>
-          </div>
-
-          {savedExamRoutines.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowSavedList((v) => !v)}
-              className="btn-anim px-3 py-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-200/40 text-[12px] font-bold text-amber-50 cursor-pointer inline-flex items-center gap-1.5"
-            >
-              <FolderOpen className="w-3.5 h-3.5" />
-              সংরক্ষিত রুটিন ({savedExamRoutines.length})
-            </button>
-          )}
         </div>
       </div>
+
+      {activeSection === 'weekly' ? (
+        <MadrasaWeeklyListEditor
+          config={weeklyList}
+          savedLists={savedWeeklyLists}
+          onChangeConfig={onChangeWeeklyList}
+          onSaveList={onSaveWeeklyList}
+          onLoadList={onLoadWeeklyList}
+          onDeleteList={onDeleteWeeklyList}
+          onPrint={onPrintWeeklyList}
+          onDownload={onDownloadWeeklyList}
+        />
+      ) : (
+        <>
+          {/* Exam Routine Quick Action & Preset Strip */}
+          <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 bg-white dark:bg-slate-900 p-3 sm:p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[12px] font-extrabold text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1 mr-1">
+                <Sparkles className="w-3.5 h-3.5" />
+                ফরম্যাট:
+              </span>
+              <button
+                type="button"
+                onClick={() => applyPreset('noorani')}
+                className="btn-anim btn-anim-emerald px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-bold cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                নূরানী বোর্ড ১৪৪৮
+              </button>
+              <button
+                type="button"
+                onClick={() => applyPreset('term')}
+                className="btn-anim px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[12px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                মাদ্রাসা সাময়িক পরীক্ষা
+              </button>
+              <button
+                type="button"
+                onClick={() => applyPreset('blank')}
+                className="btn-anim px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[12px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <FilePlus2 className="w-3.5 h-3.5" />
+                নতুন ফাঁকা রুটিন
+              </button>
+              {savedExamRoutines.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowSavedList((v) => !v)}
+                  className="btn-anim px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 text-[12px] font-bold cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <FolderOpen className="w-3.5 h-3.5" />
+                  সংরক্ষিত ({savedExamRoutines.length})
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleSave}
+                className="btn-anim btn-anim-soft px-3.5 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 text-[12.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Save className="w-4 h-4" />
+                সংরক্ষণ
+              </button>
+              <button
+                type="button"
+                onClick={handleDownload}
+                className="btn-anim btn-anim-soft px-3.5 py-2 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-200 text-[12.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                প্রিন্ট ফাইল
+              </button>
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="btn-anim btn-anim-emerald px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-[12.5px] font-extrabold shadow-md shadow-emerald-600/20 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Printer className="w-4 h-4" />
+                প্রিন্ট (A4)
+              </button>
+            </div>
+          </div>
 
       {/* Inline Feedback Toast */}
       {feedback && (
@@ -1441,6 +1504,8 @@ export const MadrasaWorkStudio: React.FC<MadrasaWorkStudioProps> = ({
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 };

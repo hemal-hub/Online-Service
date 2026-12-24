@@ -102,7 +102,15 @@ import { PremiumVoucherSheet } from './components/PremiumVoucherSheet';
 import { CvStudio } from './components/CvStudio';
 import { CvDocumentSheet } from './components/CvDocumentSheet';
 import { InstitutionalWorkspace } from './components/InstitutionalWorkspace';
-import { MadrasaWorkStudio } from './components/MadrasaWorkStudio';
+import { MadrasaWorkSection, MadrasaWorkStudio } from './components/MadrasaWorkStudio';
+import { MadrasaWeeklyListSheet } from './components/MadrasaWeeklyListSheet';
+import {
+  loadDraftWeeklyList,
+  loadSavedWeeklyLists,
+  MadrasaWeeklyListConfig,
+  persistDraftWeeklyList,
+  persistSavedWeeklyLists,
+} from './utils/madrasaWeeklyLogic';
 import { AdmissionDocumentSheet } from './components/AdmissionDocumentSheet';
 import { ExamRoutineDocumentSheet } from './components/ExamRoutineDocumentSheet';
 import { FeeReceiptDocumentSheet } from './components/FeeReceiptDocumentSheet';
@@ -275,6 +283,13 @@ export default function App() {
   const [draftResultSheet, setDraftResultSheet] = useState<ResultSheetConfig>(() =>
     loadSavedResultSheetConfig()
   );
+  const [madrasaSection, setMadrasaSection] = useState<MadrasaWorkSection>('weekly');
+  const [savedWeeklyLists, setSavedWeeklyLists] = useState<MadrasaWeeklyListConfig[]>(() =>
+    loadSavedWeeklyLists(activeUid)
+  );
+  const [draftWeeklyList, setDraftWeeklyList] = useState<MadrasaWeeklyListConfig>(() =>
+    loadDraftWeeklyList(activeUid)
+  );
 
   // Business Suite State (POS, Customers, Inventory, Expenses, Print Orders)
   const [businessLoading, setBusinessLoading] = useState<boolean>(false);
@@ -325,6 +340,7 @@ export default function App() {
     | 'photo-sheet'
     | 'poster'
     | 'result-sheet'
+    | 'madrasa-weekly'
   >('voucher');
   const [printHelperOpen, setPrintHelperOpen] = useState<boolean>(false);
 
@@ -390,6 +406,7 @@ export default function App() {
       setSavedInstVouchers(loadSavedInstVouchers(user.uid));
       setSavedOmrSheets(loadSavedOmrSheets(user.uid));
       setSavedExamRoutines(loadSavedExamRoutines(user.uid));
+      setSavedWeeklyLists(loadSavedWeeklyLists(user.uid));
       setDraftVoucher(createFreshVoucher());
       setDraftCv({ ...DEFAULT_CV_DATA });
       setDraftAdmission(createDefaultAdmissionForm());
@@ -397,6 +414,7 @@ export default function App() {
       setDraftInstVoucher(createDefaultInstVoucher());
       setDraftOmr(createDefaultOmrConfig());
       setDraftExamRoutine(createDefaultExamRoutine());
+      setDraftWeeklyList(loadDraftWeeklyList(user.uid));
       setDraftDateMaker(loadUserDateMakerConfig(user.uid) || createDefaultDateMakerConfig());
       setActiveWorkspace('dashboard');
       setInstitutionalTab('admission');
@@ -473,6 +491,8 @@ export default function App() {
           setSavedInstVouchers(loadSavedInstVouchers(profile.uid));
           setSavedOmrSheets(loadSavedOmrSheets(profile.uid));
           setSavedExamRoutines(loadSavedExamRoutines(profile.uid));
+          setSavedWeeklyLists(loadSavedWeeklyLists(profile.uid));
+          setDraftWeeklyList(loadDraftWeeklyList(profile.uid));
           setDraftDateMaker(loadUserDateMakerConfig(profile.uid));
           return profile;
         });
@@ -571,6 +591,16 @@ export default function App() {
     persistResultSheetConfig(draftResultSheet);
   }, [draftResultSheet]);
 
+  useEffect(() => {
+    if (!currentUser) return;
+    persistSavedWeeklyLists(savedWeeklyLists, activeUid);
+  }, [savedWeeklyLists, activeUid, currentUser]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    persistDraftWeeklyList(draftWeeklyList, activeUid);
+  }, [draftWeeklyList, activeUid, currentUser]);
+
   // Keep @page orientation synced with active printable document
   const currentOrientation: PrintOrientation =
     (printTarget === 'voucher' && draftVoucher.layoutMode === 'dual') ||
@@ -663,6 +693,14 @@ export default function App() {
       const idx = prev.findIndex((item) => item.id === er.id);
       if (idx !== -1) return prev.map((item, i) => (i === idx ? er : item));
       return [er, ...prev];
+    });
+  };
+
+  const handleSaveWeeklyList = (wl: MadrasaWeeklyListConfig) => {
+    setSavedWeeklyLists((prev) => {
+      const idx = prev.findIndex((item) => item.id === wl.id);
+      if (idx !== -1) return prev.map((item, i) => (i === idx ? wl : item));
+      return [wl, ...prev];
     });
   };
 
@@ -979,6 +1017,32 @@ export default function App() {
     );
   };
 
+  const handlePrintWeeklyList = (targetWl: MadrasaWeeklyListConfig = draftWeeklyList) => {
+    flushSync(() => {
+      if (targetWl !== draftWeeklyList) {
+        setDraftWeeklyList(targetWl);
+      }
+      setPrintTarget('madrasa-weekly');
+    });
+    executePrint('portrait');
+  };
+
+  const handleDownloadWeeklyListPrintFile = () => {
+    flushSync(() => {
+      setPrintTarget('madrasa-weekly');
+    });
+    applyPrintOrientation('portrait');
+    const safeTitle = (draftWeeklyList.sheetNoLabel || draftWeeklyList.listTitle || 'WeeklyList')
+      .trim()
+      .replace(/[^a-zA-Z0-9\u0980-\u09FF_-]+/g, '_');
+    downloadPrintableHtml(
+      '#mbc-print-sheet-root',
+      `MadrasaWeeklyList_${safeTitle}`,
+      `${draftWeeklyList.institutionName} — ${draftWeeklyList.listTitle}`,
+      'portrait'
+    );
+  };
+
   const handlePrintDateMaker = () => {
     flushSync(() => {
       setPrintTarget('date-maker');
@@ -1179,7 +1243,7 @@ export default function App() {
     } else if (ws === 'institutional') {
       setPrintTarget(institutionalTab);
     } else if (ws === 'madrasa-work') {
-      setPrintTarget('exam-routine');
+      setPrintTarget(madrasaSection === 'weekly' ? 'madrasa-weekly' : 'exam-routine');
     } else if (ws === 'date-maker') {
       setPrintTarget('date-maker');
     } else if (ws === 'poster-maker') {
@@ -1434,6 +1498,24 @@ export default function App() {
 
                 {activeWorkspace === 'madrasa-work' && (
                   <MadrasaWorkStudio
+                    activeSection={madrasaSection}
+                    onSelectSection={(sec) => {
+                      setMadrasaSection(sec);
+                      setPrintTarget(sec === 'weekly' ? 'madrasa-weekly' : 'exam-routine');
+                    }}
+                    weeklyList={draftWeeklyList}
+                    savedWeeklyLists={savedWeeklyLists}
+                    onChangeWeeklyList={setDraftWeeklyList}
+                    onSaveWeeklyList={handleSaveWeeklyList}
+                    onLoadWeeklyList={(wl) => {
+                      setDraftWeeklyList(wl);
+                      setPrintTarget('madrasa-weekly');
+                    }}
+                    onDeleteWeeklyList={(id) =>
+                      setSavedWeeklyLists((prev) => prev.filter((item) => item.id !== id))
+                    }
+                    onPrintWeeklyList={() => handlePrintWeeklyList(draftWeeklyList)}
+                    onDownloadWeeklyList={handleDownloadWeeklyListPrintFile}
                     examRoutine={draftExamRoutine}
                     savedExamRoutines={savedExamRoutines}
                     onChangeExamRoutine={setDraftExamRoutine}
@@ -1600,6 +1682,8 @@ export default function App() {
                         handleDownloadOmrPrintFile();
                       } else if (printTarget === 'exam-routine') {
                         handleDownloadExamRoutinePrintFile();
+                      } else if (printTarget === 'madrasa-weekly') {
+                        handleDownloadWeeklyListPrintFile();
                       } else if (printTarget === 'date-maker') {
                         handleDownloadDateMakerPrintFile();
                       } else if (printTarget === 'poster') {
@@ -1665,6 +1749,8 @@ export default function App() {
               <OmrDocumentSheet config={draftOmr} isPrintMode />
             ) : printTarget === 'exam-routine' ? (
               <ExamRoutineDocumentSheet data={draftExamRoutine} isPrintMode />
+            ) : printTarget === 'madrasa-weekly' ? (
+              <MadrasaWeeklyListSheet data={draftWeeklyList} isPrintMode />
             ) : printTarget === 'date-maker' ? (
               <AdminDateMakerSheet config={draftDateMaker} isPrintMode />
             ) : printTarget === 'id-card' ? (
