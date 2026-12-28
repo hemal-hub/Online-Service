@@ -81,6 +81,81 @@ export function triggerNativePrint(orientation: PrintOrientation): Promise<boole
 }
 
 /**
+ * Escapes untrusted text for safe insertion into HTML element bodies and quoted attributes.
+ */
+export function escapeHtml(raw: string): string {
+  return String(raw)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Only allows https/http or same-origin relative stylesheet URLs.
+ */
+export function isSafeStylesheetHref(rawHref: string): boolean {
+  const trimmed = rawHref.trim();
+  if (!trimmed || /[\u0000-\u001F\u007F]/.test(trimmed)) return false;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
+  if (trimmed.startsWith('./') || trimmed.startsWith('../')) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Prevents premature closing of inline <style> blocks in exported HTML.
+ */
+export function sanitizeStyleText(rawCss: string): string {
+  return String(rawCss).replace(/<\/style/gi, '<\\/style');
+}
+
+const BLOCKED_PRINT_TAGS = ['script', 'iframe', 'object', 'embed', 'meta', 'link', 'base', 'form'];
+
+function isSafePrintMediaUrl(rawValue: string): boolean {
+  const trimmed = rawValue.trim();
+  if (!trimmed) return true;
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith('javascript:') || lower.startsWith('vbscript:')) return false;
+  if (lower.startsWith('data:')) {
+    return /^data:image\/(png|jpe?g|webp|gif|svg\+xml);/i.test(lower);
+  }
+  return true;
+}
+
+/**
+ * Clones the printable DOM container and strips active tags, inline event handlers,
+ * and unsafe URL schemes before embedding into a downloadable standalone HTML file.
+ */
+function sanitizePrintableClone(container: Element): string {
+  const clone = container.cloneNode(true) as HTMLElement;
+  BLOCKED_PRINT_TAGS.forEach((tag) => {
+    clone.querySelectorAll(tag).forEach((el) => el.remove());
+  });
+  clone.querySelectorAll('*').forEach((el) => {
+    Array.from(el.attributes).forEach((attr) => {
+      const name = attr.name.toLowerCase();
+      if (name.startsWith('on')) {
+        el.removeAttribute(attr.name);
+        return;
+      }
+      if (
+        (name === 'href' || name === 'src' || name === 'xlink:href' || name === 'action') &&
+        !isSafePrintMediaUrl(attr.value)
+      ) {
+        el.removeAttribute(attr.name);
+      }
+    });
+  });
+  return clone.innerHTML;
+}
+
+/**
  * Collects all active stylesheets (inline <style> and external <link rel="stylesheet">)
  * to assemble a 100% self-contained, pixel-identical printable A4 HTML file.
  */
@@ -91,13 +166,13 @@ function collectStylesMarkup(): string {
   headNodes.forEach((node) => {
     if (node.tagName === 'LINK') {
       const href = (node as HTMLLinkElement).href;
-      if (href) {
-        parts.push(`<link rel="stylesheet" href="${href}" />`);
+      if (href && isSafeStylesheetHref(href)) {
+        parts.push(`<link rel="stylesheet" href="${escapeHtml(href)}" />`);
       }
     } else if (node.tagName === 'STYLE') {
       const text = node.textContent || '';
       if (text.trim()) {
-        parts.push(`<style>${text}</style>`);
+        parts.push(`<style>${sanitizeStyleText(text)}</style>`);
       }
     }
   });
@@ -121,13 +196,16 @@ export function downloadPrintableHtml(
   const pageWidth = orientation === 'landscape' ? '297mm' : '210mm';
   const pageHeight = orientation === 'landscape' ? '210mm' : '297mm';
   const stylesMarkup = collectStylesMarkup();
+  const safeTitle = escapeHtml(documentTitle);
+  const safePrintableMarkup = sanitizePrintableClone(container);
 
   const html = `<!doctype html>
 <html lang="bn">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${documentTitle}</title>
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>${safeTitle}</title>
   ${stylesMarkup}
   <style>
     @page { size: A4 ${orientation}; margin: 0; }
@@ -210,16 +288,22 @@ export function downloadPrintableHtml(
 </head>
 <body>
   <div class="standalone-toolbar">
-    <span>${documentTitle} (A4 ${orientation === 'landscape' ? 'Landscape' : 'Portrait'})</span>
-    <button type="button" onclick="window.print()">এখনই প্রিন্ট করুন (Ctrl+P)</button>
+    <span>${safeTitle} (A4 ${orientation === 'landscape' ? 'Landscape' : 'Portrait'})</span>
+    <button type="button" id="standalone-print-btn">এখনই প্রিন্ট করুন (Ctrl+P)</button>
   </div>
   <div class="standalone-print-root">
-    ${container.innerHTML}
+    ${safePrintableMarkup}
   </div>
   <script>
-    window.addEventListener('load', function () {
-      setTimeout(function () { window.print(); }, 300);
-    });
+    (function () {
+      var btn = document.getElementById('standalone-print-btn');
+      if (btn) {
+        btn.addEventListener('click', function () { window.print(); });
+      }
+      window.addEventListener('load', function () {
+        setTimeout(function () { window.print(); }, 300);
+      });
+    })();
   </script>
 </body>
 </html>`;

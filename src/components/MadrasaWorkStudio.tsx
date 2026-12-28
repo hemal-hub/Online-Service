@@ -36,6 +36,7 @@ import {
 } from '../utils/institutionalLogic';
 import { ExamRoutineDocumentSheet } from './ExamRoutineDocumentSheet';
 import { MadrasaWeeklyListEditor } from './MadrasaWeeklyListEditor';
+import { ScaledA4Preview } from './ScaledA4Preview';
 import { MadrasaWeeklyListConfig } from '../utils/madrasaWeeklyLogic';
 
 export type MadrasaWorkSection = 'weekly' | 'routine';
@@ -64,7 +65,7 @@ interface MadrasaWorkStudioProps {
 type EditorTab = 'header' | 'columns' | 'rows' | 'instructions' | 'signatures';
 
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
-const ZOOM_STEPS = [0.55, 0.68, 0.8, 0.95];
+const ZOOM_STEPS = [0.45, 0.55, 0.65, 0.78, 0.9, 1.0];
 
 function createMadrasaTermSample(): ExamRoutineData {
   return {
@@ -215,7 +216,8 @@ export const MadrasaWorkStudio: React.FC<MadrasaWorkStudioProps> = ({
   onDownloadExamRoutine,
 }) => {
   const [activeTab, setActiveTab] = useState<EditorTab>('rows');
-  const [zoomIndex, setZoomIndex] = useState(1);
+  const [zoomValue, setZoomValue] = useState<number | null>(null);
+  const [effectiveScale, setEffectiveScale] = useState<number>(0.65);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [newColLabel, setNewColLabel] = useState('');
   const [newInstruction, setNewInstruction] = useState('');
@@ -226,7 +228,17 @@ export const MadrasaWorkStudio: React.FC<MadrasaWorkStudioProps> = ({
   const secondarySigInputRef = useRef<HTMLInputElement | null>(null);
 
   const extraColumns = examRoutine.extraColumns || [];
-  const previewScale = ZOOM_STEPS[zoomIndex];
+
+  const handleZoomStep = (dir: -1 | 1) => {
+    const base = zoomValue ?? effectiveScale;
+    if (dir === -1) {
+      const lower = [...ZOOM_STEPS].reverse().find((s) => s < base - 0.02);
+      setZoomValue(lower ?? ZOOM_STEPS[0]);
+    } else {
+      const higher = ZOOM_STEPS.find((s) => s > base + 0.02);
+      setZoomValue(higher ?? ZOOM_STEPS[ZOOM_STEPS.length - 1]);
+    }
+  };
 
   const showToast = (type: 'success' | 'error', text: string) => {
     setFeedback({ type, text });
@@ -1441,24 +1453,34 @@ export const MadrasaWorkStudio: React.FC<MadrasaWorkStudioProps> = ({
               <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-1">
                 <button
                   type="button"
-                  onClick={() => setZoomIndex((i) => Math.max(0, i - 1))}
-                  disabled={zoomIndex === 0}
+                  onClick={() => handleZoomStep(-1)}
                   title="ছোট করুন"
-                  className="btn-anim p-1 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-35 cursor-pointer"
+                  className="btn-anim p-1 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
                 >
                   <ZoomOut className="w-3.5 h-3.5" />
                 </button>
-                <span className="px-2 text-[11.5px] font-bold text-slate-700 dark:text-slate-200 tabular-nums">
-                  {Math.round(previewScale * 100)}%
+                <span className="px-1.5 text-[11.5px] font-bold text-slate-700 dark:text-slate-200 tabular-nums min-w-[40px] text-center">
+                  {Math.round(effectiveScale * 100)}%
                 </span>
                 <button
                   type="button"
-                  onClick={() => setZoomIndex((i) => Math.min(ZOOM_STEPS.length - 1, i + 1))}
-                  disabled={zoomIndex === ZOOM_STEPS.length - 1}
+                  onClick={() => handleZoomStep(1)}
                   title="বড় করুন"
-                  className="btn-anim p-1 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-35 cursor-pointer"
+                  className="btn-anim p-1 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
                 >
                   <ZoomIn className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setZoomValue(null)}
+                  title="পুরো পাতা স্ক্রিনে ফিট করুন"
+                  className={`btn-anim px-2 py-0.5 rounded-lg text-[11px] font-bold cursor-pointer ${
+                    zoomValue === null
+                      ? 'bg-emerald-600 text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700'
+                  }`}
+                >
+                  ফিট
                 </button>
               </div>
             </div>
@@ -1490,18 +1512,12 @@ export const MadrasaWorkStudio: React.FC<MadrasaWorkStudioProps> = ({
           </div>
 
           {/* Crisp A4 Paper Preview */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-200/75 dark:bg-slate-950/75 p-3 sm:p-4 overflow-auto max-h-[calc(100vh-200px)] flex justify-center">
-            <div
-              className="origin-top shadow-2xl rounded-sm overflow-hidden bg-white transition-transform duration-200"
-              style={{
-                width: `${210 * 3.7795275591}px`,
-                transform: `scale(${previewScale})`,
-                marginBottom: `${(previewScale - 1) * 297 * 3.7795275591}px`,
-              }}
-            >
-              <ExamRoutineDocumentSheet data={examRoutine} />
-            </div>
-          </div>
+          <ScaledA4Preview
+            zoom={zoomValue}
+            onEffectiveScaleChange={setEffectiveScale}
+          >
+            <ExamRoutineDocumentSheet data={examRoutine} />
+          </ScaledA4Preview>
         </div>
       </div>
         </>
