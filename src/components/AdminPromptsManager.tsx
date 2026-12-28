@@ -201,15 +201,15 @@ export const AdminPromptsManager: React.FC<AdminPromptsManagerProps> = ({
       {/* Create / Edit Prompt Form */}
       <form
         onSubmit={handleSubmit}
-        className="bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+        className="cyber-glass-strong cyber-hairline-top rounded-2xl p-6 space-y-4"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#8cffd4]/14 pb-4">
           <div>
-            <h2 className="text-base font-bold text-[#0B162C] flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#1E3A8A]" />
+            <h2 className="text-base font-bold text-[#f2fbff] flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#8dff5e]" />
               {editingId ? 'প্রম্পট সম্পাদনা করুন' : 'নতুন Prompt আপলোড করুন'}
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-[#7d97a1] mt-0.5">
               প্রম্পটের বিষয় (Subject), শিরোনাম এবং সম্পূর্ণ প্রম্পট লিখলে ইউজার প্যানেলের Prompts অংশে দেখাবে।
             </p>
           </div>
@@ -218,7 +218,7 @@ export const AdminPromptsManager: React.FC<AdminPromptsManagerProps> = ({
             <button
               type="button"
               onClick={resetForm}
-              className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="cyber-ghost px-3 py-1.5 rounded-lg text-xs font-semibold"
             >
               নতুন প্রম্পট যোগ করুন
             </button>
@@ -228,7 +228,7 @@ export const AdminPromptsManager: React.FC<AdminPromptsManagerProps> = ({
         {errorMsg && (
           <div
             role="alert"
-            className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium"
+            className="p-3 rounded-lg bg-rose-500/12 border border-rose-400/35 text-rose-200 text-xs font-medium"
           >
             {errorMsg}
           </div>
@@ -237,9 +237,9 @@ export const AdminPromptsManager: React.FC<AdminPromptsManagerProps> = ({
         {successMsg && (
           <div
             role="status"
-            className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium flex items-center gap-2"
+            className="p-3 rounded-lg bg-[#2bf2b6]/12 border border-[#2bf2b6]/35 text-[#9ef8d8] text-xs font-medium flex items-center gap-2"
           >
-            <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[#8dff5e] shrink-0" />
             {successMsg}
           </div>
         )}
@@ -248,7 +248,7 @@ export const AdminPromptsManager: React.FC<AdminPromptsManagerProps> = ({
           <div className="space-y-2">
             <label
               htmlFor="admin-prompt-subject"
-              className="block text-xs font-semibold text-slate-700"
+              className="block text-xs font-semibold text-[#9cb6c0]"
             >
               প্রম্পটের বিষয় (Subject) *
             </label>
@@ -258,7 +258,7 @@ export const AdminPromptsManager: React.FC<AdminPromptsManagerProps> = ({
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
               placeholder="যেমন: ফটো এডিটিং, ভিজিটিং কার্ড, ফেসবুক পোস্ট..."
-              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#1E3A8A]"
+              className="w-full bg-[#020a0e]/85 border border-[#8cffd4]/20 rounded-lg px-3 py-2 text-xs text-[#f2fbff] placeholder:text-[#55707a] focus:outline-none focus:border-[#2bf2b6]"
             />
             <div className="flex flex-wrap gap-1.5">
               {SUGGESTED_PROMPT_SUBJECTS.map((s) => (
@@ -266,7 +266,7 @@ export const AdminPromptsManager: React.FC<AdminPromptsManagerProps> = ({
                   key={s}
                   type="button"
                   onClick={() => setSubject(s)}
-                  className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-medium text-slate-700"
+                  className="px-2 py-1 rounded bg-[#071820] hover:bg-[#2bf2b6]/15 border border-[#8cffd4]/18 text-[11px] font-medium text-[#9cb6c0] hover:text-[#8dff5e] transition-colors"
                 >
                   + {s}
                 </button>
@@ -277,7 +277,7 @@ export const AdminPromptsManager: React.FC<AdminPromptsManagerProps> = ({
           <div>
             <label
               htmlFor="admin-prompt-title"
-              className="block text-xs font-semibold text-slate-700 mb-2"
+              className="block text-xs font-semibold text-[#9cb6c0] mb-2"
             >
               প্রম্পটের শিরোনাম (Title) *
             </label>
@@ -287,7 +287,7 @@ export const AdminPromptsManager: React.FC<AdminPromptsManagerProps> = ({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="যেমন: প্রফেশনাল পাসপোর্ট ছবি ব্যাকগ্রাউন্ড পরিবর্তন"
-              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#1E3A8A]"
+              className="w-full bg-[#020a0e]/85 border border-[#8cffd4]/20 rounded-lg px-3 py-2 text-xs text-[#f2fbff] placeholder:text-[#55707a] focus:outline-none focus:border-[#2bf2b6]"
             />
           </div>
         </div>
@@ -295,7 +295,7 @@ export const AdminPromptsManager: React.FC<AdminPromptsManagerProps> = ({
         <div>
           <label
             htmlFor="admin-prompt-text"
-            className="block text-xs font-semibold text-slate-700 mb-1.5"
+            className="block text-xs font-semibold text-[#9cb6c0] mb-1.5"
           >
             সম্পূর্ণ প্রম্পট টেক্সট (Prompt Text) *
           </label>
@@ -305,15 +305,15 @@ export const AdminPromptsManager: React.FC<AdminPromptsManagerProps> = ({
             value={promptText}
             onChange={(e) => setPromptText(e.target.value)}
             placeholder="এখানে বিস্তারিত প্রম্পটটি লিখুন বা পেস্ট করুন..."
-            className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2.5 text-xs font-mono-num leading-relaxed focus:outline-none focus:border-[#1E3A8A]"
+            className="w-full bg-[#020a0e]/85 border border-[#8cffd4]/20 rounded-lg px-3 py-2.5 text-xs font-mono-num text-[#f2fbff] placeholder:text-[#55707a] leading-relaxed focus:outline-none focus:border-[#2bf2b6]"
           />
         </div>
 
         {/* Optional Preview Image & Publish Toggle */}
-        <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+        <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl bg-[#040d13]/85 border border-[#8cffd4]/16">
           <div className="flex items-center gap-3">
             {previewImageUrl && (
-              <div className="relative w-14 h-14 rounded-lg overflow-hidden border border-slate-300 bg-white shrink-0">
+              <div className="relative w-14 h-14 rounded-lg overflow-hidden border border-[#2bf2b6]/35 bg-[#020a0e] shrink-0">
                 <img
                   src={previewImageUrl}
                   alt="প্রম্পট নমুনা ছবি"
@@ -323,7 +323,7 @@ export const AdminPromptsManager: React.FC<AdminPromptsManagerProps> = ({
                   type="button"
                   onClick={() => setPreviewImageUrl('')}
                   aria-label="নমুনা ছবি সরান"
-                  className="absolute top-0.5 right-0.5 p-0.5 rounded bg-slate-900/75 text-white"
+                  className="absolute top-0.5 right-0.5 p-0.5 rounded bg-[#02060a]/85 text-[#f2fbff]"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -333,9 +333,9 @@ export const AdminPromptsManager: React.FC<AdminPromptsManagerProps> = ({
             <div>
               <label
                 htmlFor="admin-prompt-image-upload"
-                className="cursor-pointer px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
+                className="cyber-ghost cursor-pointer px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5"
               >
-                <Camera className="w-3.5 h-3.5 text-[#1E3A8A]" />
+                <Camera className="w-3.5 h-3.5 text-[#2bf2b6]" />
                 {previewImageUrl ? 'নমুনা ছবি পরিবর্তন' : 'নমুনা ছবি আপলোড (ঐচ্ছিক)'}
               </label>
               <input
@@ -349,12 +349,12 @@ export const AdminPromptsManager: React.FC<AdminPromptsManagerProps> = ({
           </div>
 
           <div className="flex items-center gap-4">
-            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#d3e6ec] cursor-pointer">
               <input
                 type="checkbox"
                 checked={isPublished}
                 onChange={(e) => setIsPublished(e.target.checked)}
-                className="w-4 h-4 rounded border-slate-300 text-[#1E3A8A]"
+                className="w-4 h-4 rounded border-[#8cffd4]/30 accent-[#2bf2b6]"
               />
               ইউজার প্যানেলে প্রকাশ করুন
             </label>
@@ -362,7 +362,7 @@ export const AdminPromptsManager: React.FC<AdminPromptsManagerProps> = ({
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 rounded-lg bg-[#1E3A8A] hover:bg-[#172D6B] disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5"
+              className="cyber-cta px-4 py-2 rounded-xl disabled:opacity-60 text-xs font-bold inline-flex items-center gap-1.5"
             >
               <Plus className="w-3.5 h-3.5" />
               {saving
@@ -376,18 +376,18 @@ export const AdminPromptsManager: React.FC<AdminPromptsManagerProps> = ({
       </form>
 
       {/* Uploaded Prompts List */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-4">
-          <div className="text-sm font-bold text-[#0B162C]">
+      <div className="cyber-glass-strong cyber-hairline-top rounded-2xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#8cffd4]/14 flex items-center justify-between gap-4">
+          <div className="text-sm font-bold text-[#f2fbff]">
             আপলোডকৃত Prompts ({prompts.length})
           </div>
           <button
             type="button"
             onClick={loadAllPrompts}
             disabled={loading}
-            className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5"
+            className="cyber-ghost px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-[#2bf2b6] ${loading ? 'animate-spin' : ''}`} />
             রিফ্রেশ
           </button>
         </div>
@@ -395,46 +395,46 @@ export const AdminPromptsManager: React.FC<AdminPromptsManagerProps> = ({
         {loading ? (
           <div className="p-6 space-y-3">
             {[1, 2].map((r) => (
-              <div key={r} className="h-14 bg-slate-100 rounded-lg animate-pulse" />
+              <div key={r} className="h-14 bg-[#8cffd4]/8 rounded-xl animate-pulse" />
             ))}
           </div>
         ) : prompts.length === 0 ? (
           <div className="p-10 text-center space-y-2">
-            <Sparkles className="w-7 h-7 text-slate-300 mx-auto" />
-            <div className="text-xs font-semibold text-slate-600">
+            <Sparkles className="w-7 h-7 text-[#2bf2b6]/40 mx-auto" />
+            <div className="text-xs font-semibold text-[#9cb6c0]">
               এখনো কোনো প্রম্পট আপলোড করা হয়নি। উপরের ফরম থেকে নতুন প্রম্পট যোগ করুন।
             </div>
           </div>
         ) : (
-          <div className="divide-y divide-slate-200">
+          <div className="divide-y divide-[#8cffd4]/10">
             {prompts.map((item) => (
               <div
                 key={item.id}
-                className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50"
+                className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#2bf2b6]/6 transition-colors"
               >
                 <div className="flex items-start gap-3 min-w-0">
                   {item.previewImageUrl && (
                     <img
                       src={item.previewImageUrl}
                       alt={item.title}
-                      className="w-12 h-12 rounded-lg object-cover border border-slate-200 shrink-0"
+                      className="w-12 h-12 rounded-lg object-cover border border-[#8cffd4]/20 shrink-0"
                     />
                   )}
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-[#1E3A8A] text-[10px] font-bold">
+                      <span className="px-2 py-0.5 rounded bg-[#34e7ff]/12 border border-[#34e7ff]/30 text-[#34e7ff] text-[10px] font-bold">
                         {item.subject}
                       </span>
                       <span
                         className={`text-[10px] font-bold ${
-                          item.isPublished ? 'text-emerald-700' : 'text-amber-700'
+                          item.isPublished ? 'text-[#8dff5e]' : 'text-amber-300'
                         }`}
                       >
                         {item.isPublished ? 'প্রকাশিত' : 'খসড়া (Hidden)'}
                       </span>
                     </div>
-                    <div className="text-xs font-bold text-[#0B162C] truncate">{item.title}</div>
-                    <p className="text-[11px] text-slate-500 line-clamp-2 font-mono-num">
+                    <div className="text-xs font-bold text-[#f2fbff] truncate">{item.title}</div>
+                    <p className="text-[11px] text-[#7d97a1] line-clamp-2 font-mono-num">
                       {item.promptText}
                     </p>
                   </div>
@@ -446,12 +446,12 @@ export const AdminPromptsManager: React.FC<AdminPromptsManagerProps> = ({
                     onClick={() => handleTogglePublish(item)}
                     aria-label={item.isPublished ? `${item.title} লুকান` : `${item.title} প্রকাশ করুন`}
                     title={item.isPublished ? 'খসড়া করুন' : 'প্রকাশ করুন'}
-                    className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"
+                    className="p-2 rounded-lg border border-[#8cffd4]/18 text-[#9cb6c0] hover:bg-[#2bf2b6]/10"
                   >
                     {item.isPublished ? (
-                      <Eye className="w-3.5 h-3.5 text-emerald-700" />
+                      <Eye className="w-3.5 h-3.5 text-[#8dff5e]" />
                     ) : (
-                      <EyeOff className="w-3.5 h-3.5 text-amber-600" />
+                      <EyeOff className="w-3.5 h-3.5 text-amber-300" />
                     )}
                   </button>
                   <button
@@ -459,7 +459,7 @@ export const AdminPromptsManager: React.FC<AdminPromptsManagerProps> = ({
                     onClick={() => handleStartEdit(item)}
                     aria-label={`${item.title} সম্পাদনা করুন`}
                     title="সম্পাদনা"
-                    className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:text-[#1E3A8A] hover:bg-slate-100"
+                    className="p-2 rounded-lg border border-[#8cffd4]/18 text-[#9cb6c0] hover:text-[#34e7ff] hover:bg-[#34e7ff]/10"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
@@ -468,7 +468,7 @@ export const AdminPromptsManager: React.FC<AdminPromptsManagerProps> = ({
                     onClick={() => handleDelete(item.id)}
                     aria-label={`${item.title} মুছে ফেলুন`}
                     title="মুছে ফেলুন"
-                    className="p-2 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                    className="p-2 rounded-lg border border-[#8cffd4]/18 text-[#7d97a1] hover:text-rose-400 hover:bg-rose-500/15"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

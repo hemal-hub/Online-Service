@@ -66,12 +66,12 @@ function canUseFirebaseForUser(uid: string): boolean {
 /* ---------- Theme Mode (Light / Dark) ---------- */
 
 export function loadThemeMode(): ThemeMode {
-  if (typeof window === 'undefined') return 'light';
+  if (typeof window === 'undefined') return 'dark';
   try {
     const raw = localStorage.getItem(LS_THEME_KEY);
-    return raw === 'dark' ? 'dark' : 'light';
+    return raw === 'light' ? 'light' : 'dark';
   } catch {
-    return 'light';
+    return 'dark';
   }
 }
 

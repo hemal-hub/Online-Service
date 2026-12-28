@@ -27,34 +27,37 @@ export const WebsiteBanner: React.FC<WebsiteBannerProps> = ({
   return (
     <section
       aria-label="Hemal Online Service Featured Banner"
-      className={
-        compactPreview
-          ? 'rounded-xl overflow-hidden border border-rose-950/60 bg-gradient-to-br from-[#070508] via-[#17060A] to-[#2B0910] text-white'
-          : 'px-6 lg:px-10 pt-6 pb-2'
-      }
+      className={compactPreview ? 'rounded-2xl overflow-hidden cyber-glass-strong cyber-hairline-top text-[#f2fbff]' : ''}
     >
       <div
         className={
           compactPreview
             ? ''
-            : 'relative overflow-hidden max-w-[1400px] mx-auto rounded-2xl border border-rose-900/40 bg-gradient-to-br from-[#070508] via-[#1a070d] to-[#310a14] text-white shadow-2xl shadow-rose-950/20'
+            : 'relative overflow-hidden rounded-2xl cyber-glass-strong cyber-hairline-top text-[#f2fbff]'
         }
       >
         <div
-          className={`grid grid-cols-1 lg:grid-cols-12 items-center ${
-            compactPreview ? 'gap-5 p-5' : 'gap-6 lg:gap-10 px-6 sm:px-10 py-6 lg:py-8'
+          className={`relative grid grid-cols-1 lg:grid-cols-12 items-center ${
+            compactPreview ? 'gap-5 p-5' : 'gap-6 lg:gap-8 px-6 sm:px-9 py-6 lg:py-8'
           }`}
+          style={{
+            background:
+              'radial-gradient(480px 260px at 14% 50%, rgba(43,242,182,0.09), transparent 70%), radial-gradient(360px 260px at 88% 50%, rgba(52,231,255,0.08), transparent 72%)',
+          }}
         >
           {/* Left Editorial Copy */}
-          <div className="lg:col-span-7 space-y-4">
+          <div className="lg:col-span-8 space-y-4">
             {banner.badgeText && (
-              <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-wider uppercase text-rose-300 border-l-2 border-rose-500 pl-3">
+              <div className="inline-flex items-center gap-2 font-mono text-[10px] sm:text-[11px] font-semibold tracking-[0.16em] uppercase text-[#8ff7c8] px-3 py-1 rounded-full border border-[#8cffd4]/25 bg-[#0a1e1e]/75">
+                <span className="cyber-dot-ping" aria-hidden="true">
+                  <i />
+                </span>
                 {banner.badgeText}
               </div>
             )}
 
             <h2
-              className={`font-extrabold tracking-tight leading-[1.18] text-white text-balance ${
+              className={`font-extrabold tracking-tight leading-[1.18] text-[#f4fcff] text-balance ${
                 compactPreview
                   ? 'text-xl sm:text-2xl'
                   : 'text-2xl sm:text-3xl lg:text-[38px]'
@@ -65,8 +68,8 @@ export const WebsiteBanner: React.FC<WebsiteBannerProps> = ({
 
             {banner.subtitle && (
               <p
-                className={`text-slate-200/90 leading-relaxed max-w-2xl ${
-                  compactPreview ? 'text-xs' : 'text-sm sm:text-[15px]'
+                className={`text-[#d4e8ed]/82 leading-relaxed max-w-2xl ${
+                  compactPreview ? 'text-xs' : 'text-sm sm:text-[15.5px]'
                 }`}
               >
                 {banner.subtitle}
@@ -78,7 +81,7 @@ export const WebsiteBanner: React.FC<WebsiteBannerProps> = ({
                 <button
                   type="button"
                   onClick={onPrimaryAction}
-                  className="btn-anim btn-anim-rose group px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap"
+                  className="cyber-cta group px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
                 >
                   {banner.ctaLabel}
                   <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
@@ -87,11 +90,11 @@ export const WebsiteBanner: React.FC<WebsiteBannerProps> = ({
             )}
           </div>
 
-          {/* Right Framed Visual (hugs portrait aspect ratio cleanly without side letterbox gaps) */}
-          <div className="lg:col-span-5 flex justify-center lg:justify-end">
+          {/* Right Framed Visual */}
+          <div className="lg:col-span-4 flex justify-center lg:justify-end">
             <div
-              className={`relative overflow-hidden rounded-xl border border-rose-500/40 bg-black shadow-2xl inline-flex items-center justify-center ${
-                compactPreview ? 'h-[280px]' : 'h-[370px] sm:h-[410px]'
+              className={`relative overflow-hidden rounded-xl border border-[#2bf2b6]/35 bg-[#02060a] shadow-[0_0_32px_-8px_rgba(43,242,182,0.35)] inline-flex items-center justify-center ${
+                compactPreview ? 'h-[260px]' : 'h-[310px] sm:h-[340px]'
               }`}
             >
               <img

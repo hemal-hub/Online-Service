@@ -191,15 +191,15 @@ export const AdminNoticeManager: React.FC<AdminNoticeManagerProps> = ({
       {/* Left Form: Publish / Edit Notice */}
       <form
         onSubmit={handleSubmit}
-        className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+        className="lg:col-span-5 cyber-glass-strong cyber-hairline-top rounded-2xl p-6 space-y-4"
       >
-        <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200">
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#8cffd4]/14">
           <div>
-            <h2 className="text-sm font-bold text-[#0B162C] flex items-center gap-2">
-              <Megaphone className="w-4 h-4 text-[#1E3A8A]" aria-hidden="true" />
+            <h2 className="text-sm font-bold text-[#f2fbff] flex items-center gap-2">
+              <Megaphone className="w-4 h-4 text-[#2bf2b6]" aria-hidden="true" />
               {editingId ? 'নোটিশ সম্পাদনা করুন' : 'নতুন নোটিশ আপলোড করুন'}
             </h2>
-            <p className="text-[11px] text-slate-500 mt-0.5">
+            <p className="text-[11px] text-[#7d97a1] mt-0.5">
               এখানে প্রকাশিত নোটিশ সকল ইউজারের প্যানেলে সাথে সাথে দেখাবে।
             </p>
           </div>
@@ -207,7 +207,7 @@ export const AdminNoticeManager: React.FC<AdminNoticeManagerProps> = ({
             <button
               type="button"
               onClick={resetForm}
-              className="text-xs font-semibold text-slate-500 hover:text-slate-800 flex items-center gap-1"
+              className="text-xs font-semibold text-[#9cb6c0] hover:text-[#f2fbff] flex items-center gap-1"
             >
               <X className="w-3.5 h-3.5" />
               বাতিল
@@ -218,14 +218,14 @@ export const AdminNoticeManager: React.FC<AdminNoticeManagerProps> = ({
         {errorMsg && (
           <div
             role="alert"
-            className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium"
+            className="p-3 rounded-lg bg-rose-500/12 border border-rose-400/35 text-rose-200 text-xs font-medium"
           >
             {errorMsg}
           </div>
         )}
 
         <div>
-          <label htmlFor="notice-title-input" className="block text-xs font-medium text-slate-700 mb-1">
+          <label htmlFor="notice-title-input" className="block text-xs font-medium text-[#9cb6c0] mb-1">
             নোটিশের শিরোনাম *
           </label>
           <input
@@ -234,7 +234,7 @@ export const AdminNoticeManager: React.FC<AdminNoticeManagerProps> = ({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="যেমন: সকল ইউজারের জন্য Date Maker যুক্ত হয়েছে"
-            className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#1E3A8A]"
+            className="w-full bg-[#020a0e]/85 border border-[#8cffd4]/20 rounded-lg px-3 py-2 text-xs text-[#f2fbff] placeholder:text-[#55707a] focus:outline-none focus:border-[#2bf2b6]"
           />
         </div>
 
@@ -242,7 +242,7 @@ export const AdminNoticeManager: React.FC<AdminNoticeManagerProps> = ({
           <div>
             <label
               htmlFor="notice-priority-select"
-              className="block text-xs font-medium text-slate-700 mb-1"
+              className="block text-xs font-medium text-[#9cb6c0] mb-1"
             >
               গুরুত্ব (Priority)
             </label>
@@ -250,19 +250,19 @@ export const AdminNoticeManager: React.FC<AdminNoticeManagerProps> = ({
               id="notice-priority-select"
               value={priority}
               onChange={(e) => setPriority(e.target.value as NoticePriority)}
-              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#1E3A8A]"
+              className="w-full bg-[#020a0e] border border-[#8cffd4]/20 rounded-lg px-3 py-2 text-xs text-[#f2fbff] focus:outline-none focus:border-[#2bf2b6]"
             >
               <option value="normal">সাধারণ নোটিশ</option>
               <option value="important">জরুরি নোটিশ</option>
             </select>
           </div>
           <div className="flex items-end pb-1.5">
-            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#d3e6ec] cursor-pointer">
               <input
                 type="checkbox"
                 checked={isPublished}
                 onChange={(e) => setIsPublished(e.target.checked)}
-                className="w-4 h-4 rounded border-slate-300 text-[#1E3A8A] focus:ring-[#1E3A8A]"
+                className="w-4 h-4 rounded border-[#8cffd4]/30 accent-[#2bf2b6]"
               />
               সকল ইউজারকে দেখান
             </label>
@@ -270,7 +270,7 @@ export const AdminNoticeManager: React.FC<AdminNoticeManagerProps> = ({
         </div>
 
         <div>
-          <label htmlFor="notice-body-input" className="block text-xs font-medium text-slate-700 mb-1">
+          <label htmlFor="notice-body-input" className="block text-xs font-medium text-[#9cb6c0] mb-1">
             নোটিশের বিস্তারিত বিবরণ *
           </label>
           <textarea
@@ -279,14 +279,14 @@ export const AdminNoticeManager: React.FC<AdminNoticeManagerProps> = ({
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder="নোটিশের মূল বার্তা বা নির্দেশনা এখানে লিখুন..."
-            className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#1E3A8A] leading-relaxed"
+            className="w-full bg-[#020a0e]/85 border border-[#8cffd4]/20 rounded-lg px-3 py-2 text-xs text-[#f2fbff] placeholder:text-[#55707a] focus:outline-none focus:border-[#2bf2b6] leading-relaxed"
           />
         </div>
 
         <div>
           <label
             htmlFor="notice-link-input"
-            className="block text-xs font-medium text-slate-700 mb-1"
+            className="block text-xs font-medium text-[#9cb6c0] mb-1"
           >
             সংযুক্ত লিংক (ঐচ্ছিক, https://...)
           </label>
@@ -296,7 +296,7 @@ export const AdminNoticeManager: React.FC<AdminNoticeManagerProps> = ({
             value={attachmentUrl}
             onChange={(e) => setAttachmentUrl(e.target.value)}
             placeholder="https://example.com/details"
-            className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#1E3A8A]"
+            className="w-full bg-[#020a0e]/85 border border-[#8cffd4]/20 rounded-lg px-3 py-2 text-xs text-[#f2fbff] placeholder:text-[#55707a] focus:outline-none focus:border-[#2bf2b6]"
           />
         </div>
 
@@ -304,9 +304,9 @@ export const AdminNoticeManager: React.FC<AdminNoticeManagerProps> = ({
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor="notice-image-upload"
-              className="cursor-pointer px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
+              className="cyber-ghost cursor-pointer px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5"
             >
-              <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+              <Camera className="w-3.5 h-3.5 text-[#2bf2b6]" aria-hidden="true" />
               নোটিশের ছবি সংযুক্ত করুন (ঐচ্ছিক)
             </label>
             <input
@@ -320,14 +320,14 @@ export const AdminNoticeManager: React.FC<AdminNoticeManagerProps> = ({
               <button
                 type="button"
                 onClick={() => setImageUrl('')}
-                className="text-xs font-semibold text-rose-600 hover:underline"
+                className="text-xs font-semibold text-rose-400 hover:underline"
               >
                 ছবি সরান
               </button>
             )}
           </div>
           {imageUrl && (
-            <div className="rounded-lg overflow-hidden border border-slate-200 bg-slate-50">
+            <div className="rounded-lg overflow-hidden border border-[#8cffd4]/18 bg-[#020a0e]">
               <img
                 src={imageUrl}
                 alt="নোটিশ প্রিভিউ"
@@ -341,7 +341,7 @@ export const AdminNoticeManager: React.FC<AdminNoticeManagerProps> = ({
         <button
           type="submit"
           disabled={saving}
-          className="w-full py-2.5 px-4 rounded-lg bg-[#1E3A8A] hover:bg-[#172D6B] disabled:opacity-60 text-white text-xs font-bold flex items-center justify-center gap-1.5"
+          className="cyber-cta w-full py-2.5 px-4 rounded-xl disabled:opacity-60 text-xs font-bold flex items-center justify-center gap-1.5"
         >
           {editingId ? <CheckCircle2 className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
           {saving
@@ -353,13 +353,13 @@ export const AdminNoticeManager: React.FC<AdminNoticeManagerProps> = ({
       </form>
 
       {/* Right Column: Notices List */}
-      <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+      <div className="lg:col-span-7 cyber-glass-strong cyber-hairline-top rounded-2xl p-6 space-y-4">
+        <div className="flex items-center justify-between border-b border-[#8cffd4]/14 pb-3">
           <div>
-            <h2 className="text-sm font-bold text-[#0B162C]">
+            <h2 className="text-sm font-bold text-[#f2fbff]">
               সকল নোটিশ ({notices.length})
             </h2>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-[#7d97a1]">
               সর্বশেষ প্রকাশিত নোটিশটি ইউজারদের টপ বারে স্বয়ংক্রিয়ভাবে দেখাবে।
             </p>
           </div>
@@ -368,16 +368,16 @@ export const AdminNoticeManager: React.FC<AdminNoticeManagerProps> = ({
         {loading ? (
           <div className="space-y-3 py-4">
             {[1, 2].map((i) => (
-              <div key={i} className="h-24 rounded-lg bg-slate-100 animate-pulse" />
+              <div key={i} className="h-24 rounded-xl bg-[#8cffd4]/8 animate-pulse" />
             ))}
           </div>
         ) : notices.length === 0 ? (
           <div className="py-12 text-center space-y-2">
-            <Megaphone className="w-8 h-8 text-slate-300 mx-auto" />
-            <div className="text-xs font-semibold text-slate-600">
+            <Megaphone className="w-8 h-8 text-[#2bf2b6]/40 mx-auto" />
+            <div className="text-xs font-semibold text-[#d3e6ec]">
               এখনো কোনো নোটিশ প্রকাশ করা হয়নি
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-[#7d97a1]">
               বাম পাশের ফর্ম থেকে একটি নোটিশ লিখলে সকল ইউজারের প্যানেলে তাৎক্ষণিক পৌঁছে যাবে।
             </p>
           </div>
@@ -391,32 +391,32 @@ export const AdminNoticeManager: React.FC<AdminNoticeManagerProps> = ({
               return (
                 <article
                   key={item.id}
-                  className="border border-slate-200 rounded-xl p-4 space-y-2.5 bg-slate-50/50"
+                  className="border border-[#8cffd4]/16 rounded-xl p-4 space-y-2.5 bg-[#040d13]/85"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
                             item.priority === 'important'
-                              ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                              : 'bg-blue-50 text-[#1E3A8A] border border-blue-200'
+                              ? 'bg-amber-400/15 text-amber-300 border-amber-400/35'
+                              : 'bg-[#34e7ff]/12 text-[#34e7ff] border-[#34e7ff]/30'
                           }`}
                         >
                           {item.priority === 'important' ? 'জরুরি' : 'সাধারণ'}
                         </span>
                         <span
                           className={`text-[10px] font-semibold ${
-                            item.isPublished ? 'text-emerald-700' : 'text-slate-500'
+                            item.isPublished ? 'text-[#8dff5e]' : 'text-[#7d97a1]'
                           }`}
                         >
                           {item.isPublished ? '· প্রকাশিত' : '· খসড়া (লুকানো)'}
                         </span>
-                        <span className="text-[11px] text-slate-400">
+                        <span className="text-[11px] text-[#7d97a1] font-mono-num">
                           {formatDateBn(item.createdAt)}
                         </span>
                       </div>
-                      <h3 className="text-xs sm:text-sm font-bold text-[#0B162C]">
+                      <h3 className="text-xs sm:text-sm font-bold text-[#f2fbff]">
                         {item.title}
                       </h3>
                     </div>
@@ -427,10 +427,10 @@ export const AdminNoticeManager: React.FC<AdminNoticeManagerProps> = ({
                         onClick={() => handleTogglePublish(item)}
                         title={item.isPublished ? 'ইউজার থেকে লুকান' : 'প্রকাশ করুন'}
                         aria-label={item.isPublished ? `${item.title} লুকান` : `${item.title} প্রকাশ করুন`}
-                        className="p-1.5 rounded-md text-slate-500 hover:text-[#1E3A8A] hover:bg-white border border-transparent hover:border-slate-200"
+                        className="p-1.5 rounded-md text-[#9cb6c0] hover:text-[#2bf2b6] hover:bg-[#2bf2b6]/10"
                       >
                         {item.isPublished ? (
-                          <Eye className="w-3.5 h-3.5 text-emerald-700" />
+                          <Eye className="w-3.5 h-3.5 text-[#8dff5e]" />
                         ) : (
                           <EyeOff className="w-3.5 h-3.5" />
                         )}
@@ -440,7 +440,7 @@ export const AdminNoticeManager: React.FC<AdminNoticeManagerProps> = ({
                         onClick={() => startEdit(item)}
                         title="সম্পাদনা করুন"
                         aria-label={`${item.title} সম্পাদনা করুন`}
-                        className="p-1.5 rounded-md text-slate-500 hover:text-[#1E3A8A] hover:bg-white border border-transparent hover:border-slate-200"
+                        className="p-1.5 rounded-md text-[#9cb6c0] hover:text-[#34e7ff] hover:bg-[#34e7ff]/10"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
@@ -449,14 +449,14 @@ export const AdminNoticeManager: React.FC<AdminNoticeManagerProps> = ({
                         onClick={() => handleDelete(item.id)}
                         title="মুছে ফেলুন"
                         aria-label={`${item.title} মুছে ফেলুন`}
-                        className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                        className="p-1.5 rounded-md text-[#7d97a1] hover:text-rose-400 hover:bg-rose-500/15"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
 
-                  <p className="text-xs text-slate-600 whitespace-pre-wrap leading-relaxed">
+                  <p className="text-xs text-[#9cb6c0] whitespace-pre-wrap leading-relaxed">
                     {item.body}
                   </p>
 
@@ -465,7 +465,7 @@ export const AdminNoticeManager: React.FC<AdminNoticeManagerProps> = ({
                       src={item.imageUrl}
                       alt={item.title}
                       referrerPolicy="no-referrer"
-                      className="max-h-40 rounded-lg border border-slate-200 object-contain bg-white"
+                      className="max-h-40 rounded-lg border border-[#8cffd4]/18 object-contain bg-[#020a0e]"
                     />
                   )}
 
@@ -474,7 +474,7 @@ export const AdminNoticeManager: React.FC<AdminNoticeManagerProps> = ({
                       href={safeLink}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1E3A8A] hover:underline"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#34e7ff] hover:underline"
                     >
                       {safeLink}
                       <ExternalLink className="w-3 h-3" aria-hidden="true" />

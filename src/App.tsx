@@ -1281,7 +1281,7 @@ export default function App() {
         />
       ) : (
         /* Authenticated Tenant User Studio Workspace with Collapsible Sidebar */
-        <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-[#0F172A] dark:text-slate-100 transition-colors duration-200">
+        <div className="min-h-screen bg-[#eef5f4] dark:bg-[#02060a] text-[#06181a] dark:text-[#f2fbff] transition-colors duration-200">
           <div className="no-print min-h-screen flex">
             <WorkspaceSidebar
               brandName={shop.name || currentUser.shopName}
@@ -1299,18 +1299,18 @@ export default function App() {
 
             <div className="flex-1 min-w-0 flex flex-col">
               {adminInspectingMode && (
-                <div className="bg-[#0B162C] text-white px-4 sm:px-6 py-2 flex items-center justify-between gap-4 text-xs">
+                <div className="bg-[#051418] border-b border-[#8cffd4]/20 text-[#f2fbff] px-4 sm:px-6 py-2 flex items-center justify-between gap-4 text-xs">
                   <div className="flex items-center gap-2">
-                    <ShieldCheck className="w-3.5 h-3.5 text-[#E8C87A]" />
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#8dff5e]" />
                     <span>
                       অ্যাডমিন প্রিভিউ মোড:{' '}
-                      <strong className="text-[#E8C87A]">{currentUser.shopName}</strong>
+                      <strong className="text-[#8dff5e]">{currentUser.shopName}</strong>
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={handleSignOut}
-                    className="text-xs font-semibold text-slate-200 hover:text-white flex items-center gap-1"
+                    className="text-xs font-semibold text-[#8ff7c8] hover:text-white flex items-center gap-1 cursor-pointer"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
                     অ্যাডমিন প্যানেলে ফিরুন

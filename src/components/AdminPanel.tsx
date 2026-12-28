@@ -38,6 +38,7 @@ import {
   AdminStaffManager,
   AdminSystemSettingsView,
 } from './AdminStaffAndSettings';
+import { HemalHexLogo } from './HemalHexLogo';
 import {
   Activity,
   ArrowLeft,
@@ -73,9 +74,9 @@ interface AdminPanelProps {
 }
 
 const STATUS_META: Record<UserAccountStatus, { label: string; textClass: string }> = {
-  active: { label: 'সক্রিয় (Active)', textClass: 'text-emerald-700' },
-  suspended: { label: 'স্থগিত (Suspended)', textClass: 'text-rose-700' },
-  pending: { label: 'অপেক্ষমাণ (Pending)', textClass: 'text-amber-700' },
+  active: { label: 'সক্রিয় (Active)', textClass: 'text-[#8dff5e]' },
+  suspended: { label: 'স্থগিত (Suspended)', textClass: 'text-rose-400' },
+  pending: { label: 'অপেক্ষমাণ (Pending)', textClass: 'text-amber-300' },
 };
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
@@ -478,10 +479,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   /* ---------- Loading Auth State ---------- */
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[#0B162C] text-white flex items-center justify-center p-6">
-        <div className="text-center space-y-2">
-          <div className="text-lg font-bold tracking-tight">Hemal Online Service</div>
-          <div className="text-xs text-slate-400">অ্যাডমিন সেশন যাচাই হচ্ছে...</div>
+      <div className="min-h-screen bg-[#02060a] text-[#f2fbff] flex items-center justify-center p-6 relative overflow-hidden">
+        <div className="cyber-grid-bg fixed inset-0 pointer-events-none opacity-60" aria-hidden="true" />
+        <div className="cyber-scanlines fixed inset-0 pointer-events-none opacity-40" aria-hidden="true" />
+        <div className="relative text-center space-y-3 cyber-glass-strong cyber-hairline-top rounded-2xl px-8 py-7">
+          <div className="flex justify-center">
+            <HemalHexLogo className="w-[42px] h-[42px]" idSuffix="admin-load" />
+          </div>
+          <div className="text-lg font-extrabold tracking-wide font-display cyber-grad-text">
+            HEMAL
+          </div>
+          <div className="text-xs font-mono text-[#7d97a1] tracking-[0.14em] uppercase">
+            অ্যাডমিন সেশন যাচাই হচ্ছে...
+          </div>
         </div>
       </div>
     );
@@ -490,32 +500,40 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   /* ---------- Admin Login Gate (/admin) ---------- */
   if (!isAdmin) {
     return (
-      <div className="no-print min-h-screen bg-[#F8FAFC] flex flex-col">
-        <header className="h-16 bg-white border-b border-slate-200 px-6 lg:px-10 flex items-center justify-between gap-8">
-          <span className="text-lg font-extrabold tracking-tight text-[#0B162C] whitespace-nowrap">
-            Hemal Online Service
-          </span>
+      <div className="no-print min-h-screen bg-[#02060a] text-[#f2fbff] flex flex-col relative overflow-hidden">
+        <div className="cyber-grid-bg fixed inset-0 pointer-events-none opacity-60" aria-hidden="true" />
+        <div className="cyber-scanlines fixed inset-0 pointer-events-none opacity-35" aria-hidden="true" />
+
+        <header className="relative z-10 h-16 bg-[#040d13]/88 backdrop-blur-xl border-b border-[#8cffd4]/14 px-6 lg:px-10 flex items-center justify-between gap-8">
+          <div className="flex items-center gap-2.5 whitespace-nowrap">
+            <HemalHexLogo className="w-8 h-8" idSuffix="admin-gate" />
+            <span className="text-base font-extrabold tracking-[0.18em] text-[#f2fbff] font-display">
+              HEMAL
+            </span>
+          </div>
           <button
             type="button"
             onClick={onNavigateHome}
-            className="text-xs font-semibold text-slate-600 hover:text-[#0B162C] flex items-center gap-1.5 whitespace-nowrap"
+            className="cyber-ghost px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5 text-[#2bf2b6]" />
             মূল ওয়েবসাইটে ফিরুন
           </button>
         </header>
 
-        <main className="flex-1 flex items-center justify-center p-6">
-          <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-7 space-y-6">
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[#1E3A8A]">
-                <ShieldCheck className="w-4 h-4" />
-                <span>অ্যাডমিন কন্ট্রোল প্যানেল · /admin</span>
+        <main className="relative z-10 flex-1 flex items-center justify-center p-6">
+          <div className="w-full max-w-md cyber-glass-strong cyber-hairline-top rounded-2xl p-7 space-y-6">
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-[#8dff5e]">
+                <span className="w-2 h-2 rounded-full bg-[#8dff5e] cyber-dot-ping" aria-hidden="true" />
+                <ShieldCheck className="w-4 h-4 text-[#2bf2b6]" />
+                <span>Admin Control · /admin</span>
               </div>
-              <h1 className="text-2xl font-extrabold text-[#0B162C] tracking-tight">
-                Hemal Online Service Admin
+              <h1 className="text-2xl font-extrabold font-display tracking-tight">
+                <span className="text-[#f2fbff]">Hemal Online </span>
+                <span className="cyber-grad-text">Admin</span>
               </h1>
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <p className="text-xs text-[#9cb6c0] leading-relaxed">
                 সকল নিবন্ধিত ইউজার ও তাদের তথ্য নিয়ন্ত্রণ করতে অ্যাডমিন অ্যাকাউন্ট দিয়ে লগইন করুন।
               </p>
             </div>
@@ -523,22 +541,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {authError && (
               <div
                 role="alert"
-                className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium"
+                className="p-3 rounded-lg bg-rose-500/12 border border-rose-400/35 text-rose-200 text-xs font-medium"
               >
                 {authError}
               </div>
             )}
 
             {fbUser && !isAdmin && (
-              <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-2">
+              <div className="p-3 rounded-lg bg-amber-400/12 border border-amber-400/35 text-amber-200 text-xs space-y-2">
                 <div>
                   বর্তমানে সাইন-ইন করা অ্যাকাউন্ট:{' '}
-                  <span className="font-mono-num font-semibold">{fbUser.email}</span>
+                  <span className="font-mono-num font-semibold text-amber-100">{fbUser.email}</span>
                 </div>
                 <button
                   type="button"
                   onClick={handleAdminSignOut}
-                  className="text-xs font-semibold underline text-amber-950"
+                  className="text-xs font-semibold underline text-[#8dff5e]"
                 >
                   এই অ্যাকাউন্ট থেকে সাইন আউট করুন
                 </button>
@@ -549,23 +567,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               type="button"
               disabled={authBusy}
               onClick={handleGoogleAdminSignIn}
-              className="w-full py-2.5 px-4 rounded-lg bg-[#0B162C] hover:bg-[#162849] disabled:opacity-60 text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2"
+              className="cyber-cta w-full py-2.5 px-4 rounded-xl disabled:opacity-60 text-sm font-bold flex items-center justify-center gap-2"
             >
-              <ShieldCheck className="w-4 h-4 text-[#E8C87A]" />
+              <ShieldCheck className="w-4 h-4" />
               {authBusy ? 'যাচাই হচ্ছে...' : 'Google দিয়ে অ্যাডমিন লগইন করুন'}
             </button>
 
             <div className="relative flex items-center">
-              <div className="flex-1 border-t border-slate-200" />
-              <span className="px-3 text-[11px] text-slate-400">অথবা ইমেইল ও পাসওয়ার্ড</span>
-              <div className="flex-1 border-t border-slate-200" />
+              <div className="flex-1 border-t border-[#8cffd4]/14" />
+              <span className="px-3 text-[11px] font-mono text-[#7d97a1]">অথবা ইমেইল ও পাসওয়ার্ড</span>
+              <div className="flex-1 border-t border-[#8cffd4]/14" />
             </div>
 
-            <form onSubmit={handleEmailAdminSignIn} className="space-y-3">
+            <form onSubmit={handleEmailAdminSignIn} className="space-y-3.5">
               <div>
                 <label
                   htmlFor="admin-email-input"
-                  className="block text-xs font-medium text-slate-700 mb-1"
+                  className="block text-xs font-medium text-[#9cb6c0] mb-1"
                 >
                   অ্যাডমিন ইমেইল
                 </label>
@@ -575,13 +593,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   value={adminEmail}
                   onChange={(e) => setAdminEmail(e.target.value)}
                   placeholder={ADMIN_OWNER_EMAIL}
-                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#1E3A8A]"
+                  className="w-full bg-[#020a0e]/85 border border-[#8cffd4]/20 rounded-lg px-3 py-2 text-sm text-[#f2fbff] placeholder:text-[#55707a] focus:outline-none focus:border-[#2bf2b6]"
                 />
               </div>
               <div>
                 <label
                   htmlFor="admin-pass-input"
-                  className="block text-xs font-medium text-slate-700 mb-1"
+                  className="block text-xs font-medium text-[#9cb6c0] mb-1"
                 >
                   পাসওয়ার্ড
                 </label>
@@ -591,13 +609,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   value={adminPassword}
                   onChange={(e) => setAdminPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#1E3A8A]"
+                  className="w-full bg-[#020a0e]/85 border border-[#8cffd4]/20 rounded-lg px-3 py-2 text-sm text-[#f2fbff] placeholder:text-[#55707a] focus:outline-none focus:border-[#2bf2b6]"
                 />
               </div>
               <button
                 type="submit"
                 disabled={authBusy}
-                className="w-full py-2.5 px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition-colors"
+                className="cyber-ghost w-full py-2.5 px-4 rounded-xl text-xs font-semibold"
               >
                 ইমেইল দিয়ে প্রবেশ করুন
               </button>
@@ -611,24 +629,41 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   /* ---------- Authenticated Admin Control Center (/admin) ---------- */
   return (
     <>
-    <div className="no-print min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col lg:flex-row">
+    <div className="no-print min-h-screen bg-[#02060a] text-[#f2fbff] flex flex-col lg:flex-row relative">
+      {/* Ambient subtle obsidian cyber grid backdrop */}
+      <div
+        className="cyber-grid-bg fixed inset-0 pointer-events-none opacity-45 z-0"
+        aria-hidden="true"
+      />
+      <div
+        className="fixed inset-0 pointer-events-none z-0"
+        style={{
+          background:
+            'radial-gradient(640px 420px at 8% 0%, rgba(43,242,182,0.09), transparent 70%), radial-gradient(680px 460px at 96% 10%, rgba(52,231,255,0.07), transparent 72%)',
+        }}
+        aria-hidden="true"
+      />
+
       {/* Left Fixed Admin Sidebar */}
-      <aside className="w-full lg:w-[252px] shrink-0 lg:h-screen lg:sticky lg:top-0 bg-[#0B162C] text-white flex flex-col justify-between">
+      <aside className="relative z-10 w-full lg:w-[260px] shrink-0 lg:h-screen lg:sticky lg:top-0 bg-[#040d13]/92 backdrop-blur-xl border-b lg:border-b-0 lg:border-r border-[#8cffd4]/14 text-[#f2fbff] flex flex-col justify-between">
         <div className="min-h-0 flex-1 flex flex-col">
-          <div className="px-5 py-4 border-b border-white/10 space-y-3">
-            <div>
-              <div className="text-base font-extrabold tracking-tight text-white">
-                Hemal Online Service
-              </div>
-              <div className="text-[11px] text-[#E8C87A] mt-0.5 font-medium">
-                Super Admin Console · /admin
+          <div className="px-4 py-3 border-b border-[#8cffd4]/12 space-y-2.5">
+            <div className="flex items-center gap-2.5">
+              <HemalHexLogo className="w-[32px] h-[32px] shrink-0" idSuffix="admin-sb" />
+              <div className="min-w-0">
+                <div className="text-sm font-extrabold tracking-[0.14em] text-[#f2fbff] font-display leading-none">
+                  HEMAL
+                </div>
+                <div className="text-[10px] font-mono text-[#8dff5e] mt-0.5 tracking-[0.1em] uppercase truncate">
+                  Admin Console · /admin
+                </div>
               </div>
             </div>
 
             <button
               type="button"
               onClick={() => setAdminSection('profile')}
-              className="w-full p-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center gap-2.5 text-left transition-colors"
+              className="w-full p-2 rounded-xl bg-[#071820]/90 hover:bg-[#0b232e]/90 border border-[#8cffd4]/18 hover:border-[#2bf2b6]/40 flex items-center gap-2.5 text-left transition-all"
               title="অ্যাডমিনের নাম ও ছবি পরিবর্তন করুন"
             >
               {adminProfile.photoUrl ? (
@@ -636,26 +671,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   src={adminProfile.photoUrl}
                   alt={adminProfile.displayName}
                   referrerPolicy="no-referrer"
-                  className="w-9 h-9 rounded-full object-cover object-top border border-[#E8C87A]/50 shrink-0 bg-slate-800"
+                  className="w-8 h-8 rounded-full object-cover object-top border border-[#2bf2b6]/55 shrink-0 bg-[#020a0e]"
                 />
               ) : (
-                <div className="w-9 h-9 rounded-full bg-[#1E3A8A] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#c4ff64] to-[#2bf2b6] text-[#03150c] text-xs font-extrabold flex items-center justify-center shrink-0">
                   {(adminProfile.displayName || 'A').slice(0, 2).toUpperCase()}
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold text-white truncate">
+                <div className="text-xs font-bold text-[#f2fbff] truncate">
                   {adminProfile.displayName}
                 </div>
-                <div className="text-[10px] text-slate-300 truncate">
+                <div className="text-[10px] text-[#7d97a1] truncate">
                   {adminProfile.designation}
                 </div>
               </div>
             </button>
           </div>
 
-          <nav aria-label="অ্যাডমিন মেনু" className="p-3 space-y-1 flex-1 overflow-y-auto no-scrollbar">
-            <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <nav aria-label="অ্যাডমিন মেনু" className="px-3 py-2.5 space-y-0.5 flex-1 overflow-y-auto no-scrollbar">
+            <div className="px-3 py-1 text-[9.5px] font-mono font-bold uppercase tracking-[0.14em] text-[#55707a]">
               ইউজার ম্যানেজমেন্ট
             </div>
             {(
@@ -675,32 +710,34 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     setAdminSection('users');
                     setStatusFilter(item.id);
                   }}
-                  className={`w-full px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors ${
+                  className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all ${
                     active
-                      ? 'bg-[#1E3A8A] text-white'
-                      : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                      ? 'cyber-cta font-bold shadow-[0_6px_18px_-6px_rgba(43,242,182,0.5)]'
+                      : 'text-[#9cb6c0] hover:bg-[#8cffd4]/8 hover:text-[#f2fbff]'
                   }`}
                 >
                   <span className="flex items-center gap-2">
                     <Users className="w-3.5 h-3.5" />
                     {item.label}
                   </span>
-                  <span className="font-mono-num text-[11px] opacity-80">{item.count}</span>
+                  <span className={`font-mono-num text-[11px] ${active ? 'text-[#03150c]/85 font-bold' : 'text-[#7d97a1]'}`}>
+                    {item.count}
+                  </span>
                 </button>
               );
             })}
 
-            <div className="pt-4 pb-1 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="pt-2.5 pb-0.5 px-3 text-[9.5px] font-mono font-bold uppercase tracking-[0.14em] text-[#55707a]">
               সাপোর্ট ও কনটেন্ট
             </div>
 
             <button
               type="button"
               onClick={() => setAdminSection('chat')}
-              className={`w-full px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors ${
+              className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all ${
                 adminSection === 'chat'
-                  ? 'bg-[#1E3A8A] text-white'
-                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                  ? 'cyber-cta font-bold shadow-[0_6px_18px_-6px_rgba(43,242,182,0.5)]'
+                  : 'text-[#9cb6c0] hover:bg-[#8cffd4]/8 hover:text-[#f2fbff]'
               }`}
             >
               <span className="flex items-center gap-2">
@@ -708,7 +745,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 Chat With Admin
               </span>
               {unreadChatTotal > 0 && (
-                <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold font-mono-num">
+                <span className="px-1.5 py-0.5 rounded bg-rose-500 text-white text-[10px] font-bold font-mono-num">
                   {unreadChatTotal}
                 </span>
               )}
@@ -717,10 +754,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <button
               type="button"
               onClick={() => setAdminSection('notices')}
-              className={`w-full px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors ${
+              className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all ${
                 adminSection === 'notices'
-                  ? 'bg-[#1E3A8A] text-white'
-                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                  ? 'cyber-cta font-bold shadow-[0_6px_18px_-6px_rgba(43,242,182,0.5)]'
+                  : 'text-[#9cb6c0] hover:bg-[#8cffd4]/8 hover:text-[#f2fbff]'
               }`}
             >
               <span className="flex items-center gap-2">
@@ -732,10 +769,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <button
               type="button"
               onClick={() => setAdminSection('prompts')}
-              className={`w-full px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors ${
+              className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all ${
                 adminSection === 'prompts'
-                  ? 'bg-[#1E3A8A] text-white'
-                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                  ? 'cyber-cta font-bold shadow-[0_6px_18px_-6px_rgba(43,242,182,0.5)]'
+                  : 'text-[#9cb6c0] hover:bg-[#8cffd4]/8 hover:text-[#f2fbff]'
               }`}
             >
               <span className="flex items-center gap-2">
@@ -747,10 +784,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <button
               type="button"
               onClick={() => setAdminSection('banner')}
-              className={`w-full px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors ${
+              className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all ${
                 adminSection === 'banner'
-                  ? 'bg-[#1E3A8A] text-white'
-                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                  ? 'cyber-cta font-bold shadow-[0_6px_18px_-6px_rgba(43,242,182,0.5)]'
+                  : 'text-[#9cb6c0] hover:bg-[#8cffd4]/8 hover:text-[#f2fbff]'
               }`}
             >
               <span className="flex items-center gap-2">
@@ -762,10 +799,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <button
               type="button"
               onClick={() => setAdminSection('profile')}
-              className={`w-full px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors ${
+              className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all ${
                 adminSection === 'profile'
-                  ? 'bg-[#1E3A8A] text-white'
-                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                  ? 'cyber-cta font-bold shadow-[0_6px_18px_-6px_rgba(43,242,182,0.5)]'
+                  : 'text-[#9cb6c0] hover:bg-[#8cffd4]/8 hover:text-[#f2fbff]'
               }`}
             >
               <span className="flex items-center gap-2">
@@ -774,17 +811,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </span>
             </button>
 
-            <div className="pt-4 pb-1 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="pt-2.5 pb-0.5 px-3 text-[9.5px] font-mono font-bold uppercase tracking-[0.14em] text-[#55707a]">
               অ্যাডমিন প্রিন্ট টুল
             </div>
 
             <button
               type="button"
               onClick={() => setAdminSection('date-maker')}
-              className={`w-full px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors ${
+              className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all ${
                 adminSection === 'date-maker'
-                  ? 'bg-[#1E3A8A] text-white'
-                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                  ? 'cyber-cta font-bold shadow-[0_6px_18px_-6px_rgba(43,242,182,0.5)]'
+                  : 'text-[#9cb6c0] hover:bg-[#8cffd4]/8 hover:text-[#f2fbff]'
               }`}
             >
               <span className="flex items-center gap-2">
@@ -793,17 +830,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </span>
             </button>
 
-            <div className="pt-4 pb-1 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="pt-2.5 pb-0.5 px-3 text-[9.5px] font-mono font-bold uppercase tracking-[0.14em] text-[#55707a]">
               স্টাফ ও সিস্টেম কন্ট্রোল
             </div>
 
             <button
               type="button"
               onClick={() => setAdminSection('staff')}
-              className={`w-full px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors ${
+              className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all ${
                 adminSection === 'staff'
-                  ? 'bg-[#1E3A8A] text-white'
-                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                  ? 'cyber-cta font-bold shadow-[0_6px_18px_-6px_rgba(43,242,182,0.5)]'
+                  : 'text-[#9cb6c0] hover:bg-[#8cffd4]/8 hover:text-[#f2fbff]'
               }`}
             >
               <span className="flex items-center gap-2">
@@ -815,10 +852,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <button
               type="button"
               onClick={() => setAdminSection('logs')}
-              className={`w-full px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors ${
+              className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all ${
                 adminSection === 'logs'
-                  ? 'bg-[#1E3A8A] text-white'
-                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                  ? 'cyber-cta font-bold shadow-[0_6px_18px_-6px_rgba(43,242,182,0.5)]'
+                  : 'text-[#9cb6c0] hover:bg-[#8cffd4]/8 hover:text-[#f2fbff]'
               }`}
             >
               <span className="flex items-center gap-2">
@@ -830,10 +867,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <button
               type="button"
               onClick={() => setAdminSection('settings')}
-              className={`w-full px-3.5 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors ${
+              className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all ${
                 adminSection === 'settings'
-                  ? 'bg-[#1E3A8A] text-white'
-                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                  ? 'cyber-cta font-bold shadow-[0_6px_18px_-6px_rgba(43,242,182,0.5)]'
+                  : 'text-[#9cb6c0] hover:bg-[#8cffd4]/8 hover:text-[#f2fbff]'
               }`}
             >
               <span className="flex items-center gap-2">
@@ -844,20 +881,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </nav>
         </div>
 
-        <div className="p-4 border-t border-white/10 space-y-2">
-          <div className="text-[11px] text-slate-400 truncate px-1">{fbUser?.email}</div>
+        <div className="p-3 border-t border-[#8cffd4]/12 space-y-1.5">
+          <div className="text-[10.5px] font-mono text-[#7d97a1] truncate px-1">{fbUser?.email}</div>
           <button
             type="button"
             onClick={onNavigateHome}
-            className="w-full px-3 py-2 rounded-lg border border-white/15 hover:bg-white/5 text-xs font-medium text-slate-200 flex items-center justify-center gap-1.5 transition-colors"
+            className="cyber-ghost w-full px-3 py-1.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5 text-[#2bf2b6]" />
             মূল ওয়েবসাইট (/)
           </button>
           <button
             type="button"
             onClick={handleAdminSignOut}
-            className="w-full px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition-colors"
+            className="w-full px-3 py-2 rounded-xl bg-rose-500/12 hover:bg-rose-500/20 border border-rose-400/25 text-xs font-semibold text-rose-200 flex items-center justify-center gap-1.5 transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
             সাইন আউট
@@ -866,13 +903,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       </aside>
 
       {/* Right Main Content Viewport */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="relative z-10 flex-1 min-w-0 flex flex-col">
         {/* Top Bar with Breadcrumbs & Primary Action */}
-        <header className="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between gap-4 shrink-0">
-          <div className="text-xs sm:text-sm font-semibold text-slate-500 truncate">
-            <span>Hemal Online Service</span>
-            <span className="mx-2 text-slate-300">/</span>
-            <span className="text-[#0B162C]">
+        <header className="h-16 bg-[#040d13]/85 backdrop-blur-xl border-b border-[#8cffd4]/14 px-6 flex items-center justify-between gap-4 shrink-0 cyber-hairline-top">
+          <div className="text-xs sm:text-sm font-semibold text-[#7d97a1] truncate flex items-center">
+            <span className="font-display tracking-[0.1em] text-[#9cb6c0]">HEMAL</span>
+            <span className="mx-2 text-[#2bf2b6]/45">/</span>
+            <span className="text-[#f2fbff] font-bold">
               {adminSection === 'users'
                 ? 'ইউজার কন্ট্রোল প্যানেল'
                 : adminSection === 'chat'
@@ -901,15 +938,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 type="button"
                 onClick={loadDirectory}
                 disabled={loadingUsers}
-                className="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap"
+                className="cyber-ghost px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${loadingUsers ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-3.5 h-3.5 text-[#2bf2b6] ${loadingUsers ? 'animate-spin' : ''}`} />
                 রিফ্রেশ
               </button>
               <button
                 type="button"
                 onClick={openCreateModal}
-                className="px-4 py-2 rounded-lg bg-[#1E3A8A] hover:bg-[#172D6B] text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
+                className="cyber-cta px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
                 নতুন ইউজার যোগ করুন
@@ -922,9 +959,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {actionNotice && (
             <div
               role="status"
-              className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium flex items-center gap-2"
+              className="p-3 rounded-xl bg-[#2bf2b6]/12 border border-[#2bf2b6]/35 text-[#9ef8d8] text-xs font-medium flex items-center gap-2"
             >
-              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-[#8dff5e] shrink-0" />
               {actionNotice}
             </div>
           )}
@@ -975,28 +1012,36 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           ) : (
             <>
               {/* 4-Metric Hairline KPI Bar */}
-              <div className="bg-white border border-slate-200 rounded-xl grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
+              <div className="cyber-glass-strong cyber-hairline-top rounded-2xl grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#8cffd4]/14 overflow-hidden">
                 <div className="p-5">
-                  <div className="text-xs font-medium text-slate-500">মোট নিবন্ধিত ইউজার</div>
-                  <div className="text-2xl font-extrabold font-mono-num text-[#0B162C] mt-1">
+                  <div className="text-[11px] font-mono uppercase tracking-[0.08em] text-[#7d97a1]">
+                    মোট নিবন্ধিত ইউজার
+                  </div>
+                  <div className="text-2xl font-extrabold font-mono-num text-[#f2fbff] mt-1">
                     {stats.total}
                   </div>
                 </div>
                 <div className="p-5">
-                  <div className="text-xs font-medium text-slate-500">সক্রিয় অ্যাকাউন্ট</div>
-                  <div className="text-2xl font-extrabold font-mono-num text-emerald-700 mt-1">
+                  <div className="text-[11px] font-mono uppercase tracking-[0.08em] text-[#7d97a1]">
+                    সক্রিয় অ্যাকাউন্ট
+                  </div>
+                  <div className="text-2xl font-extrabold font-mono-num text-[#8dff5e] mt-1">
                     {stats.active}
                   </div>
                 </div>
                 <div className="p-5">
-                  <div className="text-xs font-medium text-slate-500">স্থগিত / অপেক্ষমাণ</div>
-                  <div className="text-2xl font-extrabold font-mono-num text-rose-700 mt-1">
+                  <div className="text-[11px] font-mono uppercase tracking-[0.08em] text-[#7d97a1]">
+                    স্থগিত / অপেক্ষমাণ
+                  </div>
+                  <div className="text-2xl font-extrabold font-mono-num text-rose-400 mt-1">
                     {stats.suspended + stats.pending}
                   </div>
                 </div>
                 <div className="p-5">
-                  <div className="text-xs font-medium text-slate-500">মোট ভাউচার / সিভি</div>
-                  <div className="text-2xl font-extrabold font-mono-num text-[#1E3A8A] mt-1">
+                  <div className="text-[11px] font-mono uppercase tracking-[0.08em] text-[#7d97a1]">
+                    মোট ভাউচার / সিভি
+                  </div>
+                  <div className="text-2xl font-extrabold font-mono-num text-[#34e7ff] mt-1">
                     {stats.totalVouchers} / {stats.totalCvs}
                   </div>
                 </div>
@@ -1005,7 +1050,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {directoryError && (
             <div
               role="alert"
-              className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium"
+              className="p-3 rounded-xl bg-rose-500/12 border border-rose-400/35 text-rose-200 text-xs font-medium"
             >
               {directoryError}
             </div>
@@ -1015,7 +1060,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="relative flex-1 min-w-[260px] max-w-md">
               <Search
-                className="w-4 h-4 text-slate-400 absolute left-3 top-2.5"
+                className="w-4 h-4 text-[#2bf2b6]/75 absolute left-3 top-2.5"
                 aria-hidden="true"
               />
               <input
@@ -1024,26 +1069,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="নাম, দোকান, মোবাইল, ইমেইল বা ঠিকানা দিয়ে খুঁজুন..."
-                className="w-full bg-white text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                className="w-full bg-[#07141a]/90 text-[#f2fbff] placeholder:text-[#55707a] border border-[#8cffd4]/20 rounded-xl pl-9 pr-3 py-2 text-xs focus:outline-none focus:border-[#2bf2b6]"
               />
             </div>
           </div>
 
           {/* Users Directory Data Grid */}
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="cyber-glass-strong rounded-2xl overflow-hidden">
             {loadingUsers ? (
               <div className="p-8 space-y-3">
                 {[1, 2, 3].map((row) => (
-                  <div key={row} className="h-12 bg-slate-100 rounded-lg animate-pulse" />
+                  <div key={row} className="h-12 bg-[#8cffd4]/8 rounded-xl animate-pulse" />
                 ))}
               </div>
             ) : filteredUsers.length === 0 ? (
               <div className="p-12 text-center space-y-3">
-                <Users className="w-8 h-8 text-slate-300 mx-auto" />
-                <div className="text-sm font-semibold text-slate-700">
+                <Users className="w-8 h-8 text-[#2bf2b6]/40 mx-auto" />
+                <div className="text-sm font-semibold text-[#f2fbff]">
                   কোনো ইউজার পাওয়া যায়নি
                 </div>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#7d97a1]">
                   হোমপেইজ থেকে নতুন ইউজার রেজিস্ট্রেশন করলে অথবা “নতুন ইউজার যোগ করুন” বাটনে ক্লিক
                   করলে এখানে দেখাবে।
                 </p>
@@ -1052,7 +1097,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="bg-[#F8FAFC] border-b border-slate-200 text-slate-600 font-semibold">
+                    <tr className="bg-[#040d13]/85 border-b border-[#8cffd4]/14 text-[#7d97a1] font-semibold">
                       <th className="py-3 px-4">ইউজার ও ইমেইল</th>
                       <th className="py-3 px-4">দোকান / প্রতিষ্ঠান</th>
                       <th className="py-3 px-4">মোবাইল ও ঠিকানা</th>
@@ -1061,14 +1106,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <th className="py-3 px-4 text-right">কন্ট্রোল অ্যাকশন</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200">
+                  <tbody className="divide-y divide-[#8cffd4]/10">
                     {filteredUsers.map((u) => {
                       const statusInfo = STATUS_META[u.status] || STATUS_META.active;
                       return (
-                        <tr key={u.uid} className="hover:bg-slate-50 transition-colors">
+                        <tr key={u.uid} className="hover:bg-[#2bf2b6]/6 transition-colors">
                           <td className="py-3 px-4">
                             <div className="flex items-center gap-3">
-                              <div className="w-9 h-9 rounded-full border border-slate-200 bg-slate-100 overflow-hidden flex items-center justify-center shrink-0">
+                              <div className="w-9 h-9 rounded-full border border-[#8cffd4]/25 bg-[#020a0e] overflow-hidden flex items-center justify-center shrink-0">
                                 {u.photoUrl ? (
                                   <img
                                     src={u.photoUrl}
@@ -1077,33 +1122,33 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                     className="w-full h-full object-cover"
                                   />
                                 ) : (
-                                  <span className="font-bold text-slate-600 text-xs">
+                                  <span className="font-bold text-[#2bf2b6] text-xs">
                                     {(u.fullName || 'U').slice(0, 1).toUpperCase()}
                                   </span>
                                 )}
                               </div>
                               <div className="min-w-0">
-                                <div className="font-semibold text-slate-900 truncate max-w-[190px]">
+                                <div className="font-semibold text-[#f2fbff] truncate max-w-[190px]">
                                   {u.fullName}
                                 </div>
-                                <div className="text-[11px] text-slate-500 font-mono-num truncate max-w-[190px]">
+                                <div className="text-[11px] text-[#7d97a1] font-mono-num truncate max-w-[190px]">
                                   {u.email}
                                 </div>
                               </div>
                             </div>
                           </td>
-                          <td className="py-3 px-4 font-semibold text-slate-800 max-w-[180px] truncate">
+                          <td className="py-3 px-4 font-semibold text-[#d3e6ec] max-w-[180px] truncate">
                             {u.shopName}
                           </td>
                           <td className="py-3 px-4">
-                            <div className="font-mono-num font-medium text-slate-800">
+                            <div className="font-mono-num font-medium text-[#d3e6ec]">
                               {u.mobile}
                             </div>
-                            <div className="text-[11px] text-slate-500 truncate max-w-[200px]">
+                            <div className="text-[11px] text-[#7d97a1] truncate max-w-[200px]">
                               {u.address}
                             </div>
                           </td>
-                          <td className="py-3 px-4 text-right font-mono-num font-semibold text-slate-800 whitespace-nowrap">
+                          <td className="py-3 px-4 text-right font-mono-num font-semibold text-[#34e7ff] whitespace-nowrap">
                             {u.voucherCount} / {u.cvCount}
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap">
@@ -1118,7 +1163,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 onClick={() => setViewingUser(u)}
                                 aria-label={`${u.fullName} বিস্তারিত দেখুন`}
                                 title="বিস্তারিত দেখুন"
-                                className="p-1.5 rounded-md text-slate-500 hover:text-[#1E3A8A] hover:bg-slate-100"
+                                className="p-1.5 rounded-md text-[#9cb6c0] hover:text-[#34e7ff] hover:bg-[#34e7ff]/10"
                               >
                                 <Eye className="w-3.5 h-3.5" />
                               </button>
@@ -1127,7 +1172,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 onClick={() => openEditModal(u)}
                                 aria-label={`${u.fullName} সম্পাদনা করুন`}
                                 title="তথ্য সম্পাদনা"
-                                className="p-1.5 rounded-md text-slate-500 hover:text-[#1E3A8A] hover:bg-slate-100"
+                                className="p-1.5 rounded-md text-[#9cb6c0] hover:text-[#2bf2b6] hover:bg-[#2bf2b6]/10"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
                               </button>
@@ -1140,10 +1185,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                     : `${u.fullName} সক্রিয় করুন`
                                 }
                                 title={u.status === 'active' ? 'স্থগিত করুন' : 'সক্রিয় করুন'}
-                                className={`px-2 py-1 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 ${
+                                className={`px-2 py-1 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
                                   u.status === 'active'
-                                    ? 'border-rose-200 text-rose-700 hover:bg-rose-50'
-                                    : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
+                                    ? 'border-rose-400/30 text-rose-300 hover:bg-rose-500/15'
+                                    : 'border-[#8dff5e]/35 text-[#8dff5e] hover:bg-[#8dff5e]/15'
                                 }`}
                               >
                                 {u.status === 'active' ? (
@@ -1166,7 +1211,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 }}
                                 aria-label={`${u.fullName} কে মেসেজ দিন`}
                                 title="সরাসরি মেসেজ পাঠান"
-                                className="px-2 py-1 rounded-md border border-blue-200 text-[#1E3A8A] hover:bg-blue-50 text-[11px] font-semibold inline-flex items-center gap-1"
+                                className="px-2 py-1 rounded-md border border-[#34e7ff]/30 text-[#34e7ff] hover:bg-[#34e7ff]/12 text-[11px] font-semibold inline-flex items-center gap-1"
                               >
                                 <MessageSquare className="w-3 h-3" />
                                 মেসেজ
@@ -1175,7 +1220,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 type="button"
                                 onClick={() => onInspectUserStudio(u)}
                                 title="ইউজারের স্টুডিও খুলুন"
-                                className="px-2 py-1 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-100 text-[11px] font-semibold inline-flex items-center gap-1"
+                                className="px-2 py-1 rounded-md border border-[#8cffd4]/22 text-[#d3e6ec] hover:bg-[#8cffd4]/10 text-[11px] font-semibold inline-flex items-center gap-1"
                               >
                                 <ExternalLink className="w-3 h-3" />
                                 স্টুডিও
@@ -1185,7 +1230,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 onClick={() => setDeleteTarget(u)}
                                 aria-label={`${u.fullName} মুছে ফেলুন`}
                                 title="মুছে ফেলুন"
-                                className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                                className="p-1.5 rounded-md text-[#7d97a1] hover:text-rose-400 hover:bg-rose-500/15"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -1210,25 +1255,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="user-detail-title"
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#02060a]/80 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-lg bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-              <h2 id="user-detail-title" className="text-base font-bold text-[#0B162C]">
+          <div className="w-full max-w-lg cyber-glass-strong cyber-hairline-top rounded-2xl shadow-2xl overflow-hidden text-[#f2fbff]">
+            <div className="px-6 py-4 border-b border-[#8cffd4]/14 flex items-center justify-between">
+              <h2 id="user-detail-title" className="text-base font-bold text-[#f2fbff]">
                 ইউজারের পূর্ণ বিবরণ
               </h2>
               <button
                 type="button"
                 onClick={() => setViewingUser(null)}
                 aria-label="বন্ধ করুন"
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"
+                className="p-1.5 text-[#7d97a1] hover:text-[#f2fbff] rounded-lg"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="p-6 space-y-5">
               <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-full border border-slate-200 bg-slate-100 overflow-hidden flex items-center justify-center shrink-0">
+                <div className="w-16 h-16 rounded-full border border-[#2bf2b6]/40 bg-[#020a0e] overflow-hidden flex items-center justify-center shrink-0">
                   {viewingUser.photoUrl ? (
                     <img
                       src={viewingUser.photoUrl}
@@ -1237,47 +1282,47 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <span className="font-bold text-lg text-slate-500">
+                    <span className="font-bold text-lg text-[#2bf2b6]">
                       {viewingUser.fullName.slice(0, 1).toUpperCase()}
                     </span>
                   )}
                 </div>
                 <div>
-                  <div className="text-base font-bold text-[#0B162C]">{viewingUser.fullName}</div>
-                  <div className="text-xs font-semibold text-[#1E3A8A]">{viewingUser.shopName}</div>
+                  <div className="text-base font-bold text-[#f2fbff]">{viewingUser.fullName}</div>
+                  <div className="text-xs font-semibold text-[#34e7ff]">{viewingUser.shopName}</div>
                   <div className={`text-xs font-semibold mt-0.5 ${STATUS_META[viewingUser.status].textClass}`}>
                     {STATUS_META[viewingUser.status].label}
                   </div>
                 </div>
               </div>
 
-              <div className="divide-y divide-slate-100 text-xs border-t border-b border-slate-200">
+              <div className="divide-y divide-[#8cffd4]/10 text-xs border-t border-b border-[#8cffd4]/14">
                 <div className="py-2.5 flex justify-between gap-4">
-                  <span className="text-slate-500">ইমেইল</span>
-                  <span className="font-mono-num font-medium text-slate-900">{viewingUser.email}</span>
+                  <span className="text-[#7d97a1]">ইমেইল</span>
+                  <span className="font-mono-num font-medium text-[#f2fbff]">{viewingUser.email}</span>
                 </div>
                 <div className="py-2.5 flex justify-between gap-4">
-                  <span className="text-slate-500">মোবাইল নম্বর</span>
-                  <span className="font-mono-num font-medium text-slate-900">{viewingUser.mobile}</span>
+                  <span className="text-[#7d97a1]">মোবাইল নম্বর</span>
+                  <span className="font-mono-num font-medium text-[#f2fbff]">{viewingUser.mobile}</span>
                 </div>
                 <div className="py-2.5 flex justify-between gap-4">
-                  <span className="text-slate-500">ঠিকানা</span>
-                  <span className="font-medium text-slate-900 text-right">{viewingUser.address}</span>
+                  <span className="text-[#7d97a1]">ঠিকানা</span>
+                  <span className="font-medium text-[#f2fbff] text-right">{viewingUser.address}</span>
                 </div>
                 <div className="py-2.5 flex justify-between gap-4">
-                  <span className="text-slate-500">ইউজার আইডি (UID)</span>
-                  <span className="font-mono-num text-slate-700">{viewingUser.uid}</span>
+                  <span className="text-[#7d97a1]">ইউজার আইডি (UID)</span>
+                  <span className="font-mono-num text-[#9cb6c0]">{viewingUser.uid}</span>
                 </div>
                 <div className="py-2.5 flex justify-between gap-4">
-                  <span className="text-slate-500">সংরক্ষিত ভাউচার / সিভি</span>
-                  <span className="font-mono-num font-semibold text-slate-900">
+                  <span className="text-[#7d97a1]">সংরক্ষিত ভাউচার / সিভি</span>
+                  <span className="font-mono-num font-semibold text-[#34e7ff]">
                     {viewingUser.voucherCount} টি ভাউচার · {viewingUser.cvCount} টি সিভি
                   </span>
                 </div>
                 {viewingUser.adminNote && (
                   <div className="py-2.5 flex justify-between gap-4">
-                    <span className="text-slate-500">অ্যাডমিন নোট</span>
-                    <span className="text-slate-800 text-right">{viewingUser.adminNote}</span>
+                    <span className="text-[#7d97a1]">অ্যাডমিন নোট</span>
+                    <span className="text-[#d3e6ec] text-right">{viewingUser.adminNote}</span>
                   </div>
                 )}
               </div>
@@ -1291,7 +1336,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     setChatTargetUserId(target.uid);
                     setAdminSection('chat');
                   }}
-                  className="px-3.5 py-2 rounded-lg border border-blue-200 text-[#1E3A8A] hover:bg-blue-50 text-xs font-semibold inline-flex items-center gap-1.5"
+                  className="px-3.5 py-2 rounded-xl border border-[#34e7ff]/35 text-[#34e7ff] hover:bg-[#34e7ff]/12 text-xs font-semibold inline-flex items-center gap-1.5"
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
                   সরাসরি মেসেজ
@@ -1303,7 +1348,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     setViewingUser(null);
                     openEditModal(target);
                   }}
-                  className="px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold"
+                  className="cyber-ghost px-3.5 py-2 rounded-xl text-xs font-semibold"
                 >
                   তথ্য সম্পাদনা
                 </button>
@@ -1314,7 +1359,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     setViewingUser(null);
                     onInspectUserStudio(target);
                   }}
-                  className="px-4 py-2 rounded-lg bg-[#0B162C] hover:bg-[#162849] text-white text-xs font-semibold"
+                  className="cyber-cta px-4 py-2 rounded-xl text-xs font-bold"
                 >
                   স্টুডিও খুলুন
                 </button>
@@ -1330,18 +1375,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="admin-user-form-title"
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#02060a]/80 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-lg bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
-              <h2 id="admin-user-form-title" className="text-base font-bold text-[#0B162C]">
+          <div className="w-full max-w-lg cyber-glass-strong cyber-hairline-top rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col text-[#f2fbff]">
+            <div className="px-6 py-4 border-b border-[#8cffd4]/14 flex items-center justify-between shrink-0">
+              <h2 id="admin-user-form-title" className="text-base font-bold text-[#f2fbff]">
                 {isCreatingNew ? 'নতুন ইউজার যুক্ত করুন' : 'ইউজারের তথ্য সম্পাদনা'}
               </h2>
               <button
                 type="button"
                 onClick={closeFormModal}
                 aria-label="বন্ধ করুন"
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"
+                className="p-1.5 text-[#7d97a1] hover:text-[#f2fbff] rounded-lg"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1351,14 +1396,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               {modalError && (
                 <div
                   role="alert"
-                  className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium"
+                  className="p-3 rounded-lg bg-rose-500/12 border border-rose-400/35 text-rose-200 text-xs font-medium"
                 >
                   {modalError}
                 </div>
               )}
 
               <div className="flex items-center gap-3.5">
-                <div className="w-14 h-14 rounded-full border border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center shrink-0">
+                <div className="w-14 h-14 rounded-full border border-[#8cffd4]/25 bg-[#020a0e] overflow-hidden flex items-center justify-center shrink-0">
                   {formPhotoUrl ? (
                     <img
                       src={formPhotoUrl}
@@ -1367,14 +1412,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <Camera className="w-4 h-4 text-slate-400" />
+                    <Camera className="w-4 h-4 text-[#2bf2b6]/60" />
                   )}
                 </div>
                 <label
                   htmlFor="admin-user-photo"
-                  className="cursor-pointer px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5"
+                  className="cyber-ghost cursor-pointer px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5"
                 >
-                  <Camera className="w-3.5 h-3.5" />
+                  <Camera className="w-3.5 h-3.5 text-[#2bf2b6]" />
                   ছবি নির্বাচন
                 </label>
                 <input
@@ -1388,7 +1433,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="adm-full-name" className="block text-xs font-medium text-slate-700 mb-1">
+                  <label htmlFor="adm-full-name" className="block text-xs font-medium text-[#9cb6c0] mb-1">
                     পূর্ণ নাম *
                   </label>
                   <input
@@ -1396,11 +1441,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     type="text"
                     value={formFullName}
                     onChange={(e) => setFormFullName(e.target.value)}
-                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                    className="w-full bg-[#020a0e]/85 border border-[#8cffd4]/20 rounded-lg px-3 py-2 text-xs text-[#f2fbff] focus:outline-none focus:border-[#2bf2b6]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="adm-shop-name" className="block text-xs font-medium text-slate-700 mb-1">
+                  <label htmlFor="adm-shop-name" className="block text-xs font-medium text-[#9cb6c0] mb-1">
                     দোকানের নাম *
                   </label>
                   <input
@@ -1408,14 +1453,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     type="text"
                     value={formShopName}
                     onChange={(e) => setFormShopName(e.target.value)}
-                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                    className="w-full bg-[#020a0e]/85 border border-[#8cffd4]/20 rounded-lg px-3 py-2 text-xs text-[#f2fbff] focus:outline-none focus:border-[#2bf2b6]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="adm-mobile" className="block text-xs font-medium text-slate-700 mb-1">
+                  <label htmlFor="adm-mobile" className="block text-xs font-medium text-[#9cb6c0] mb-1">
                     মোবাইল *
                   </label>
                   <input
@@ -1423,11 +1468,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     type="text"
                     value={formMobile}
                     onChange={(e) => setFormMobile(e.target.value)}
-                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono-num focus:outline-none focus:border-[#1E3A8A]"
+                    className="w-full bg-[#020a0e]/85 border border-[#8cffd4]/20 rounded-lg px-3 py-2 text-xs font-mono-num text-[#f2fbff] focus:outline-none focus:border-[#2bf2b6]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="adm-email" className="block text-xs font-medium text-slate-700 mb-1">
+                  <label htmlFor="adm-email" className="block text-xs font-medium text-[#9cb6c0] mb-1">
                     ইমেইল *
                   </label>
                   <input
@@ -1435,13 +1480,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     type="email"
                     value={formEmail}
                     onChange={(e) => setFormEmail(e.target.value)}
-                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                    className="w-full bg-[#020a0e]/85 border border-[#8cffd4]/20 rounded-lg px-3 py-2 text-xs text-[#f2fbff] focus:outline-none focus:border-[#2bf2b6]"
                   />
                 </div>
               </div>
 
               <div>
-                <label htmlFor="adm-address" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="adm-address" className="block text-xs font-medium text-[#9cb6c0] mb-1">
                   পূর্ণ ঠিকানা *
                 </label>
                 <input
@@ -1449,20 +1494,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   type="text"
                   value={formAddress}
                   onChange={(e) => setFormAddress(e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                  className="w-full bg-[#020a0e]/85 border border-[#8cffd4]/20 rounded-lg px-3 py-2 text-xs text-[#f2fbff] focus:outline-none focus:border-[#2bf2b6]"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="adm-status" className="block text-xs font-medium text-slate-700 mb-1">
+                  <label htmlFor="adm-status" className="block text-xs font-medium text-[#9cb6c0] mb-1">
                     অ্যাকাউন্ট স্ট্যাটাস
                   </label>
                   <select
                     id="adm-status"
                     value={formStatus}
                     onChange={(e) => setFormStatus(e.target.value as UserAccountStatus)}
-                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                    className="w-full bg-[#020a0e] border border-[#8cffd4]/20 rounded-lg px-3 py-2 text-xs text-[#f2fbff] focus:outline-none focus:border-[#2bf2b6]"
                   >
                     <option value="active">সক্রিয় (Active)</option>
                     <option value="suspended">স্থগিত (Suspended)</option>
@@ -1470,7 +1515,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="adm-note" className="block text-xs font-medium text-slate-700 mb-1">
+                  <label htmlFor="adm-note" className="block text-xs font-medium text-[#9cb6c0] mb-1">
                     অ্যাডমিন নোট
                   </label>
                   <input
@@ -1479,23 +1524,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     value={formAdminNote}
                     onChange={(e) => setFormAdminNote(e.target.value)}
                     placeholder="ঐচ্ছিক মন্তব্য"
-                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#1E3A8A]"
+                    className="w-full bg-[#020a0e]/85 border border-[#8cffd4]/20 rounded-lg px-3 py-2 text-xs text-[#f2fbff] placeholder:text-[#55707a] focus:outline-none focus:border-[#2bf2b6]"
                   />
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#8cffd4]/14">
                 <button
                   type="button"
                   onClick={closeFormModal}
-                  className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold"
+                  className="cyber-ghost px-4 py-2 rounded-xl text-xs font-semibold"
                 >
                   বাতিল
                 </button>
                 <button
                   type="submit"
                   disabled={savingUser}
-                  className="px-4 py-2 rounded-lg bg-[#1E3A8A] hover:bg-[#172D6B] disabled:opacity-60 text-white text-xs font-semibold"
+                  className="cyber-cta px-4 py-2 rounded-xl disabled:opacity-60 text-xs font-bold"
                 >
                   {savingUser ? 'সংরক্ষণ হচ্ছে...' : 'সংরক্ষণ করুন'}
                 </button>
@@ -1511,27 +1556,27 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-confirm-title"
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#02060a]/80 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-sm bg-white border border-slate-200 rounded-xl shadow-2xl p-6 space-y-4">
-            <h2 id="delete-confirm-title" className="text-base font-bold text-[#0B162C]">
+          <div className="w-full max-w-sm cyber-glass-strong cyber-hairline-top rounded-2xl shadow-2xl p-6 space-y-4 text-[#f2fbff]">
+            <h2 id="delete-confirm-title" className="text-base font-bold text-[#f2fbff]">
               ইউজার মুছে ফেলবেন?
             </h2>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              আপনি কি নিশ্চিতভাবে <span className="font-bold text-slate-900">{deleteTarget.shopName}</span> ({deleteTarget.email}) এর রেকর্ড ডেটাবেস থেকে মুছে ফেলতে চান?
+            <p className="text-xs text-[#9cb6c0] leading-relaxed">
+              আপনি কি নিশ্চিতভাবে <span className="font-bold text-[#f2fbff]">{deleteTarget.shopName}</span> ({deleteTarget.email}) এর রেকর্ড ডেটাবেস থেকে মুছে ফেলতে চান?
             </p>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700"
+                className="cyber-ghost px-3.5 py-2 rounded-xl text-xs font-semibold"
               >
                 বাতিল
               </button>
               <button
                 type="button"
                 onClick={handleConfirmDelete}
-                className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold"
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold"
               >
                 মুছে ফেলুন
               </button>
@@ -1546,15 +1591,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="dm-print-helper-title"
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#02060a]/80 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl shadow-2xl p-6 space-y-4">
+          <div className="w-full max-w-md cyber-glass-strong cyber-hairline-top rounded-2xl shadow-2xl p-6 space-y-4 text-[#f2fbff]">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 id="dm-print-helper-title" className="text-base font-bold text-slate-900">
+                <h2 id="dm-print-helper-title" className="text-base font-bold text-[#f2fbff]">
                   প্রিন্ট ডায়ালগ ব্লক হয়েছে
                 </h2>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                <p className="text-xs text-[#9cb6c0] mt-1 leading-relaxed">
                   নিচের বাটনে ক্লিক করে A4 প্রিন্ট-রেডি ফাইলটি ডাউনলোড করে খুললেই সাথে সাথে প্রিন্ট হবে।
                 </p>
               </div>
@@ -1562,7 +1607,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 type="button"
                 onClick={() => setDateMakerPrintHelperOpen(false)}
                 aria-label="বন্ধ করুন"
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"
+                className="p-1.5 text-[#7d97a1] hover:text-[#f2fbff] rounded-lg"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1574,9 +1619,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   setDateMakerPrintHelperOpen(false);
                   window.print();
                 }}
-                className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 flex items-center gap-1.5"
+                className="cyber-ghost px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5"
               >
-                <Printer className="w-3.5 h-3.5" />
+                <Printer className="w-3.5 h-3.5 text-[#2bf2b6]" />
                 আবার চেষ্টা করুন
               </button>
               <button
@@ -1585,7 +1630,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   handleDownloadDateMakerPrintFile();
                   setDateMakerPrintHelperOpen(false);
                 }}
-                className="px-4 py-2 rounded-lg bg-[#1E3A8A] hover:bg-[#172D6B] text-white text-xs font-semibold flex items-center gap-1.5"
+                className="cyber-cta px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5"
               >
                 <Download className="w-3.5 h-3.5" />
                 প্রিন্ট-রেডি A4 ফাইল ডাউনলোড
