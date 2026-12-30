@@ -1,5 +1,6 @@
 import React from 'react';
 import { ActiveWorkspace, ThemeMode } from '../types';
+import { isWorkspaceVisible } from '../utils/featureVisibilityLogic';
 import {
   Archive,
   BarChart3,
@@ -34,6 +35,7 @@ interface WorkspaceSidebarProps {
   userName: string;
   userPhotoUrl?: string;
   activeWorkspace: ActiveWorkspace;
+  hiddenWorkspaces?: ActiveWorkspace[];
   unreadAdminChatCount?: number;
   themeMode: ThemeMode;
   mobileOpen: boolean;
@@ -220,6 +222,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
   userName,
   userPhotoUrl,
   activeWorkspace,
+  hiddenWorkspaces = [],
   unreadAdminChatCount = 0,
   themeMode,
   mobileOpen,
@@ -228,6 +231,11 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
   onToggleTheme,
   onSignOut,
 }) => {
+  const visibleGroups = SIDEBAR_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => isWorkspaceVisible(item.id, hiddenWorkspaces)),
+  })).filter((group) => group.items.length > 0);
+
   const handleSelect = (id: ActiveWorkspace) => {
     onSelectWorkspace(id);
     onCloseMobile();
@@ -268,7 +276,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
 
       {/* Navigation Groups */}
       <nav aria-label="প্রধান সাইডবার মেনু" className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-        {SIDEBAR_GROUPS.map((group) => (
+        {visibleGroups.map((group) => (
           <div key={group.title}>
             <div className="px-3 mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-[#74f7b6]/55">
               {group.title}
@@ -405,6 +413,7 @@ interface WorkspaceTopBarProps {
   brandName: string;
   themeMode: ThemeMode;
   enableDarkModeToggle?: boolean;
+  showQuickInvoice?: boolean;
   onOpenMobileMenu: () => void;
   onToggleTheme: () => void;
   onQuickCreateInvoice: () => void;
@@ -415,6 +424,7 @@ export const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
   brandName,
   themeMode,
   enableDarkModeToggle = true,
+  showQuickInvoice = true,
   onOpenMobileMenu,
   onToggleTheme,
   onQuickCreateInvoice,
@@ -466,7 +476,7 @@ export const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
           </button>
         )}
 
-        {activeWorkspace !== 'pos' && (
+        {activeWorkspace !== 'pos' && showQuickInvoice && (
           <button
             type="button"
             onClick={onQuickCreateInvoice}

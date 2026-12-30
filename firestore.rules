@@ -232,6 +232,24 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidFeatureVisibilityConfig(data) {
+      return data.keys().hasAll(['id', 'hiddenWorkspaces', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'hiddenWorkspaces', 'updatedAt'])
+        && data.id is string && data.id == 'featureVisibility'
+        && data.hiddenWorkspaces is list
+        && data.hiddenWorkspaces.size() <= 30
+        && (data.hiddenWorkspaces.size() == 0 || (
+          data.hiddenWorkspaces[0] is string
+          && data.hiddenWorkspaces.hasOnly([
+            'pos', 'customers', 'inventory', 'reports',
+            'voucher', 'cv-1page', 'cv-2page', 'institutional',
+            'digital-tools', 'date-maker', 'poster-maker', 'result-sheet',
+            'madrasa-work', 'prompts', 'chat-admin', 'archive'
+          ])
+        ))
+        && data.updatedAt is timestamp;
+    }
+
     function isValidPosInvoice(data, userId, invoiceId) {
       return data.keys().hasAll([
           'id', 'ownerId', 'invoiceNo', 'date', 'customerName', 'customerPhone',
@@ -408,7 +426,7 @@ service cloud.firestore {
     match /settings/{settingId} {
       allow get: if isValidId(settingId) && (
         settingId == 'banner' ||
-        ((settingId == 'adminProfile' || settingId == 'system') && isSignedIn()) ||
+        ((settingId == 'adminProfile' || settingId == 'system' || settingId == 'featureVisibility') && isSignedIn()) ||
         isAdmin()
       );
       allow list: if isAdmin();
@@ -419,7 +437,8 @@ service cloud.firestore {
         && (
           (settingId == 'banner' && isValidBannerConfig(incoming())) ||
           (settingId == 'adminProfile' && isValidAdminProfileConfig(incoming())) ||
-          (settingId == 'system' && isValidSystemSettingsConfig(incoming()))
+          (settingId == 'system' && isValidSystemSettingsConfig(incoming())) ||
+          (settingId == 'featureVisibility' && isValidFeatureVisibilityConfig(incoming()))
         );
 
       allow update: if isAdmin()
@@ -448,6 +467,13 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'platformName', 'currencySymbol', 'defaultTaxPercent', 'invoicePrefix',
               'defaultLowStockAlert', 'enableDarkModeToggle', 'maintenanceBanner', 'updatedAt'
+            ])
+          ) ||
+          (
+            settingId == 'featureVisibility'
+            && isValidFeatureVisibilityConfig(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'hiddenWorkspaces', 'updatedAt'
             ])
           )
         );

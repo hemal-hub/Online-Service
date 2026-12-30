@@ -666,6 +666,17 @@
         "id", "platformName", "currencySymbol", "defaultTaxPercent", "invoicePrefix",
         "defaultLowStockAlert", "enableDarkModeToggle", "maintenanceBanner", "updatedAt"
       ]
+    },
+    "FeatureVisibilityConfig": {
+      "title": "FeatureVisibilityConfig",
+      "description": "Admin-controlled visibility list determining which user workspace options are hidden.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "enum": ["featureVisibility"] },
+        "hiddenWorkspaces": { "type": "array", "description": "List of hidden ActiveWorkspace IDs (max 30, dashboard cannot be hidden)." },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "hiddenWorkspaces", "updatedAt"]
     }
   },
   "firestore": {
@@ -703,7 +714,7 @@
     },
     "/settings/{settingId}": {
       "schema": { "$ref": "#/entities/SiteBannerConfig" },
-      "description": "Settings documents (/settings/banner, /settings/adminProfile, /settings/system), writable only by Admin."
+      "description": "Settings documents (/settings/banner, /settings/adminProfile, /settings/system, /settings/featureVisibility), writable only by Admin."
     },
     "/staff/{staffId}": {
       "schema": { "$ref": "#/entities/StaffMemberRecord" },

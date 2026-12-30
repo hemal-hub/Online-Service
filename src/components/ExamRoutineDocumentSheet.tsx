@@ -1,6 +1,15 @@
 import React, { useId } from 'react';
 import { ExamRoutineData, ExamRoutineDesignId } from '../types';
 import { MADRASA_PAGE_DIMENSIONS, resolvePageSize } from '../utils/madrasaWeeklyLogic';
+import {
+  resolveDocumentFontFamily,
+  resolveDocumentFontScale,
+} from '../utils/documentFontLogic';
+
+const ROUTINE_TEXT_PX_SIZES = [
+  8, 8.1, 8.5, 8.6, 8.8, 9, 9.5, 9.8, 10.5, 10.8, 11, 11.5, 11.6, 11.8, 12,
+  12.5, 13, 13.2, 13.5, 14, 14.8, 15, 15.5, 17, 18, 18.5, 19, 20, 22, 24, 26,
+] as const;
 
 interface ExamRoutineDocumentSheetProps {
   data: ExamRoutineData;
@@ -136,14 +145,37 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
   data,
   isPrintMode = false,
 }) => {
-  const uid = useId().replace(/:/g, '');
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const scopeAttr = `er-${uid}`;
   const design: ExamRoutineDesignId = data.design || 'noorani-board';
   const pageSize = resolvePageSize(data.pageSize);
   const pageDim = MADRASA_PAGE_DIMENSIONS[pageSize];
+  const fontScale = resolveDocumentFontScale(data.fontSizeScale);
+  const resolvedFont = resolveDocumentFontFamily(data.fontFamily, 'hind-siliguri');
+  const hasCustomFont = Boolean(data.fontFamily);
   const sheetSizeStyle: React.CSSProperties = {
     width: `${pageDim.widthMm}mm`,
     height: `${pageDim.heightMm}mm`,
+    fontFamily: resolvedFont,
   };
+  const scopedFontCss =
+    fontScale === 1 && !hasCustomFont
+      ? ''
+      : [
+          hasCustomFont
+            ? `[data-routine-scope="${scopeAttr}"], [data-routine-scope="${scopeAttr}"] .font-cv-serif { font-family: ${resolvedFont} !important; }`
+            : '',
+          fontScale !== 1
+            ? ROUTINE_TEXT_PX_SIZES.map((px) => {
+                const esc = String(px).replace('.', '\\.');
+                return `[data-routine-scope="${scopeAttr}"] .text-\\[${esc}px\\] { font-size: ${(px * fontScale).toFixed(2)}px !important; }`;
+              }).join('\n')
+            : '',
+        ]
+          .filter(Boolean)
+          .join('\n');
+  const renderScopedFontStyle = () =>
+    scopedFontCss ? <style>{scopedFontCss}</style> : null;
   const showAfternoon = data.showAfternoonColumn !== false;
   const extraCols = (data.extraColumns || []).filter((c) => c && c.id);
   const hasExtraCols = extraCols.length > 0;
@@ -233,11 +265,14 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
         data-testid="exam-routine-sheet"
         data-design="noorani-board"
         data-page-size={pageSize}
+        data-routine-scope={scopeAttr}
+        data-font-scale={fontScale}
         className={`a4-sheet-exact print-page relative bg-white text-slate-950 select-none ${
           isPrintMode ? '' : 'shadow-xl border border-slate-300'
         }`}
         style={{ ...sheetSizeStyle, padding: '4.5mm' }}
       >
+        {renderScopedFontStyle()}
         {/* Full-Page Ornate Geometric Lattice Frame */}
         <svg
           className="absolute inset-[4.5mm] w-[calc(100%-9mm)] h-[calc(100%-9mm)] pointer-events-none"
@@ -532,11 +567,14 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
         data-testid="exam-routine-sheet"
         data-design="royal-academy"
         data-page-size={pageSize}
+        data-routine-scope={scopeAttr}
+        data-font-scale={fontScale}
         className={`a4-sheet-exact print-page relative bg-white text-slate-900 select-none flex flex-col justify-between p-7 ${
           isPrintMode ? '' : 'shadow-xl border border-slate-300'
         }`}
         style={sheetSizeStyle}
       >
+        {renderScopedFontStyle()}
         <div className="w-full h-full border-[3px] border-[#1E3A8A] rounded-md p-5 flex flex-col gap-4 relative overflow-hidden">
           <RoutineWatermark
             logoDataUrl={data.logoDataUrl}
@@ -701,11 +739,14 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
         data-testid="exam-routine-sheet"
         data-design="madrasah-emerald"
         data-page-size={pageSize}
+        data-routine-scope={scopeAttr}
+        data-font-scale={fontScale}
         className={`a4-sheet-exact print-page relative bg-white text-slate-900 select-none ${
           isPrintMode ? '' : 'shadow-xl border border-slate-300'
         }`}
         style={{ ...sheetSizeStyle, padding: '7mm' }}
       >
+        {renderScopedFontStyle()}
         <div className="w-full h-full border-[4px] border-double border-[#065F46] p-5 flex flex-col gap-4 relative">
           {/* Ornate Emerald Corners */}
           {[
@@ -870,11 +911,14 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
         data-testid="exam-routine-sheet"
         data-design="modern-teal"
         data-page-size={pageSize}
+        data-routine-scope={scopeAttr}
+        data-font-scale={fontScale}
         className={`a4-sheet-exact print-page relative bg-white text-slate-900 select-none flex flex-col justify-between ${
           isPrintMode ? '' : 'shadow-xl border border-slate-300'
         }`}
         style={sheetSizeStyle}
       >
+        {renderScopedFontStyle()}
         <div className="relative overflow-hidden px-9 pt-6 pb-7">
           <svg viewBox="0 0 800 150" preserveAspectRatio="none" className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
             <defs>
@@ -1022,11 +1066,14 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
       data-testid="exam-routine-sheet"
       data-design="classic-ledger"
       data-page-size={pageSize}
+      data-routine-scope={scopeAttr}
+      data-font-scale={fontScale}
       className={`a4-sheet-exact print-page relative bg-white text-slate-950 select-none ${
         isPrintMode ? '' : 'shadow-xl border border-slate-300'
       }`}
       style={{ ...sheetSizeStyle, padding: '10mm' }}
     >
+      {renderScopedFontStyle()}
       <div className="w-full h-full border-2 border-slate-950 p-6 flex flex-col gap-5 relative">
         <RoutineWatermark
           logoDataUrl={data.logoDataUrl}

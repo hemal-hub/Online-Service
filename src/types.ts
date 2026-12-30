@@ -442,6 +442,8 @@ export interface ExamRoutineData {
   savedAt?: string;
   design: ExamRoutineDesignId;
   pageSize?: 'a4' | 'legal';
+  fontFamily?: string;
+  fontSizeScale?: number;
   arabicHeader: string;
   institutionNameBn: string;
   addressBn: string;

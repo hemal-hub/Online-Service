@@ -40,6 +40,7 @@ import {
   ResultSheetLayoutMode,
   ResultSheetStudent,
 } from '../utils/resultSheetLogic';
+import { DocumentFontControls } from './DocumentFontControls';
 import {
   RESULT_LANDSCAPE_H,
   RESULT_LANDSCAPE_W,
@@ -602,24 +603,16 @@ export const ResultSheetStudio: React.FC<ResultSheetStudioProps> = ({
                     </label>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-[11px] font-semibold text-slate-700">ফন্ট সাইজ</span>
-                        <span className="text-[11px] font-mono-num text-slate-500">
-                          {Math.round(config.fontSizeScale * 100)}%
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={0.75}
-                        max={1.25}
-                        step={0.05}
-                        value={config.fontSizeScale}
-                        onChange={(e) => update('fontSizeScale', Number(e.target.value))}
-                        className="w-full accent-[#1E3A8A]"
-                      />
-                    </div>
+                  <div className="space-y-3">
+                    <DocumentFontControls
+                      fontFamily={config.fontFamily}
+                      fontSizeScale={config.fontSizeScale}
+                      onChangeFontFamily={(fontId) => update('fontFamily', fontId)}
+                      onChangeFontSizeScale={(scale) => update('fontSizeScale', scale)}
+                      tone="light"
+                      testIdPrefix="result-font"
+                      compact
+                    />
 
                     <div>
                       <div className="flex items-center justify-between mb-1">

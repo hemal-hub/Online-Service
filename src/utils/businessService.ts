@@ -5,6 +5,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
@@ -14,6 +15,7 @@ import {
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, IS_FIREBASE_CONFIGURED, OperationType } from '../firebase';
 import {
+  ActiveWorkspace,
   ActivityLogEntry,
   CustomerRecord,
   ExpenseRecord,
@@ -31,6 +33,13 @@ import {
   sanitizeBusinessId,
   sortActivityLogsRecent,
 } from './businessLogic';
+import {
+  createDefaultFeatureVisibility,
+  FEATURE_VISIBILITY_EVENT,
+  FEATURE_VISIBILITY_STORAGE_KEY,
+  FeatureVisibilityConfig,
+  normalizeHiddenWorkspaces,
+} from './featureVisibilityLogic';
 
 const LS_THEME_KEY = 'hos_theme_mode_v1';
 const LS_STAFF_KEY = 'hos_admin_staff_v1';
@@ -641,6 +650,156 @@ export async function saveSystemSettingsForAdmin(
   try {
     await setDoc(doc(db, 'settings', 'system'), {
       ...next,
+      updatedAt: serverTimestamp(),
+    });
+    return next;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export function loadLocalFeatureVisibility(): FeatureVisibilityConfig {
+  const def = createDefaultFeatureVisibility();
+  try {
+    const raw = localStorage.getItem(FEATURE_VISIBILITY_STORAGE_KEY);
+    if (!raw) return def;
+    const parsed = JSON.parse(raw) as Partial<FeatureVisibilityConfig>;
+    return {
+      id: 'featureVisibility',
+      hiddenWorkspaces: normalizeHiddenWorkspaces(parsed.hiddenWorkspaces),
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : undefined,
+    };
+  } catch {
+    return def;
+  }
+}
+
+function cacheAndBroadcastFeatureVisibility(config: FeatureVisibilityConfig): void {
+  try {
+    localStorage.setItem(FEATURE_VISIBILITY_STORAGE_KEY, JSON.stringify(config));
+  } catch {
+    // ignore storage errors
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(FEATURE_VISIBILITY_EVENT, { detail: config }));
+  }
+}
+
+export async function fetchFeatureVisibility(): Promise<FeatureVisibilityConfig> {
+  const local = loadLocalFeatureVisibility();
+  if (!IS_FIREBASE_CONFIGURED || !auth.currentUser) {
+    return local;
+  }
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'featureVisibility'));
+    if (!snap.exists()) return local;
+    const data = snap.data();
+    const merged: FeatureVisibilityConfig = {
+      id: 'featureVisibility',
+      hiddenWorkspaces: normalizeHiddenWorkspaces(data.hiddenWorkspaces),
+      updatedAt: toIso(data.updatedAt),
+    };
+    try {
+      localStorage.setItem(FEATURE_VISIBILITY_STORAGE_KEY, JSON.stringify(merged));
+    } catch {
+      // ignore
+    }
+    return merged;
+  } catch {
+    return local;
+  }
+}
+
+export function subscribeFeatureVisibility(
+  onUpdate: (config: FeatureVisibilityConfig) => void
+): () => void {
+  onUpdate(loadLocalFeatureVisibility());
+
+  const handleLocalEvent = (e: Event) => {
+    const detail = (e as CustomEvent<FeatureVisibilityConfig>).detail;
+    if (detail) {
+      onUpdate({
+        id: 'featureVisibility',
+        hiddenWorkspaces: normalizeHiddenWorkspaces(detail.hiddenWorkspaces),
+        updatedAt: detail.updatedAt,
+      });
+    } else {
+      onUpdate(loadLocalFeatureVisibility());
+    }
+  };
+
+  const handleStorageEvent = (e: StorageEvent) => {
+    if (e.key === FEATURE_VISIBILITY_STORAGE_KEY) {
+      onUpdate(loadLocalFeatureVisibility());
+    }
+  };
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener(FEATURE_VISIBILITY_EVENT, handleLocalEvent);
+    window.addEventListener('storage', handleStorageEvent);
+  }
+
+  let unsubFirestore: (() => void) | null = null;
+  if (IS_FIREBASE_CONFIGURED && auth.currentUser) {
+    try {
+      unsubFirestore = onSnapshot(
+        doc(db, 'settings', 'featureVisibility'),
+        (snap) => {
+          if (!snap.exists()) {
+            onUpdate(loadLocalFeatureVisibility());
+            return;
+          }
+          const data = snap.data();
+          const next: FeatureVisibilityConfig = {
+            id: 'featureVisibility',
+            hiddenWorkspaces: normalizeHiddenWorkspaces(data.hiddenWorkspaces),
+            updatedAt: toIso(data.updatedAt),
+          };
+          try {
+            localStorage.setItem(FEATURE_VISIBILITY_STORAGE_KEY, JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+          onUpdate(next);
+        },
+        () => {
+          onUpdate(loadLocalFeatureVisibility());
+        }
+      );
+    } catch {
+      // fallback to local only
+    }
+  }
+
+  return () => {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener(FEATURE_VISIBILITY_EVENT, handleLocalEvent);
+      window.removeEventListener('storage', handleStorageEvent);
+    }
+    if (unsubFirestore) unsubFirestore();
+  };
+}
+
+export async function saveFeatureVisibilityForAdmin(
+  hiddenWorkspaces: readonly ActiveWorkspace[]
+): Promise<FeatureVisibilityConfig> {
+  const next: FeatureVisibilityConfig = {
+    id: 'featureVisibility',
+    hiddenWorkspaces: normalizeHiddenWorkspaces(hiddenWorkspaces),
+    updatedAt: new Date().toISOString(),
+  };
+
+  cacheAndBroadcastFeatureVisibility(next);
+
+  if (!IS_FIREBASE_CONFIGURED || !auth.currentUser) {
+    return next;
+  }
+
+  const path = 'settings/featureVisibility';
+  try {
+    await setDoc(doc(db, 'settings', 'featureVisibility'), {
+      id: 'featureVisibility',
+      hiddenWorkspaces: next.hiddenWorkspaces,
       updatedAt: serverTimestamp(),
     });
     return next;

@@ -33,6 +33,7 @@ import { AdminDateMaker } from './AdminDateMaker';
 import { AdminDateMakerSheet } from './AdminDateMakerSheet';
 import { AdminNoticeManager } from './AdminNoticeManager';
 import { AdminProfileSettings } from './AdminProfileSettings';
+import { AdminFeatureVisibilityManager } from './AdminFeatureVisibilityManager';
 import {
   AdminActivityLogsView,
   AdminStaffManager,
@@ -61,6 +62,7 @@ import {
   Settings,
   Shield,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   UserCog,
@@ -111,6 +113,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     | 'profile'
     | 'staff'
     | 'logs'
+    | 'features'
     | 'settings'
   >('users');
   const [adminProfile, setAdminProfile] = useState<AdminProfileConfig>(() =>
@@ -866,6 +869,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             <button
               type="button"
+              onClick={() => setAdminSection('features')}
+              data-testid="admin-nav-features"
+              className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all ${
+                adminSection === 'features'
+                  ? 'cyber-cta font-bold shadow-[0_6px_18px_-6px_rgba(43,242,182,0.5)]'
+                  : 'text-[#9cb6c0] hover:bg-[#8cffd4]/8 hover:text-[#f2fbff]'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                অপশন হাইড / শো
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setAdminSection('settings')}
               className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all ${
                 adminSection === 'settings'
@@ -926,9 +945,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             ? 'স্টাফ ও রোল-ভিত্তিক পারমিশন'
                             : adminSection === 'logs'
                               ? 'সিস্টেম অ্যাক্টিভিটি লগস'
-                              : adminSection === 'settings'
-                                ? 'সিস্টেম ও বিলিং সেটিংস'
-                                : 'ওয়েবসাইট ব্যানার সেটিংস'}
+                              : adminSection === 'features'
+                                ? 'ইউজার অপশন হাইড ও শো কন্ট্রোল'
+                                : adminSection === 'settings'
+                                  ? 'সিস্টেম ও বিলিং সেটিংস'
+                                  : 'ওয়েবসাইট ব্যানার সেটিংস'}
             </span>
           </div>
 
@@ -1003,6 +1024,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             />
           ) : adminSection === 'logs' ? (
             <AdminActivityLogsView />
+          ) : adminSection === 'features' ? (
+            <AdminFeatureVisibilityManager
+              adminUid={fbUser?.uid || 'admin'}
+              adminName={adminProfile.displayName}
+              onNotice={showToast}
+            />
           ) : adminSection === 'settings' ? (
             <AdminSystemSettingsView
               adminUid={fbUser?.uid || 'admin'}

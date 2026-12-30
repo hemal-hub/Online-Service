@@ -6,6 +6,10 @@ import {
   toBanglaDigits,
   WeeklyExamDesignId,
 } from '../utils/madrasaWeeklyLogic';
+import {
+  resolveDocumentFontFamily,
+  resolveDocumentFontScale,
+} from '../utils/documentFontLogic';
 
 interface MadrasaWeeklyListSheetProps {
   data: MadrasaWeeklyListConfig;
@@ -93,6 +97,9 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
   const pageSize = resolvePageSize(data.pageSize);
   const pageDim = MADRASA_PAGE_DIMENSIONS[pageSize];
   const isLegal = pageSize === 'legal';
+  const fontScale = resolveDocumentFontScale(data.fontSizeScale);
+  const fontFamily = resolveDocumentFontFamily(data.fontFamily, 'noto-sans-bengali');
+  const fs = (px: number) => `${(px * fontScale).toFixed(2)}px`;
 
   // Auto-tighten row heights slightly if user adds more rows so it fits neatly on A4 or Legal portrait
   const rowHeightPx = isLegal
@@ -123,6 +130,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
     <div
       data-testid="madrasa-weekly-sheet"
       data-page-size={pageSize}
+      data-font-scale={fontScale}
       className={`a4-sheet relative bg-white text-black mx-auto overflow-hidden ${
         isPrintMode ? 'print-page' : ''
       }`}
@@ -130,7 +138,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
         width: `${pageDim.widthMm}mm`,
         minHeight: `${pageDim.heightMm}mm`,
         padding: isClassic ? '9mm 7.5mm 7mm 7.5mm' : '8.5mm 7.5mm 7mm 7.5mm',
-        fontFamily: "'Noto Sans Bengali', 'Hind Siliguri', 'SolaimanLipi', sans-serif",
+        fontFamily,
         color: '#000000',
         boxSizing: 'border-box',
       }}
@@ -195,7 +203,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
 
             <h1
               style={{
-                fontSize: '27px',
+                fontSize: fs(27),
                 fontWeight: 800,
                 lineHeight: 1.18,
                 color: theme.headerText,
@@ -208,7 +216,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
             {data.address && (
               <p
                 style={{
-                  fontSize: '15.5px',
+                  fontSize: fs(15.5),
                   fontWeight: 600,
                   color: theme.subHeaderText,
                   marginTop: '3px',
@@ -226,7 +234,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
               style={{
                 gap: isClassic ? '36px' : '18px',
                 marginTop: '2px',
-                fontSize: '15px',
+                fontSize: fs(15),
                 fontWeight: 600,
                 color: theme.subHeaderText,
               }}
@@ -254,7 +262,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
               style={{
                 marginTop: '2px',
                 marginBottom: '3px',
-                fontSize: '14.5px',
+                fontSize: fs(14.5),
                 fontWeight: 600,
                 color: '#000000',
               }}
@@ -285,7 +293,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
                   style={{
                     width: '10.5mm',
                     border: `1px solid ${theme.border}`,
-                    fontSize: '14px',
+                    fontSize: fs(14),
                     fontWeight: 700,
                     textAlign: 'center',
                     verticalAlign: 'middle',
@@ -298,7 +306,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
                   style={{
                     width: '21.5mm',
                     border: `1px solid ${theme.border}`,
-                    fontSize: '14px',
+                    fontSize: fs(14),
                     fontWeight: 700,
                     textAlign: 'center',
                     verticalAlign: 'middle',
@@ -310,7 +318,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
                 <th
                   style={{
                     border: `1px solid ${theme.border}`,
-                    fontSize: '14px',
+                    fontSize: fs(14),
                     fontWeight: 700,
                     textAlign: 'center',
                     verticalAlign: 'middle',
@@ -325,7 +333,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
                     style={{
                       width: extraColumns.length === 1 ? '26mm' : '21mm',
                       border: `1px solid ${theme.border}`,
-                      fontSize: '13px',
+                      fontSize: fs(13),
                       fontWeight: 700,
                       textAlign: 'center',
                       verticalAlign: 'middle',
@@ -370,7 +378,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
                               writingMode: 'vertical-rl',
                               transform: 'rotate(180deg)',
                               display: 'inline-block',
-                              fontSize: totalRows <= 38 ? '14.5px' : '12.5px',
+                              fontSize: fs(totalRows <= 38 ? 14.5 : 12.5),
                               fontWeight: isClassic ? 600 : 700,
                               letterSpacing: '0.02em',
                               lineHeight: 1.1,
@@ -386,7 +394,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
                       <td
                         style={{
                           border: `1px solid ${theme.border}`,
-                          fontSize: `${cellFontPx}px`,
+                          fontSize: fs(cellFontPx),
                           fontWeight: 500,
                           textAlign: 'center',
                           verticalAlign: 'middle',
@@ -401,7 +409,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
                       <td
                         style={{
                           border: `1px solid ${theme.border}`,
-                          fontSize: `${cellFontPx}px`,
+                          fontSize: fs(cellFontPx),
                           fontWeight: 500,
                           textAlign: 'center',
                           verticalAlign: 'middle',
@@ -420,7 +428,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
                             key={col.id}
                             style={{
                               border: `1px solid ${theme.border}`,
-                              fontSize: `${Math.max(10.5, cellFontPx - 1)}px`,
+                              fontSize: fs(Math.max(10.5, cellFontPx - 1)),
                               textAlign: 'center',
                               verticalAlign: 'middle',
                               padding: '1px 4px',
@@ -454,7 +462,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
               {data.instructionsHeading && (
                 <div
                   style={{
-                    fontSize: '14px',
+                    fontSize: fs(14),
                     fontWeight: 700,
                     color: theme.headerText,
                     marginBottom: '2px',
@@ -467,7 +475,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
               {data.instructions.length > 0 && (
                 <div
                   style={{
-                    fontSize: '13px',
+                    fontSize: fs(13),
                     fontWeight: 500,
                     lineHeight: 1.38,
                     color: '#000000',
@@ -506,11 +514,11 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
                       />
                     </div>
                   )}
-                  <div style={{ fontSize: '13.5px', fontWeight: 700, color: theme.headerText }}>
+                  <div style={{ fontSize: fs(13.5), fontWeight: 700, color: theme.headerText }}>
                     {data.secondarySignTitle}
                   </div>
                   {data.secondarySignName && (
-                    <div style={{ fontSize: '12px', fontWeight: 600, color: '#111111' }}>
+                    <div style={{ fontSize: fs(12), fontWeight: 600, color: '#111111' }}>
                       {data.secondarySignName}
                     </div>
                   )}
@@ -529,7 +537,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
                 )}
                 <div
                   style={{
-                    fontSize: '14.5px',
+                    fontSize: fs(14.5),
                     fontWeight: 700,
                     color: theme.headerText,
                     lineHeight: 1.25,
@@ -540,7 +548,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
                 {data.teacherNameAndPhone && (
                   <div
                     style={{
-                      fontSize: '13px',
+                      fontSize: fs(13),
                       fontWeight: 600,
                       color: '#000000',
                       lineHeight: 1.25,
@@ -561,7 +569,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
                 marginTop: '4px',
                 paddingTop: '3px',
                 borderTop: `1px solid ${isClassic ? '#D1D5DB' : theme.border}`,
-                fontSize: '11.5px',
+                fontSize: fs(11.5),
                 fontWeight: 600,
                 color: theme.subHeaderText,
               }}

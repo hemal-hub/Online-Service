@@ -156,6 +156,7 @@ import {
   deletePosInvoiceForUser,
   deletePrintOrderForUser,
   fetchSystemSettings,
+  loadLocalFeatureVisibility,
   loadThemeMode,
   loadUserBusinessBundle,
   recordActivityLog,
@@ -164,7 +165,12 @@ import {
   saveInventoryItemForUser,
   savePosInvoiceForUser,
   savePrintOrderForUser,
+  subscribeFeatureVisibility,
 } from './utils/businessService';
+import {
+  isWorkspaceVisible,
+  resolveSafeWorkspace,
+} from './utils/featureVisibilityLogic';
 import { ArrowLeft, Download, Printer, ShieldCheck, X } from 'lucide-react';
 
 function createFreshVoucher(): PremiumVoucher {
@@ -247,6 +253,9 @@ export default function App() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
   const [systemSettings, setSystemSettings] = useState<SystemSettingsConfig>(() =>
     createDefaultSystemSettings()
+  );
+  const [hiddenWorkspaces, setHiddenWorkspaces] = useState<ActiveWorkspace[]>(
+    () => loadLocalFeatureVisibility().hiddenWorkspaces
   );
 
   // Per-user studio state
@@ -362,6 +371,18 @@ export default function App() {
       .then((cfg) => setSystemSettings(cfg))
       .catch(() => {});
   }, [isAdminRoute]);
+
+  useEffect(() => {
+    return subscribeFeatureVisibility((cfg) => {
+      setHiddenWorkspaces(cfg.hiddenWorkspaces);
+    });
+  }, [isAdminRoute, activeUid]);
+
+  useEffect(() => {
+    if (!isWorkspaceVisible(activeWorkspace, hiddenWorkspaces)) {
+      setActiveWorkspace(resolveSafeWorkspace(activeWorkspace, hiddenWorkspaces));
+    }
+  }, [activeWorkspace, hiddenWorkspaces]);
 
   const handleCompleteSplash = useCallback(() => {
     setShowSplash(false);
@@ -1247,26 +1268,27 @@ export default function App() {
   };
 
   const handleSelectWorkspace = (ws: ActiveWorkspace) => {
-    setActiveWorkspace(ws);
-    if (ws === 'cv-1page') {
+    const safeWs = resolveSafeWorkspace(ws, hiddenWorkspaces);
+    setActiveWorkspace(safeWs);
+    if (safeWs === 'cv-1page') {
       setDraftCv((prev) => ({ ...prev, pageMode: '1-page' }));
       setPrintTarget('cv');
-    } else if (ws === 'cv-2page') {
+    } else if (safeWs === 'cv-2page') {
       setDraftCv((prev) => ({ ...prev, pageMode: '2-page' }));
       setPrintTarget('cv');
-    } else if (ws === 'institutional') {
+    } else if (safeWs === 'institutional') {
       setPrintTarget(institutionalTab);
-    } else if (ws === 'madrasa-work') {
+    } else if (safeWs === 'madrasa-work') {
       setPrintTarget(madrasaSection === 'weekly' ? 'madrasa-weekly' : 'exam-routine');
-    } else if (ws === 'date-maker') {
+    } else if (safeWs === 'date-maker') {
       setPrintTarget('date-maker');
-    } else if (ws === 'poster-maker') {
+    } else if (safeWs === 'poster-maker') {
       setPrintTarget('poster');
-    } else if (ws === 'result-sheet') {
+    } else if (safeWs === 'result-sheet') {
       setPrintTarget('result-sheet');
-    } else if (ws === 'voucher') {
+    } else if (safeWs === 'voucher') {
       setPrintTarget('voucher');
-    } else if (ws === 'pos') {
+    } else if (safeWs === 'pos') {
       setPrintTarget('pos-invoice');
     }
   };
@@ -1302,6 +1324,7 @@ export default function App() {
               userName={currentUser.fullName}
               userPhotoUrl={currentUser.photoUrl}
               activeWorkspace={activeWorkspace}
+              hiddenWorkspaces={hiddenWorkspaces}
               unreadAdminChatCount={unreadAdminChatCount}
               themeMode={themeMode}
               mobileOpen={mobileSidebarOpen}
@@ -1337,6 +1360,7 @@ export default function App() {
                 brandName={shop.name || currentUser.shopName}
                 themeMode={themeMode}
                 enableDarkModeToggle={systemSettings.enableDarkModeToggle}
+                showQuickInvoice={isWorkspaceVisible('pos', hiddenWorkspaces)}
                 onOpenMobileMenu={() => setMobileSidebarOpen(true)}
                 onToggleTheme={handleToggleTheme}
                 onQuickCreateInvoice={() => {
@@ -1376,6 +1400,7 @@ export default function App() {
                     inventory={inventory}
                     expenses={expenses}
                     printOrders={printOrders}
+                    hiddenWorkspaces={hiddenWorkspaces}
                     onNavigateWorkspace={handleSelectWorkspace}
                   />
                 )}

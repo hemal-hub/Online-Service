@@ -10,6 +10,7 @@ import {
 } from '../types';
 import { computeBusinessDashboardMetrics } from '../utils/businessLogic';
 import { formatDisplayDate, formatTaka } from '../utils/documentLogic';
+import { isWorkspaceVisible } from '../utils/featureVisibilityLogic';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -34,6 +35,7 @@ interface BusinessDashboardProps {
   inventory: InventoryItem[];
   expenses: ExpenseRecord[];
   printOrders: PrintScanOrder[];
+  hiddenWorkspaces?: ActiveWorkspace[];
   onNavigateWorkspace: (ws: ActiveWorkspace) => void;
 }
 
@@ -46,8 +48,10 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
   inventory,
   expenses,
   printOrders,
+  hiddenWorkspaces = [],
   onNavigateWorkspace,
 }) => {
+  const canSee = (ws: ActiveWorkspace) => isWorkspaceVisible(ws, hiddenWorkspaces);
   const [chartWindow, setChartWindow] = useState<'7d' | '6m'>('7d');
 
   const metrics = useMemo(
@@ -141,22 +145,26 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
         </div>
 
         <div className="relative flex flex-wrap items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => onNavigateWorkspace('pos')}
-            className="cyber-cta group px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
-          >
-            <Plus className="w-4 h-4 transition-transform duration-200 group-hover:rotate-90" />
-            নতুন POS ইনভয়েস
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigateWorkspace('voucher')}
-            className="cyber-ghost group px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-          >
-            <Receipt className="w-4 h-4 text-[#8dff5e] transition-transform duration-200 group-hover:-rotate-6" />
-            ভাউচার স্টুডিও
-          </button>
+          {canSee('pos') && (
+            <button
+              type="button"
+              onClick={() => onNavigateWorkspace('pos')}
+              className="cyber-cta group px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-4 h-4 transition-transform duration-200 group-hover:rotate-90" />
+              নতুন POS ইনভয়েস
+            </button>
+          )}
+          {canSee('voucher') && (
+            <button
+              type="button"
+              onClick={() => onNavigateWorkspace('voucher')}
+              className="cyber-ghost group px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Receipt className="w-4 h-4 text-[#8dff5e] transition-transform duration-200 group-hover:-rotate-6" />
+              ভাউচার স্টুডিও
+            </button>
+          )}
         </div>
       </div>
 
@@ -415,14 +423,16 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
                 </span>
                 লো-স্টক সতর্কতা ({metrics.lowStockCount})
               </h3>
-              <button
-                type="button"
-                onClick={() => onNavigateWorkspace('inventory')}
-                className="btn-anim-soft group text-xs font-bold text-indigo-600 dark:text-[#2bf2b6] hover:text-indigo-800 dark:hover:text-[#8dff5e] flex items-center gap-0.5 px-2 py-1 rounded-lg hover:bg-indigo-50 dark:hover:bg-[#2bf2b6]/10"
-              >
-                স্টক দেখুন
-                <ArrowUpRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-              </button>
+              {canSee('inventory') && (
+                <button
+                  type="button"
+                  onClick={() => onNavigateWorkspace('inventory')}
+                  className="btn-anim-soft group text-xs font-bold text-indigo-600 dark:text-[#2bf2b6] hover:text-indigo-800 dark:hover:text-[#8dff5e] flex items-center gap-0.5 px-2 py-1 rounded-lg hover:bg-indigo-50 dark:hover:bg-[#2bf2b6]/10"
+                >
+                  স্টক দেখুন
+                  <ArrowUpRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </button>
+              )}
             </div>
 
             {metrics.lowStockItems.length === 0 ? (
@@ -450,51 +460,61 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
             )}
           </div>
 
-          <div className="bg-white dark:bg-[#07141a]/90 border border-slate-200/80 dark:border-[#8cffd4]/16 rounded-2xl p-5 space-y-3 shadow-xs dark:backdrop-blur-md">
-            <h3 className="text-sm font-bold text-[#0B162C] dark:text-[#f2fbff]">দ্রুত শর্টকাট</h3>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => onNavigateWorkspace('pos')}
-                className="card-interactive group p-3.5 rounded-xl border border-blue-100 dark:border-[#34e7ff]/22 bg-gradient-to-br from-blue-50/90 to-indigo-50/60 dark:from-[#34e7ff]/10 dark:to-[#07141a]/80 hover:border-blue-400 dark:hover:border-[#34e7ff]/55 text-left"
-              >
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#34e7ff] to-[#2bf2b6] text-[#03150c] flex items-center justify-center mb-2 shadow-sm transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3">
-                  <FileSpreadsheet className="w-4 h-4" />
-                </div>
-                <div className="text-xs font-bold text-slate-900 dark:text-[#f2fbff]">POS বিল তৈরি</div>
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigateWorkspace('customers')}
-                className="card-interactive group p-3.5 rounded-xl border border-emerald-100 dark:border-[#2bf2b6]/22 bg-gradient-to-br from-emerald-50/90 to-teal-50/60 dark:from-[#2bf2b6]/10 dark:to-[#07141a]/80 hover:border-emerald-400 dark:hover:border-[#2bf2b6]/55 text-left"
-              >
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#c4ff64] to-[#2bf2b6] text-[#03150c] flex items-center justify-center mb-2 shadow-sm transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3">
-                  <Users className="w-4 h-4" />
-                </div>
-                <div className="text-xs font-bold text-slate-900 dark:text-[#f2fbff]">গ্রাহক ও বকেয়া</div>
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigateWorkspace('inventory')}
-                className="card-interactive group p-3.5 rounded-xl border border-amber-100 dark:border-[#8dff5e]/22 bg-gradient-to-br from-amber-50/90 to-orange-50/60 dark:from-[#8dff5e]/10 dark:to-[#07141a]/80 hover:border-amber-400 dark:hover:border-[#8dff5e]/55 text-left"
-              >
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#8dff5e] to-[#2df1bd] text-[#03150c] flex items-center justify-center mb-2 shadow-sm transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3">
-                  <Package className="w-4 h-4" />
-                </div>
-                <div className="text-xs font-bold text-slate-900 dark:text-[#f2fbff]">স্টক ও পণ্য</div>
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigateWorkspace('digital-tools')}
-                className="card-interactive group p-3.5 rounded-xl border border-violet-100 dark:border-[#34e7ff]/22 bg-gradient-to-br from-violet-50/90 to-fuchsia-50/60 dark:from-[#2bf2b6]/10 dark:to-[#34e7ff]/8 hover:border-violet-400 dark:hover:border-[#2bf2b6]/55 text-left"
-              >
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#2bf2b6] to-[#34e7ff] text-[#03150c] flex items-center justify-center mb-2 shadow-sm transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3">
-                  <BarChart3 className="w-4 h-4" />
-                </div>
-                <div className="text-xs font-bold text-slate-900 dark:text-[#f2fbff]">PDF ও ইমেজ টুল</div>
-              </button>
+          {(canSee('pos') || canSee('customers') || canSee('inventory') || canSee('digital-tools')) && (
+            <div className="bg-white dark:bg-[#07141a]/90 border border-slate-200/80 dark:border-[#8cffd4]/16 rounded-2xl p-5 space-y-3 shadow-xs dark:backdrop-blur-md">
+              <h3 className="text-sm font-bold text-[#0B162C] dark:text-[#f2fbff]">দ্রুত শর্টকাট</h3>
+              <div className="grid grid-cols-2 gap-3">
+                {canSee('pos') && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigateWorkspace('pos')}
+                    className="card-interactive group p-3.5 rounded-xl border border-blue-100 dark:border-[#34e7ff]/22 bg-gradient-to-br from-blue-50/90 to-indigo-50/60 dark:from-[#34e7ff]/10 dark:to-[#07141a]/80 hover:border-blue-400 dark:hover:border-[#34e7ff]/55 text-left"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#34e7ff] to-[#2bf2b6] text-[#03150c] flex items-center justify-center mb-2 shadow-sm transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3">
+                      <FileSpreadsheet className="w-4 h-4" />
+                    </div>
+                    <div className="text-xs font-bold text-slate-900 dark:text-[#f2fbff]">POS বিল তৈরি</div>
+                  </button>
+                )}
+                {canSee('customers') && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigateWorkspace('customers')}
+                    className="card-interactive group p-3.5 rounded-xl border border-emerald-100 dark:border-[#2bf2b6]/22 bg-gradient-to-br from-emerald-50/90 to-teal-50/60 dark:from-[#2bf2b6]/10 dark:to-[#07141a]/80 hover:border-emerald-400 dark:hover:border-[#2bf2b6]/55 text-left"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#c4ff64] to-[#2bf2b6] text-[#03150c] flex items-center justify-center mb-2 shadow-sm transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3">
+                      <Users className="w-4 h-4" />
+                    </div>
+                    <div className="text-xs font-bold text-slate-900 dark:text-[#f2fbff]">গ্রাহক ও বকেয়া</div>
+                  </button>
+                )}
+                {canSee('inventory') && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigateWorkspace('inventory')}
+                    className="card-interactive group p-3.5 rounded-xl border border-amber-100 dark:border-[#8dff5e]/22 bg-gradient-to-br from-amber-50/90 to-orange-50/60 dark:from-[#8dff5e]/10 dark:to-[#07141a]/80 hover:border-amber-400 dark:hover:border-[#8dff5e]/55 text-left"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#8dff5e] to-[#2df1bd] text-[#03150c] flex items-center justify-center mb-2 shadow-sm transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3">
+                      <Package className="w-4 h-4" />
+                    </div>
+                    <div className="text-xs font-bold text-slate-900 dark:text-[#f2fbff]">স্টক ও পণ্য</div>
+                  </button>
+                )}
+                {canSee('digital-tools') && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigateWorkspace('digital-tools')}
+                    className="card-interactive group p-3.5 rounded-xl border border-violet-100 dark:border-[#34e7ff]/22 bg-gradient-to-br from-violet-50/90 to-fuchsia-50/60 dark:from-[#2bf2b6]/10 dark:to-[#34e7ff]/8 hover:border-violet-400 dark:hover:border-[#2bf2b6]/55 text-left"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#2bf2b6] to-[#34e7ff] text-[#03150c] flex items-center justify-center mb-2 shadow-sm transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3">
+                      <BarChart3 className="w-4 h-4" />
+                    </div>
+                    <div className="text-xs font-bold text-slate-900 dark:text-[#f2fbff]">PDF ও ইমেজ টুল</div>
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
 
@@ -504,13 +524,15 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
           <h3 className="text-sm font-bold text-[#0B162C] dark:text-[#f2fbff]">
             সাম্প্রতিক লেনদেন ও অর্ডার
           </h3>
-          <button
-            type="button"
-            onClick={() => onNavigateWorkspace('reports')}
-            className="btn-anim-soft text-xs font-bold text-indigo-600 dark:text-[#2bf2b6] hover:bg-indigo-50 dark:hover:bg-[#2bf2b6]/10 px-2.5 py-1 rounded-lg"
-          >
-            সম্পূর্ণ রিপোর্ট দেখুন
-          </button>
+          {canSee('reports') && (
+            <button
+              type="button"
+              onClick={() => onNavigateWorkspace('reports')}
+              className="btn-anim-soft text-xs font-bold text-indigo-600 dark:text-[#2bf2b6] hover:bg-indigo-50 dark:hover:bg-[#2bf2b6]/10 px-2.5 py-1 rounded-lg"
+            >
+              সম্পূর্ণ রিপোর্ট দেখুন
+            </button>
+          )}
         </div>
 
         {recentOrders.length === 0 ? (

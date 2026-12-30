@@ -1,5 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ResultSheetConfig, ResultSheetStudent } from '../utils/resultSheetLogic';
+import {
+  resolveDocumentFontFamily,
+  resolveDocumentFontScale,
+} from '../utils/documentFontLogic';
 
 export const RESULT_LANDSCAPE_W = 1123; // 297mm @ 96 DPI
 export const RESULT_LANDSCAPE_H = 794; // 210mm @ 96 DPI
@@ -19,7 +23,8 @@ const SingleResultCopy: React.FC<SingleResultCopyProps> = ({
   isSecondCopy = false,
   compact,
 }) => {
-  const scale = config.fontSizeScale || 1;
+  const scale = resolveDocumentFontScale(config.fontSizeScale);
+  const resolvedFont = resolveDocumentFontFamily(config.fontFamily, 'hind-siliguri');
   const totalWidthPct = config.columns.reduce(
     (sum, c) => sum + (c.widthPercent > 0 ? c.widthPercent : 1),
     0
@@ -52,7 +57,7 @@ const SingleResultCopy: React.FC<SingleResultCopyProps> = ({
       style={{
         padding: compact ? '16px 20px 28px 20px' : '26px 34px 40px 34px',
         borderColor: config.showOuterBorder ? config.tableBorderColor : 'transparent',
-        fontFamily: "'Hind Siliguri', 'Noto Sans Bengali', 'Plus Jakarta Sans', sans-serif",
+        fontFamily: resolvedFont,
       }}
     >
       {/* Top Header Block */}

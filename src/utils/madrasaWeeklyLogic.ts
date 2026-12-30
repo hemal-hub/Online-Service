@@ -61,6 +61,8 @@ export interface MadrasaWeeklyListConfig {
   id: string;
   design: WeeklyExamDesignId;
   pageSize?: MadrasaPageSize;
+  fontFamily?: string;
+  fontSizeScale?: number;
   institutionName: string;
   address: string;
   classLabel: string;

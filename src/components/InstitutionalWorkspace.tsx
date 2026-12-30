@@ -29,6 +29,7 @@ import {
 import { compressAvatarFile, validateAvatarFile } from '../utils/avatarUtils';
 import { formatTaka } from '../utils/documentLogic';
 import { AdmissionDocumentSheet } from './AdmissionDocumentSheet';
+import { DocumentFontControls } from './DocumentFontControls';
 import { ExamRoutineDocumentSheet } from './ExamRoutineDocumentSheet';
 import { FeeReceiptDocumentSheet } from './FeeReceiptDocumentSheet';
 import { InstVoucherDocumentSheet } from './InstVoucherDocumentSheet';
@@ -2168,6 +2169,22 @@ export const InstitutionalWorkspace: React.FC<InstitutionalWorkspaceProps> = ({
                   প্রিন্ট (A4)
                 </button>
               </div>
+            </div>
+
+            <div className="bg-slate-50/90 border-b border-slate-200 px-4 py-2 shrink-0 flex flex-wrap items-center justify-between gap-2">
+              <DocumentFontControls
+                fontFamily={examRoutine.fontFamily}
+                fontSizeScale={examRoutine.fontSizeScale}
+                onChangeFontFamily={(fontId) =>
+                  onChangeExamRoutine({ ...examRoutine, fontFamily: fontId })
+                }
+                onChangeFontSizeScale={(scale) =>
+                  onChangeExamRoutine({ ...examRoutine, fontSizeScale: scale })
+                }
+                tone="light"
+                testIdPrefix="inst-routine-font"
+                compact
+              />
             </div>
 
             <div className="flex-1 overflow-auto p-3 lg:p-4 flex justify-center items-start">

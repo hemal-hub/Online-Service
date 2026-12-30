@@ -36,6 +36,7 @@ import {
   WeeklyExtraColumn,
   WeeklySubjectRow,
 } from '../utils/madrasaWeeklyLogic';
+import { DocumentFontControls } from './DocumentFontControls';
 import { MadrasaWeeklyListSheet } from './MadrasaWeeklyListSheet';
 import { ScaledA4Preview } from './ScaledA4Preview';
 
@@ -1406,6 +1407,16 @@ export const MadrasaWeeklyListEditor: React.FC<MadrasaWeeklyListEditorProps> = (
                 );
               })}
             </div>
+
+            <DocumentFontControls
+              fontFamily={config.fontFamily}
+              fontSizeScale={config.fontSizeScale}
+              onChangeFontFamily={(fontId) => updateField('fontFamily', fontId)}
+              onChangeFontSizeScale={(scale) => updateField('fontSizeScale', scale)}
+              tone="auto"
+              testIdPrefix="weekly-font"
+              compact
+            />
           </div>
 
           <ScaledA4Preview

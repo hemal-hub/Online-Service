@@ -28,7 +28,8 @@ export interface ResultSheetConfig {
   layoutMode: ResultSheetLayoutMode;
   showCutGuide: boolean;
   showOuterBorder: boolean;
-  fontSizeScale: number; // 0.75..1.25
+  fontFamily?: string;
+  fontSizeScale: number; // 0.75..1.4
   rowHeightPx: number; // 18..48
 
   /* Optional Logo */

@@ -34,6 +34,7 @@ import {
   EXAM_ROUTINE_DESIGNS,
   validateExamRoutine,
 } from '../utils/institutionalLogic';
+import { DocumentFontControls } from './DocumentFontControls';
 import { ExamRoutineDocumentSheet } from './ExamRoutineDocumentSheet';
 import { MadrasaWeeklyListEditor } from './MadrasaWeeklyListEditor';
 import { ScaledA4Preview } from './ScaledA4Preview';
@@ -1541,6 +1542,17 @@ export const MadrasaWorkStudio: React.FC<MadrasaWorkStudioProps> = ({
           </div>
 
           {/* Crisp A4 Paper Preview */}
+          <div className="mb-2.5">
+            <DocumentFontControls
+              fontFamily={examRoutine.fontFamily}
+              fontSizeScale={examRoutine.fontSizeScale}
+              onChangeFontFamily={(fontId) => updateField('fontFamily', fontId)}
+              onChangeFontSizeScale={(scale) => updateField('fontSizeScale', scale)}
+              tone="auto"
+              testIdPrefix="madrasa-routine-font"
+              compact
+            />
+          </div>
           <ScaledA4Preview
             zoom={zoomValue}
             onEffectiveScaleChange={setEffectiveScale}
