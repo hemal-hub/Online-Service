@@ -1,12 +1,16 @@
 export type PrintOrientation = 'portrait' | 'landscape';
+export type PrintPaperSize = 'a4' | 'legal';
 
 const DYNAMIC_STYLE_ID = 'mbc-dynamic-page-orientation';
 
 /**
- * Synchronously injects the exact @page orientation rule before printing
- * so A4 landscape vouchers and A4 portrait CVs always match their paper orientation.
+ * Synchronously injects the exact @page orientation and paper size rule before printing
+ * so A4 landscape vouchers, A4 portrait CVs, and Legal portrait madrasa sheets match their paper.
  */
-export function applyPrintOrientation(orientation: PrintOrientation): void {
+export function applyPrintOrientation(
+  orientation: PrintOrientation,
+  paperSize: PrintPaperSize = 'a4'
+): void {
   if (typeof document === 'undefined') return;
   let styleEl = document.getElementById(DYNAMIC_STYLE_ID) as HTMLStyleElement | null;
   if (!styleEl) {
@@ -14,13 +18,16 @@ export function applyPrintOrientation(orientation: PrintOrientation): void {
     styleEl.id = DYNAMIC_STYLE_ID;
     document.head.appendChild(styleEl);
   }
-  const pageWidth = orientation === 'landscape' ? '297mm' : '210mm';
-  const pageHeight = orientation === 'landscape' ? '210mm' : '297mm';
+  const baseShort = paperSize === 'legal' ? '215.9mm' : '210mm';
+  const baseLong = paperSize === 'legal' ? '355.6mm' : '297mm';
+  const cssPaper = paperSize === 'legal' ? 'legal' : 'A4';
+  const pageWidth = orientation === 'landscape' ? baseLong : baseShort;
+  const pageHeight = orientation === 'landscape' ? baseShort : baseLong;
 
   styleEl.textContent = `
     @media print {
       @page {
-        size: A4 ${orientation};
+        size: ${cssPaper} ${orientation};
         margin: 0;
       }
       .print-only-container {
@@ -41,8 +48,11 @@ export function applyPrintOrientation(orientation: PrintOrientation): void {
  * (`beforeprint` fired or `window.print()` blocked the main thread),
  * or `false` if the host iframe sandbox silently blocked `window.print()`.
  */
-export function triggerNativePrint(orientation: PrintOrientation): Promise<boolean> {
-  applyPrintOrientation(orientation);
+export function triggerNativePrint(
+  orientation: PrintOrientation,
+  paperSize: PrintPaperSize = 'a4'
+): Promise<boolean> {
+  applyPrintOrientation(orientation, paperSize);
 
   return new Promise((resolve) => {
     let dialogTriggered = false;
@@ -188,13 +198,17 @@ export function downloadPrintableHtml(
   containerSelector: string,
   filenameBase: string,
   documentTitle: string,
-  orientation: PrintOrientation
+  orientation: PrintOrientation,
+  paperSize: PrintPaperSize = 'a4'
 ): boolean {
   const container = document.querySelector(containerSelector);
   if (!container) return false;
 
-  const pageWidth = orientation === 'landscape' ? '297mm' : '210mm';
-  const pageHeight = orientation === 'landscape' ? '210mm' : '297mm';
+  const baseShort = paperSize === 'legal' ? '215.9mm' : '210mm';
+  const baseLong = paperSize === 'legal' ? '355.6mm' : '297mm';
+  const cssPaper = paperSize === 'legal' ? 'legal' : 'A4';
+  const pageWidth = orientation === 'landscape' ? baseLong : baseShort;
+  const pageHeight = orientation === 'landscape' ? baseShort : baseLong;
   const stylesMarkup = collectStylesMarkup();
   const safeTitle = escapeHtml(documentTitle);
   const safePrintableMarkup = sanitizePrintableClone(container);
@@ -208,7 +222,7 @@ export function downloadPrintableHtml(
   <title>${safeTitle}</title>
   ${stylesMarkup}
   <style>
-    @page { size: A4 ${orientation}; margin: 0; }
+    @page { size: ${cssPaper} ${orientation}; margin: 0; }
     body {
       margin: 0;
       padding: 24px 0 48px;
@@ -288,7 +302,7 @@ export function downloadPrintableHtml(
 </head>
 <body>
   <div class="standalone-toolbar">
-    <span>${safeTitle} (A4 ${orientation === 'landscape' ? 'Landscape' : 'Portrait'})</span>
+    <span>${safeTitle} (${paperSize === 'legal' ? 'Legal' : 'A4'} ${orientation === 'landscape' ? 'Landscape' : 'Portrait'})</span>
     <button type="button" id="standalone-print-btn">এখনই প্রিন্ট করুন (Ctrl+P)</button>
   </div>
   <div class="standalone-print-root">

@@ -26,8 +26,11 @@ import {
   createBlankMadrasaWeeklyList,
   createDefaultMadrasaWeeklyList,
   DEFAULT_WEEKLY_SUBJECTS,
+  MADRASA_PAGE_DIMENSIONS,
   MADRASA_WEEKLY_DESIGNS,
+  MadrasaPageSize,
   MadrasaWeeklyListConfig,
+  resolvePageSize,
   WeeklyDayBlock,
   WeeklyExamDesignId,
   WeeklyExtraColumn,
@@ -402,7 +405,7 @@ export const MadrasaWeeklyListEditor: React.FC<MadrasaWeeklyListEditorProps> = (
     [
       { id: 'days', label: `দিন ও পড়া (${config.days.length})`, icon: CalendarDays },
       { id: 'header', label: 'হেডার ও লোগো', icon: Building2 },
-      { id: 'columns', label: 'কলাম ও ডট লাইন', icon: Columns3 },
+      { id: 'columns', label: 'কলাম ও পেইজ', icon: Columns3 },
       {
         id: 'instructions',
         label: `অভিভাবকের করণীয় (${config.instructions.length})`,
@@ -454,6 +457,30 @@ export const MadrasaWeeklyListEditor: React.FC<MadrasaWeeklyListEditorProps> = (
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 p-0.5"
+            role="group"
+            aria-label="পেইজ সাইজ"
+          >
+            {(['a4', 'legal'] as MadrasaPageSize[]).map((sz) => {
+              const active = resolvePageSize(config.pageSize) === sz;
+              return (
+                <button
+                  key={sz}
+                  type="button"
+                  onClick={() => updateField('pageSize', sz)}
+                  title={MADRASA_PAGE_DIMENSIONS[sz].label}
+                  className={`px-2.5 py-1.5 rounded-lg text-[12px] font-extrabold cursor-pointer transition-all ${
+                    active
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700'
+                  }`}
+                >
+                  {MADRASA_PAGE_DIMENSIONS[sz].shortLabel}
+                </button>
+              );
+            })}
+          </div>
           <button
             type="button"
             onClick={handleSave}
@@ -476,7 +503,7 @@ export const MadrasaWeeklyListEditor: React.FC<MadrasaWeeklyListEditorProps> = (
             className="btn-anim btn-anim-emerald px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-[12.5px] font-extrabold shadow-md shadow-emerald-600/20 inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Printer className="w-4 h-4" />
-            প্রিন্ট (A4)
+            প্রিন্ট ({MADRASA_PAGE_DIMENSIONS[resolvePageSize(config.pageSize)].shortLabel})
           </button>
         </div>
       </div>
@@ -749,7 +776,7 @@ export const MadrasaWeeklyListEditor: React.FC<MadrasaWeeklyListEditorProps> = (
                             </div>
                             <div className="sm:col-span-2">
                               <label className={labelClass}>
-                                {config.colTaskLabel || 'পড়া / বাড়ির কাজ'} (ফাঁকা রাখলে ডট লাইন)
+                                {config.colTaskLabel || 'পড়া / বাড়ির কাজ'}
                               </label>
                               <input
                                 type="text"
@@ -760,7 +787,7 @@ export const MadrasaWeeklyListEditor: React.FC<MadrasaWeeklyListEditorProps> = (
                                     task: e.target.value,
                                   })
                                 }
-                                placeholder="ফাঁকা রাখলে অটোমেটিক ........ ডট লাইন দেখাবে"
+                                placeholder="পড়া / বাড়ির কাজ লিখুন (ফাঁকা রাখলে খালি থাকবে)"
                                 className={inputClass}
                               />
                             </div>
@@ -979,17 +1006,37 @@ export const MadrasaWeeklyListEditor: React.FC<MadrasaWeeklyListEditorProps> = (
                   </div>
                 </div>
 
-                <label className="flex items-center gap-2.5 cursor-pointer select-none rounded-xl border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 bg-white dark:bg-slate-900/50">
-                  <input
-                    type="checkbox"
-                    checked={config.showDottedLines}
-                    onChange={(e) => updateField('showDottedLines', e.target.checked)}
-                    className="h-4 w-4 rounded accent-emerald-600"
-                  />
-                  <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-200">
-                    ফাঁকা ঘরে হাতে লেখার জন্য ডট লাইন (..............) দেখান
-                  </span>
-                </label>
+                <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/50 p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-[13px] font-extrabold text-slate-800 dark:text-slate-100">
+                      পেইজ সাইজ নির্বাচন করুন
+                    </span>
+                    <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">
+                      ফাঁকা ঘরে কোনো ডট বা ড্যাশ থাকবে না (সম্পূর্ণ ব্ল্যাংক থাকবে)
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {(['a4', 'legal'] as MadrasaPageSize[]).map((sz) => {
+                      const active = resolvePageSize(config.pageSize) === sz;
+                      const dim = MADRASA_PAGE_DIMENSIONS[sz];
+                      return (
+                        <button
+                          key={sz}
+                          type="button"
+                          onClick={() => updateField('pageSize', sz)}
+                          className={`btn-anim px-3.5 py-2.5 rounded-xl border text-left cursor-pointer transition-all ${
+                            active
+                              ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 shadow-sm'
+                              : 'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300 hover:border-emerald-400'
+                          }`}
+                        >
+                          <div className="text-[13px] font-extrabold">{dim.shortLabel}</div>
+                          <div className="text-[11px] opacity-80">{dim.label}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
                 <div className="rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20 p-4 space-y-3">
                   <div>
@@ -1364,6 +1411,8 @@ export const MadrasaWeeklyListEditor: React.FC<MadrasaWeeklyListEditorProps> = (
           <ScaledA4Preview
             zoom={zoomValue}
             onEffectiveScaleChange={setEffectiveScale}
+            widthMm={MADRASA_PAGE_DIMENSIONS[resolvePageSize(config.pageSize)].widthMm}
+            heightMm={MADRASA_PAGE_DIMENSIONS[resolvePageSize(config.pageSize)].heightMm}
           >
             <MadrasaWeeklyListSheet data={config} />
           </ScaledA4Preview>

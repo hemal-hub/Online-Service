@@ -1,5 +1,6 @@
 import React, { useId } from 'react';
 import { ExamRoutineData, ExamRoutineDesignId } from '../types';
+import { MADRASA_PAGE_DIMENSIONS, resolvePageSize } from '../utils/madrasaWeeklyLogic';
 
 interface ExamRoutineDocumentSheetProps {
   data: ExamRoutineData;
@@ -137,6 +138,12 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
 }) => {
   const uid = useId().replace(/:/g, '');
   const design: ExamRoutineDesignId = data.design || 'noorani-board';
+  const pageSize = resolvePageSize(data.pageSize);
+  const pageDim = MADRASA_PAGE_DIMENSIONS[pageSize];
+  const sheetSizeStyle: React.CSSProperties = {
+    width: `${pageDim.widthMm}mm`,
+    height: `${pageDim.heightMm}mm`,
+  };
   const showAfternoon = data.showAfternoonColumn !== false;
   const extraCols = (data.extraColumns || []).filter((c) => c && c.id);
   const hasExtraCols = extraCols.length > 0;
@@ -225,10 +232,11 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
       <div
         data-testid="exam-routine-sheet"
         data-design="noorani-board"
+        data-page-size={pageSize}
         className={`a4-sheet-exact print-page relative bg-white text-slate-950 select-none ${
           isPrintMode ? '' : 'shadow-xl border border-slate-300'
         }`}
-        style={{ padding: '4.5mm' }}
+        style={{ ...sheetSizeStyle, padding: '4.5mm' }}
       >
         {/* Full-Page Ornate Geometric Lattice Frame */}
         <svg
@@ -422,14 +430,14 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
                             isDenseRows ? 'py-1.5 text-[12.5px]' : 'py-2.5 text-[15.5px]'
                           }`}
                         >
-                          {row.dateText || '—'}
+                          {row.dateText || ''}
                         </td>
                         <td
                           className={`border-r-[1.8px] border-slate-800 px-2 font-bold ${
                             isDenseRows ? 'py-1.5 text-[12.5px]' : 'py-2.5 text-[15.5px]'
                           }`}
                         >
-                          {row.dayName || '—'}
+                          {row.dayName || ''}
                         </td>
                         <td
                           className={`${
@@ -438,7 +446,7 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
                             isDenseRows ? 'py-1.5 text-[12.5px]' : 'py-2.5 text-[15.5px]'
                           }`}
                         >
-                          <span>{row.morningSubject || '—'}</span>
+                          <span>{row.morningSubject || ''}</span>
                           {row.morningTag && (
                             <span className="inline-block ml-1 text-[10.5px] font-semibold">
                               {row.morningTag}
@@ -453,7 +461,7 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
                               isDenseRows ? 'py-1.5 text-[12px]' : 'py-2 text-[14.8px]'
                             }`}
                           >
-                            <span>{row.afternoonSubject || '*'}</span>
+                            <span>{row.afternoonSubject || ''}</span>
                             {row.afternoonTag && (
                               <span className="inline-block ml-1 text-[11px] font-semibold">
                                 {row.afternoonTag}
@@ -470,7 +478,7 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
                               isDenseRows ? 'py-1.5 text-[12px]' : 'py-2 text-[13.5px]'
                             }`}
                           >
-                            {row.extraValues?.[col.id] || '—'}
+                            {row.extraValues?.[col.id] || ''}
                           </td>
                         ))}
                       </tr>
@@ -523,9 +531,11 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
       <div
         data-testid="exam-routine-sheet"
         data-design="royal-academy"
+        data-page-size={pageSize}
         className={`a4-sheet-exact print-page relative bg-white text-slate-900 select-none flex flex-col justify-between p-7 ${
           isPrintMode ? '' : 'shadow-xl border border-slate-300'
         }`}
+        style={sheetSizeStyle}
       >
         <div className="w-full h-full border-[3px] border-[#1E3A8A] rounded-md p-5 flex flex-col gap-4 relative overflow-hidden">
           <RoutineWatermark
@@ -616,13 +626,13 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
                     className={`border-t border-slate-300 ${idx % 2 === 1 ? 'bg-blue-50/55' : 'bg-white'}`}
                   >
                     <td className="py-2.5 px-2 border-r border-slate-300 font-mono-num font-bold text-[13.5px] text-[#0B162C]">
-                      {row.dateText || '—'}
+                      {row.dateText || ''}
                     </td>
                     <td className="py-2.5 px-2 border-r border-slate-300 font-bold text-[13.5px]">
-                      {row.dayName || '—'}
+                      {row.dayName || ''}
                     </td>
                     <td className={`py-2.5 px-2 ${showAfternoon || hasExtraCols ? 'border-r border-slate-300' : ''} font-bold text-[14px]`}>
-                      <span>{row.morningSubject || '—'}</span>
+                      <span>{row.morningSubject || ''}</span>
                       {row.morningTag && (
                         <span className="inline-block ml-1 text-[10.5px] font-semibold text-[#1E3A8A]">
                           {row.morningTag}
@@ -631,7 +641,7 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
                     </td>
                     {showAfternoon && (
                       <td className={`py-2.5 px-2 ${hasExtraCols ? 'border-r border-slate-300' : ''} font-bold text-[13.5px]`}>
-                        <span>{row.afternoonSubject || '*'}</span>
+                        <span>{row.afternoonSubject || ''}</span>
                         {row.afternoonTag && (
                           <span className="inline-block ml-1 text-[11px] font-semibold text-[#1E3A8A]">
                             {row.afternoonTag}
@@ -641,7 +651,7 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
                     )}
                     {extraCols.map((col, cIdx) => (
                       <td key={col.id} className={`py-2.5 px-2 ${cIdx < extraCols.length - 1 ? 'border-r border-slate-300' : ''} font-semibold text-[12.5px]`}>
-                        {row.extraValues?.[col.id] || '—'}
+                        {row.extraValues?.[col.id] || ''}
                       </td>
                     ))}
                   </tr>
@@ -690,10 +700,11 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
       <div
         data-testid="exam-routine-sheet"
         data-design="madrasah-emerald"
+        data-page-size={pageSize}
         className={`a4-sheet-exact print-page relative bg-white text-slate-900 select-none ${
           isPrintMode ? '' : 'shadow-xl border border-slate-300'
         }`}
-        style={{ padding: '7mm' }}
+        style={{ ...sheetSizeStyle, padding: '7mm' }}
       >
         <div className="w-full h-full border-[4px] border-double border-[#065F46] p-5 flex flex-col gap-4 relative">
           {/* Ornate Emerald Corners */}
@@ -791,13 +802,13 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
                     className={`border-t border-[#065F46]/45 ${idx % 2 === 1 ? 'bg-[#ECFDF5]/60' : 'bg-white'}`}
                   >
                     <td className="py-2.5 px-2 border-r border-[#065F46]/45 font-mono-num font-bold text-[13.5px]">
-                      {row.dateText || '—'}
+                      {row.dateText || ''}
                     </td>
                     <td className="py-2.5 px-2 border-r border-[#065F46]/45 font-bold text-[13.5px]">
-                      {row.dayName || '—'}
+                      {row.dayName || ''}
                     </td>
                     <td className={`py-2.5 px-2 ${showAfternoon || hasExtraCols ? 'border-r border-[#065F46]/45' : ''} font-bold text-[14px]`}>
-                      <span>{row.morningSubject || '—'}</span>
+                      <span>{row.morningSubject || ''}</span>
                       {row.morningTag && (
                         <span className="inline-block ml-1 text-[10.5px] font-semibold text-[#065F46]">
                           {row.morningTag}
@@ -806,7 +817,7 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
                     </td>
                     {showAfternoon && (
                       <td className={`py-2.5 px-2 ${hasExtraCols ? 'border-r border-[#065F46]/45' : ''} font-bold text-[13.5px]`}>
-                        <span>{row.afternoonSubject || '*'}</span>
+                        <span>{row.afternoonSubject || ''}</span>
                         {row.afternoonTag && (
                           <span className="inline-block ml-1 text-[11px] font-semibold text-[#065F46]">
                             {row.afternoonTag}
@@ -816,7 +827,7 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
                     )}
                     {extraCols.map((col, cIdx) => (
                       <td key={col.id} className={`py-2.5 px-2 ${cIdx < extraCols.length - 1 ? 'border-r border-[#065F46]/45' : ''} font-semibold text-[12.5px]`}>
-                        {row.extraValues?.[col.id] || '—'}
+                        {row.extraValues?.[col.id] || ''}
                       </td>
                     ))}
                   </tr>
@@ -858,9 +869,11 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
       <div
         data-testid="exam-routine-sheet"
         data-design="modern-teal"
+        data-page-size={pageSize}
         className={`a4-sheet-exact print-page relative bg-white text-slate-900 select-none flex flex-col justify-between ${
           isPrintMode ? '' : 'shadow-xl border border-slate-300'
         }`}
+        style={sheetSizeStyle}
       >
         <div className="relative overflow-hidden px-9 pt-6 pb-7">
           <svg viewBox="0 0 800 150" preserveAspectRatio="none" className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
@@ -943,13 +956,13 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
                     className={`border-t border-teal-200 ${idx % 2 === 1 ? 'bg-teal-50/45' : 'bg-white'}`}
                   >
                     <td className="py-2.5 px-2 border-r border-teal-200 font-mono-num font-bold text-[13.5px]">
-                      {row.dateText || '—'}
+                      {row.dateText || ''}
                     </td>
                     <td className="py-2.5 px-2 border-r border-teal-200 font-bold text-[13.5px]">
-                      {row.dayName || '—'}
+                      {row.dayName || ''}
                     </td>
                     <td className={`py-2.5 px-2 ${showAfternoon || hasExtraCols ? 'border-r border-teal-200' : ''} font-bold text-[14px]`}>
-                      <span>{row.morningSubject || '—'}</span>
+                      <span>{row.morningSubject || ''}</span>
                       {row.morningTag && (
                         <span className="inline-block ml-1 text-[10.5px] font-semibold text-[#0F766E]">
                           {row.morningTag}
@@ -958,7 +971,7 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
                     </td>
                     {showAfternoon && (
                       <td className={`py-2.5 px-2 ${hasExtraCols ? 'border-r border-teal-200' : ''} font-bold text-[13.5px]`}>
-                        <span>{row.afternoonSubject || '*'}</span>
+                        <span>{row.afternoonSubject || ''}</span>
                         {row.afternoonTag && (
                           <span className="inline-block ml-1 text-[11px] font-semibold text-[#0F766E]">
                             {row.afternoonTag}
@@ -968,7 +981,7 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
                     )}
                     {extraCols.map((col, cIdx) => (
                       <td key={col.id} className={`py-2.5 px-2 ${cIdx < extraCols.length - 1 ? 'border-r border-teal-200' : ''} font-semibold text-[12.5px]`}>
-                        {row.extraValues?.[col.id] || '—'}
+                        {row.extraValues?.[col.id] || ''}
                       </td>
                     ))}
                   </tr>
@@ -1008,10 +1021,11 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
     <div
       data-testid="exam-routine-sheet"
       data-design="classic-ledger"
+      data-page-size={pageSize}
       className={`a4-sheet-exact print-page relative bg-white text-slate-950 select-none ${
         isPrintMode ? '' : 'shadow-xl border border-slate-300'
       }`}
-      style={{ padding: '10mm' }}
+      style={{ ...sheetSizeStyle, padding: '10mm' }}
     >
       <div className="w-full h-full border-2 border-slate-950 p-6 flex flex-col gap-5 relative">
         <RoutineWatermark
@@ -1078,13 +1092,13 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
               {data.rows.map((row) => (
                 <tr key={row.id} className="border-t border-slate-900">
                   <td className="py-2.5 px-2 border-r border-slate-900 font-mono-num font-bold text-[13.5px]">
-                    {row.dateText || '—'}
+                    {row.dateText || ''}
                   </td>
                   <td className="py-2.5 px-2 border-r border-slate-900 font-bold text-[13.5px]">
-                    {row.dayName || '—'}
+                    {row.dayName || ''}
                   </td>
                   <td className={`py-2.5 px-2 ${showAfternoon || hasExtraCols ? 'border-r border-slate-900' : ''} font-bold text-[14px]`}>
-                    <span>{row.morningSubject || '—'}</span>
+                    <span>{row.morningSubject || ''}</span>
                     {row.morningTag && (
                       <span className="inline-block ml-1 text-[10.5px] font-semibold">
                         {row.morningTag}
@@ -1093,7 +1107,7 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
                   </td>
                   {showAfternoon && (
                     <td className={`py-2.5 px-2 ${hasExtraCols ? 'border-r border-slate-900' : ''} font-bold text-[13.5px]`}>
-                      <span>{row.afternoonSubject || '*'}</span>
+                      <span>{row.afternoonSubject || ''}</span>
                       {row.afternoonTag && (
                         <span className="inline-block ml-1 text-[11px] font-semibold">
                           {row.afternoonTag}
@@ -1103,7 +1117,7 @@ export const ExamRoutineDocumentSheet: React.FC<ExamRoutineDocumentSheetProps> =
                   )}
                   {extraCols.map((col, cIdx) => (
                     <td key={col.id} className={`py-2.5 px-2 ${cIdx < extraCols.length - 1 ? 'border-r border-slate-900' : ''} font-semibold text-[12.5px]`}>
-                      {row.extraValues?.[col.id] || '—'}
+                      {row.extraValues?.[col.id] || ''}
                     </td>
                   ))}
                 </tr>

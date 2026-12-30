@@ -1,7 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-export const A4_WIDTH_PX = 210 * 3.7795275591; // ~793.7px
-export const A4_HEIGHT_PX = 297 * 3.7795275591; // ~1122.52px
+const MM_TO_PX = 3.7795275591;
+export const A4_WIDTH_PX = 210 * MM_TO_PX; // ~793.7px
+export const A4_HEIGHT_PX = 297 * MM_TO_PX; // ~1122.52px
 
 interface ScaledA4PreviewProps {
   /** Explicit zoom factor (e.g. 0.65). Pass null for automatic fit-to-container-width. */
@@ -10,11 +11,15 @@ interface ScaledA4PreviewProps {
   onEffectiveScaleChange?: (scale: number) => void;
   /** Optional max height class for scrollable preview viewport. */
   maxHeightClassName?: string;
+  /** Optional paper width in mm (defaults to A4 210mm). */
+  widthMm?: number;
+  /** Optional paper height in mm (defaults to A4 297mm). */
+  heightMm?: number;
   children: React.ReactNode;
 }
 
 /**
- * Renders an A4 portrait document at its true 210mm width and scales it down
+ * Renders a portrait print document at its true mm width (A4 or Legal) and scales it down
  * into a properly sized outer layout box so flex containers never clip the
  * left/right/top/bottom edges of the sheet.
  */
@@ -22,12 +27,17 @@ export const ScaledA4Preview: React.FC<ScaledA4PreviewProps> = ({
   zoom,
   onEffectiveScaleChange,
   maxHeightClassName = 'max-h-[calc(100vh-190px)]',
+  widthMm = 210,
+  heightMm = 297,
   children,
 }) => {
+  const sheetWidthPx = widthMm * MM_TO_PX;
+  const minSheetHeightPx = heightMm * MM_TO_PX;
+
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const sheetMeasureRef = useRef<HTMLDivElement | null>(null);
   const [viewportWidth, setViewportWidth] = useState<number>(600);
-  const [sheetHeight, setSheetHeight] = useState<number>(A4_HEIGHT_PX);
+  const [sheetHeight, setSheetHeight] = useState<number>(minSheetHeightPx);
 
   useLayoutEffect(() => {
     const el = viewportRef.current;
@@ -49,23 +59,26 @@ export const ScaledA4Preview: React.FC<ScaledA4PreviewProps> = ({
     const sheetEl = sheetMeasureRef.current;
     if (!sheetEl) return;
     const measureSheet = () => {
-      const h = Math.max(A4_HEIGHT_PX, sheetEl.scrollHeight || sheetEl.offsetHeight || A4_HEIGHT_PX);
+      const h = Math.max(
+        minSheetHeightPx,
+        sheetEl.scrollHeight || sheetEl.offsetHeight || minSheetHeightPx
+      );
       setSheetHeight(h);
     };
     measureSheet();
     const ro = new ResizeObserver(measureSheet);
     ro.observe(sheetEl);
     return () => ro.disconnect();
-  }, [children]);
+  }, [children, minSheetHeightPx, widthMm]);
 
-  const fitScale = Math.min(1, Math.max(0.28, viewportWidth / A4_WIDTH_PX));
+  const fitScale = Math.min(1, Math.max(0.28, viewportWidth / sheetWidthPx));
   const effectiveScale = zoom === null ? fitScale : zoom;
 
   useEffect(() => {
     onEffectiveScaleChange?.(effectiveScale);
   }, [effectiveScale, onEffectiveScaleChange]);
 
-  const scaledWidth = Math.ceil(A4_WIDTH_PX * effectiveScale);
+  const scaledWidth = Math.ceil(sheetWidthPx * effectiveScale);
   const scaledHeight = Math.ceil(sheetHeight * effectiveScale);
 
   return (
@@ -86,7 +99,7 @@ export const ScaledA4Preview: React.FC<ScaledA4PreviewProps> = ({
             position: 'absolute',
             top: 0,
             left: 0,
-            width: `${A4_WIDTH_PX}px`,
+            width: `${sheetWidthPx}px`,
             transformOrigin: 'top left',
             transform: `scale(${effectiveScale})`,
             backgroundColor: '#ffffff',

@@ -52,6 +52,7 @@ import {
   applyPrintOrientation,
   downloadPrintableHtml,
   PrintOrientation,
+  PrintPaperSize,
   triggerNativePrint,
 } from './utils/printDocument';
 import {
@@ -609,9 +610,16 @@ export default function App() {
       ? 'landscape'
       : 'portrait';
 
+  const currentPaperSize: PrintPaperSize =
+    printTarget === 'madrasa-weekly' && draftWeeklyList.pageSize === 'legal'
+      ? 'legal'
+      : printTarget === 'exam-routine' && draftExamRoutine.pageSize === 'legal'
+        ? 'legal'
+        : 'a4';
+
   useEffect(() => {
-    applyPrintOrientation(currentOrientation);
-  }, [currentOrientation]);
+    applyPrintOrientation(currentOrientation, currentPaperSize);
+  }, [currentOrientation, currentPaperSize]);
 
   const handleSaveVoucher = (voucher: PremiumVoucher) => {
     setSavedVouchers((prev) => {
@@ -853,8 +861,8 @@ export default function App() {
     setCurrentUser(null);
   };
 
-  const executePrint = (orientation: PrintOrientation) => {
-    triggerNativePrint(orientation).then((opened) => {
+  const executePrint = (orientation: PrintOrientation, paperSize: PrintPaperSize = 'a4') => {
+    triggerNativePrint(orientation, paperSize).then((opened) => {
       if (!opened) {
         setPrintHelperOpen(true);
       }
@@ -994,44 +1002,49 @@ export default function App() {
   };
 
   const handlePrintExamRoutine = (targetEr: ExamRoutineData = draftExamRoutine) => {
+    const paperSize: PrintPaperSize = targetEr.pageSize === 'legal' ? 'legal' : 'a4';
     flushSync(() => {
       if (targetEr !== draftExamRoutine) {
         setDraftExamRoutine(targetEr);
       }
       setPrintTarget('exam-routine');
     });
-    executePrint('portrait');
+    executePrint('portrait', paperSize);
   };
 
   const handleDownloadExamRoutinePrintFile = () => {
+    const paperSize: PrintPaperSize = draftExamRoutine.pageSize === 'legal' ? 'legal' : 'a4';
     flushSync(() => {
       setPrintTarget('exam-routine');
     });
-    applyPrintOrientation('portrait');
+    applyPrintOrientation('portrait', paperSize);
     const safeTitle = (draftExamRoutine.examTitle || 'ExamRoutine').trim().replace(/\s+/g, '_');
     downloadPrintableHtml(
       '#mbc-print-sheet-root',
       `ExamRoutine_${safeTitle}`,
       `Exam Routine — ${draftExamRoutine.institutionNameBn || draftExamRoutine.institutionNameEn}`,
-      'portrait'
+      'portrait',
+      paperSize
     );
   };
 
   const handlePrintWeeklyList = (targetWl: MadrasaWeeklyListConfig = draftWeeklyList) => {
+    const paperSize: PrintPaperSize = targetWl.pageSize === 'legal' ? 'legal' : 'a4';
     flushSync(() => {
       if (targetWl !== draftWeeklyList) {
         setDraftWeeklyList(targetWl);
       }
       setPrintTarget('madrasa-weekly');
     });
-    executePrint('portrait');
+    executePrint('portrait', paperSize);
   };
 
   const handleDownloadWeeklyListPrintFile = () => {
+    const paperSize: PrintPaperSize = draftWeeklyList.pageSize === 'legal' ? 'legal' : 'a4';
     flushSync(() => {
       setPrintTarget('madrasa-weekly');
     });
-    applyPrintOrientation('portrait');
+    applyPrintOrientation('portrait', paperSize);
     const safeTitle = (draftWeeklyList.sheetNoLabel || draftWeeklyList.listTitle || 'WeeklyList')
       .trim()
       .replace(/[^a-zA-Z0-9\u0980-\u09FF_-]+/g, '_');
@@ -1039,7 +1052,8 @@ export default function App() {
       '#mbc-print-sheet-root',
       `MadrasaWeeklyList_${safeTitle}`,
       `${draftWeeklyList.institutionName} — ${draftWeeklyList.listTitle}`,
-      'portrait'
+      'portrait',
+      paperSize
     );
   };
 
@@ -1647,9 +1661,10 @@ export default function App() {
                   <div>
                     পেপার সাইজ:{' '}
                     <span className="font-semibold text-slate-900">
+                      {currentPaperSize === 'legal' ? 'Legal' : 'A4'}{' '}
                       {currentOrientation === 'landscape'
-                        ? 'A4 Landscape (আড়াআড়ি)'
-                        : 'A4 Portrait (লম্বালম্বি)'}
+                        ? 'Landscape (আড়াআড়ি)'
+                        : 'Portrait (লম্বালম্বি)'}
                     </span>
                   </div>
                   <div>মার্জিন: None · Background Graphics: চালু (On)</div>
@@ -1714,7 +1729,7 @@ export default function App() {
                     className="px-4 py-2 rounded-lg bg-[#1E3A8A] hover:bg-[#172D6B] text-white text-xs font-semibold flex items-center gap-1.5"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    প্রিন্ট-রেডি A4 ফাইল ডাউনলোড
+                    প্রিন্ট-রেডি {currentPaperSize === 'legal' ? 'Legal' : 'A4'} ফাইল ডাউনলোড
                   </button>
                 </div>
               </div>

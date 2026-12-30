@@ -1,6 +1,8 @@
 import React from 'react';
 import {
+  MADRASA_PAGE_DIMENSIONS,
   MadrasaWeeklyListConfig,
+  resolvePageSize,
   toBanglaDigits,
   WeeklyExamDesignId,
 } from '../utils/madrasaWeeklyLogic';
@@ -88,9 +90,26 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
   const extraColumns = data.extraColumns || [];
   const totalRows = data.days.reduce((sum, day) => sum + Math.max(1, day.rows.length), 0);
 
-  // Auto-tighten row heights slightly if user adds more than 36 rows so it fits neatly on A4 portrait
-  const rowHeightPx =
-    totalRows <= 30 ? 25.5 : totalRows <= 36 ? 22.8 : totalRows <= 42 ? 19.8 : 17.5;
+  const pageSize = resolvePageSize(data.pageSize);
+  const pageDim = MADRASA_PAGE_DIMENSIONS[pageSize];
+  const isLegal = pageSize === 'legal';
+
+  // Auto-tighten row heights slightly if user adds more rows so it fits neatly on A4 or Legal portrait
+  const rowHeightPx = isLegal
+    ? totalRows <= 30
+      ? 30
+      : totalRows <= 36
+        ? 27.5
+        : totalRows <= 42
+          ? 24
+          : 20.5
+    : totalRows <= 30
+      ? 25.5
+      : totalRows <= 36
+        ? 22.8
+        : totalRows <= 42
+          ? 19.8
+          : 17.5;
   const cellFontPx =
     totalRows <= 36 ? 13.5 : totalRows <= 42 ? 12.2 : 11.2;
 
@@ -102,12 +121,14 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
 
   return (
     <div
+      data-testid="madrasa-weekly-sheet"
+      data-page-size={pageSize}
       className={`a4-sheet relative bg-white text-black mx-auto overflow-hidden ${
         isPrintMode ? 'print-page' : ''
       }`}
       style={{
-        width: '210mm',
-        minHeight: '297mm',
+        width: `${pageDim.widthMm}mm`,
+        minHeight: `${pageDim.heightMm}mm`,
         padding: isClassic ? '9mm 7.5mm 7mm 7.5mm' : '8.5mm 7.5mm 7mm 7.5mm',
         fontFamily: "'Noto Sans Bengali', 'Hind Siliguri', 'SolaimanLipi', sans-serif",
         color: '#000000',
@@ -155,7 +176,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
         />
       )}
 
-      <div className="relative flex flex-col justify-between" style={{ zIndex: 1, minHeight: '280mm' }}>
+      <div className="relative flex flex-col justify-between" style={{ zIndex: 1, minHeight: `${pageDim.innerMinHeightMm}mm` }}>
         <div>
           {/* HEADER */}
           <div className="relative text-center mb-1">
@@ -389,19 +410,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
                           wordBreak: 'break-word',
                         }}
                       >
-                        {hasTask ? (
-                          <span dir="auto">{row.task}</span>
-                        ) : data.showDottedLines ? (
-                          <div
-                            aria-hidden="true"
-                            style={{
-                              width: '100%',
-                              borderBottom: `1.6px dotted ${isClassic ? '#111111' : theme.border}`,
-                              transform: 'translateY(3px)',
-                              opacity: isClassic ? 0.9 : 0.6,
-                            }}
-                          />
-                        ) : null}
+                        {hasTask ? <span dir="auto">{row.task}</span> : null}
                       </td>
 
                       {extraColumns.map((col) => {
@@ -419,19 +428,7 @@ export const MadrasaWeeklyListSheet: React.FC<MadrasaWeeklyListSheetProps> = ({
                               wordBreak: 'break-word',
                             }}
                           >
-                            {val.trim() ? (
-                              <span dir="auto">{val}</span>
-                            ) : data.showDottedLines ? (
-                              <div
-                                aria-hidden="true"
-                                style={{
-                                  width: '100%',
-                                  borderBottom: `1.4px dotted ${isClassic ? '#111111' : theme.border}`,
-                                  transform: 'translateY(3px)',
-                                  opacity: 0.7,
-                                }}
-                              />
-                            ) : null}
+                            {val.trim() ? <span dir="auto">{val}</span> : null}
                           </td>
                         );
                       })}

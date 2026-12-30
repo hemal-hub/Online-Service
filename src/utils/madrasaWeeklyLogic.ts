@@ -22,9 +22,45 @@ export interface WeeklyDayBlock {
   rows: WeeklySubjectRow[];
 }
 
+export type MadrasaPageSize = 'a4' | 'legal';
+
+export const MADRASA_PAGE_DIMENSIONS: Record<
+  MadrasaPageSize,
+  {
+    widthMm: number;
+    heightMm: number;
+    innerMinHeightMm: number;
+    label: string;
+    shortLabel: string;
+    cssSize: string;
+  }
+> = {
+  a4: {
+    widthMm: 210,
+    heightMm: 297,
+    innerMinHeightMm: 280,
+    label: 'A4 (210 × 297 মিমি)',
+    shortLabel: 'A4',
+    cssSize: 'A4',
+  },
+  legal: {
+    widthMm: 215.9,
+    heightMm: 355.6,
+    innerMinHeightMm: 338,
+    label: 'Legal (215.9 × 355.6 মিমি)',
+    shortLabel: 'Legal',
+    cssSize: 'legal',
+  },
+};
+
+export function resolvePageSize(size?: string): MadrasaPageSize {
+  return size === 'legal' ? 'legal' : 'a4';
+}
+
 export interface MadrasaWeeklyListConfig {
   id: string;
   design: WeeklyExamDesignId;
+  pageSize?: MadrasaPageSize;
   institutionName: string;
   address: string;
   classLabel: string;
@@ -111,6 +147,7 @@ export function createDefaultMadrasaWeeklyList(): MadrasaWeeklyListConfig {
   return {
     id: `wl-${Date.now()}`,
     design: 'classic-exact',
+    pageSize: 'a4',
     institutionName: 'আল-আকসা মডেল মাদরাসা',
     address: 'পদমশ্রী সিমেরহাটি, মদন, নেত্রকোনা ।',
     classLabel: 'শ্রেণি : প্লে/২০২৬ইং',
@@ -121,7 +158,7 @@ export function createDefaultMadrasaWeeklyList(): MadrasaWeeklyListConfig {
     colSubjectLabel: 'বিষয়',
     colTaskLabel: 'পড়া / বাড়ির কাজ',
     extraColumns: [],
-    showDottedLines: true,
+    showDottedLines: false,
     logoDataUrl: '',
     showWatermark: false,
     days: [
@@ -213,6 +250,7 @@ export function createBlankMadrasaWeeklyList(): MadrasaWeeklyListConfig {
   return {
     id: `wl-${ts}`,
     design: 'classic-exact',
+    pageSize: 'a4',
     institutionName: 'মাদরাসার নাম লিখুন',
     address: 'ঠিকানা লিখুন',
     classLabel: 'শ্রেণি : ',
@@ -223,7 +261,7 @@ export function createBlankMadrasaWeeklyList(): MadrasaWeeklyListConfig {
     colSubjectLabel: 'বিষয়',
     colTaskLabel: 'পড়া / বাড়ির কাজ',
     extraColumns: [],
-    showDottedLines: true,
+    showDottedLines: false,
     logoDataUrl: '',
     showWatermark: false,
     days: ['শনিবার', 'রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার'].map(
@@ -264,6 +302,8 @@ export function loadDraftWeeklyList(uid: string): MadrasaWeeklyListConfig {
     return {
       ...createDefaultMadrasaWeeklyList(),
       ...parsed,
+      pageSize: resolvePageSize(parsed.pageSize),
+      showDottedLines: false,
       extraColumns: Array.isArray(parsed.extraColumns) ? parsed.extraColumns : [],
       instructions: Array.isArray(parsed.instructions) ? parsed.instructions : [],
     };

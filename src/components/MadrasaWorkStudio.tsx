@@ -37,7 +37,12 @@ import {
 import { ExamRoutineDocumentSheet } from './ExamRoutineDocumentSheet';
 import { MadrasaWeeklyListEditor } from './MadrasaWeeklyListEditor';
 import { ScaledA4Preview } from './ScaledA4Preview';
-import { MadrasaWeeklyListConfig } from '../utils/madrasaWeeklyLogic';
+import {
+  MADRASA_PAGE_DIMENSIONS,
+  MadrasaPageSize,
+  MadrasaWeeklyListConfig,
+  resolvePageSize,
+} from '../utils/madrasaWeeklyLogic';
 
 export type MadrasaWorkSection = 'weekly' | 'routine';
 
@@ -598,6 +603,30 @@ export const MadrasaWorkStudio: React.FC<MadrasaWorkStudioProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <div
+                className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 p-0.5"
+                role="group"
+                aria-label="পেইজ সাইজ"
+              >
+                {(['a4', 'legal'] as MadrasaPageSize[]).map((sz) => {
+                  const active = resolvePageSize(examRoutine.pageSize) === sz;
+                  return (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => updateField('pageSize', sz)}
+                      title={MADRASA_PAGE_DIMENSIONS[sz].label}
+                      className={`px-2.5 py-1.5 rounded-lg text-[12px] font-extrabold cursor-pointer transition-all ${
+                        active
+                          ? 'bg-emerald-600 text-white shadow-sm'
+                          : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      {MADRASA_PAGE_DIMENSIONS[sz].shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
               <button
                 type="button"
                 onClick={handleSave}
@@ -620,7 +649,7 @@ export const MadrasaWorkStudio: React.FC<MadrasaWorkStudioProps> = ({
                 className="btn-anim btn-anim-emerald px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-[12.5px] font-extrabold shadow-md shadow-emerald-600/20 inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Printer className="w-4 h-4" />
-                প্রিন্ট (A4)
+                প্রিন্ট ({MADRASA_PAGE_DIMENSIONS[resolvePageSize(examRoutine.pageSize)].shortLabel})
               </button>
             </div>
           </div>
@@ -1149,7 +1178,7 @@ export const MadrasaWorkStudio: React.FC<MadrasaWorkStudioProps> = ({
                               onChange={(e) =>
                                 handleUpdateRow(idx, { afternoonSubject: e.target.value })
                               }
-                              placeholder="বিষয়ের নাম (ফাঁকা থাকলে * দিন)"
+                              placeholder="বিষয়ের নাম (ফাঁকা রাখলে খালি থাকবে)"
                               className={inputClass}
                             />
                           </div>
@@ -1515,6 +1544,8 @@ export const MadrasaWorkStudio: React.FC<MadrasaWorkStudioProps> = ({
           <ScaledA4Preview
             zoom={zoomValue}
             onEffectiveScaleChange={setEffectiveScale}
+            widthMm={MADRASA_PAGE_DIMENSIONS[resolvePageSize(examRoutine.pageSize)].widthMm}
+            heightMm={MADRASA_PAGE_DIMENSIONS[resolvePageSize(examRoutine.pageSize)].heightMm}
           >
             <ExamRoutineDocumentSheet data={examRoutine} />
           </ScaledA4Preview>
