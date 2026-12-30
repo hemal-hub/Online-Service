@@ -18,6 +18,7 @@ import {
   ActiveWorkspace,
   ActivityLogEntry,
   CustomerRecord,
+  DailyLedgerEntry,
   ExpenseRecord,
   InventoryItem,
   PosInvoice,
@@ -40,6 +41,11 @@ import {
   FeatureVisibilityConfig,
   normalizeHiddenWorkspaces,
 } from './featureVisibilityLogic';
+import {
+  buildDailyEntryId,
+  sanitizeMoneyAmount,
+  upsertDailyLedgerEntry,
+} from './dailyIncomeLogic';
 
 const LS_THEME_KEY = 'hos_theme_mode_v1';
 const LS_STAFF_KEY = 'hos_admin_staff_v1';
@@ -54,6 +60,7 @@ function userBusinessKeys(uid: string) {
     INVENTORY: `hos_inventory_${safe}`,
     EXPENSES: `hos_expenses_${safe}`,
     PRINT_ORDERS: `hos_print_orders_${safe}`,
+    DAILY_LEDGER: `hos_daily_ledger_${safe}`,
   };
 }
 
@@ -126,6 +133,7 @@ export interface UserBusinessBundle {
   inventory: InventoryItem[];
   expenses: ExpenseRecord[];
   printOrders: PrintScanOrder[];
+  dailyLedger: DailyLedgerEntry[];
 }
 
 export async function loadUserBusinessBundle(uid: string): Promise<UserBusinessBundle> {
@@ -136,6 +144,7 @@ export async function loadUserBusinessBundle(uid: string): Promise<UserBusinessB
     inventory: readLocalList<InventoryItem>(keys.INVENTORY, []),
     expenses: readLocalList<ExpenseRecord>(keys.EXPENSES, []),
     printOrders: readLocalList<PrintScanOrder>(keys.PRINT_ORDERS, []),
+    dailyLedger: readLocalList<DailyLedgerEntry>(keys.DAILY_LEDGER, []),
   };
 
   if (!canUseFirebaseForUser(uid)) {
@@ -143,12 +152,13 @@ export async function loadUserBusinessBundle(uid: string): Promise<UserBusinessB
   }
 
   try {
-    const [invSnap, custSnap, stockSnap, expSnap, ordSnap] = await Promise.all([
+    const [invSnap, custSnap, stockSnap, expSnap, ordSnap, ledgerSnap] = await Promise.all([
       getDocs(query(collection(db, 'users', uid, 'invoices'), orderBy('updatedAt', 'desc'), limit(150))).catch(() => null),
       getDocs(query(collection(db, 'users', uid, 'customers'), orderBy('updatedAt', 'desc'), limit(150))).catch(() => null),
       getDocs(query(collection(db, 'users', uid, 'inventory'), orderBy('updatedAt', 'desc'), limit(150))).catch(() => null),
       getDocs(query(collection(db, 'users', uid, 'expenses'), orderBy('createdAt', 'desc'), limit(150))).catch(() => null),
       getDocs(query(collection(db, 'users', uid, 'printOrders'), orderBy('updatedAt', 'desc'), limit(150))).catch(() => null),
+      getDocs(query(collection(db, 'users', uid, 'dailyLedger'), orderBy('date', 'desc'), limit(365))).catch(() => null),
     ]);
 
     const invoices = invSnap
@@ -186,13 +196,26 @@ export async function loadUserBusinessBundle(uid: string): Promise<UserBusinessB
         })
       : localBundle.printOrders;
 
+    const dailyLedger = ledgerSnap
+      ? ledgerSnap.docs.map((d) => {
+          const data = d.data();
+          return {
+            ...(data as DailyLedgerEntry),
+            id: d.id,
+            createdAt: toIso(data.createdAt),
+            updatedAt: toIso(data.updatedAt),
+          };
+        })
+      : localBundle.dailyLedger;
+
     if (invSnap) writeLocalList(keys.INVOICES, invoices);
     if (custSnap) writeLocalList(keys.CUSTOMERS, customers);
     if (stockSnap) writeLocalList(keys.INVENTORY, inventory);
     if (expSnap) writeLocalList(keys.EXPENSES, expenses);
     if (ordSnap) writeLocalList(keys.PRINT_ORDERS, printOrders);
+    if (ledgerSnap) writeLocalList(keys.DAILY_LEDGER, dailyLedger);
 
-    return { invoices, customers, inventory, expenses, printOrders };
+    return { invoices, customers, inventory, expenses, printOrders, dailyLedger };
   } catch {
     return localBundle;
   }
@@ -460,6 +483,82 @@ export async function deletePrintOrderForUser(uid: string, orderId: string): Pro
     await deleteDoc(doc(db, 'users', uid, 'printOrders', orderId));
   } catch {
     // ignore
+  }
+}
+
+export async function saveDailyLedgerEntryForUser(
+  uid: string,
+  entry: DailyLedgerEntry
+): Promise<DailyLedgerEntry> {
+  const keys = userBusinessKeys(uid);
+  const current = readLocalList<DailyLedgerEntry>(keys.DAILY_LEDGER, []);
+  const cleanId = sanitizeBusinessId(entry.id || buildDailyEntryId(entry.date), 'day');
+  const income = sanitizeMoneyAmount(entry.income);
+  const expense = sanitizeMoneyAmount(entry.expense);
+  const netProfit = Math.round((income - expense) * 100) / 100;
+  const nowIso = new Date().toISOString();
+
+  const nextRecord: DailyLedgerEntry = {
+    id: cleanId,
+    ownerId: uid,
+    date: (entry.date || '').slice(0, 10),
+    income,
+    expense,
+    netProfit,
+    note: (entry.note || '').trim().slice(0, 300),
+    createdAt: entry.createdAt || nowIso,
+    updatedAt: nowIso,
+  };
+
+  writeLocalList(keys.DAILY_LEDGER, upsertDailyLedgerEntry(current, nextRecord));
+
+  if (!canUseFirebaseForUser(uid)) return nextRecord;
+  const path = `users/${uid}/dailyLedger/${cleanId}`;
+  const ref = doc(db, 'users', uid, 'dailyLedger', cleanId);
+  try {
+    const existingSnap = await getDoc(ref);
+    if (existingSnap.exists()) {
+      await updateDoc(ref, {
+        date: nextRecord.date,
+        income: nextRecord.income,
+        expense: nextRecord.expense,
+        netProfit: nextRecord.netProfit,
+        note: nextRecord.note,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        id: nextRecord.id,
+        ownerId: nextRecord.ownerId,
+        date: nextRecord.date,
+        income: nextRecord.income,
+        expense: nextRecord.expense,
+        netProfit: nextRecord.netProfit,
+        note: nextRecord.note,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return nextRecord;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteDailyLedgerEntryForUser(
+  uid: string,
+  entryId: string
+): Promise<void> {
+  const keys = userBusinessKeys(uid);
+  writeLocalList(
+    keys.DAILY_LEDGER,
+    readLocalList<DailyLedgerEntry>(keys.DAILY_LEDGER, []).filter((e) => e.id !== entryId)
+  );
+  if (!canUseFirebaseForUser(uid)) return;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'dailyLedger', entryId));
+  } catch {
+    // ignore background delete failures when offline
   }
 }
 

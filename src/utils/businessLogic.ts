@@ -1,6 +1,7 @@
 import {
   ActivityLogEntry,
   CustomerRecord,
+  DailyLedgerEntry,
   ExpenseRecord,
   InventoryCategory,
   InventoryItem,
@@ -486,7 +487,8 @@ export function computeBusinessDashboardMetrics(
   inventory: InventoryItem[],
   expenses: ExpenseRecord[],
   printOrders: PrintScanOrder[],
-  todayIso: string = getLocalIsoDate()
+  todayIso: string = getLocalIsoDate(),
+  dailyLedger: DailyLedgerEntry[] = []
 ): BusinessDashboardMetrics {
   const currentMonthPrefix = todayIso.slice(0, 7);
 
@@ -527,6 +529,21 @@ export function computeBusinessDashboardMetrics(
     if (exp.date.startsWith(currentMonthPrefix)) monthlyExpenses += exp.amount;
   }
 
+  for (const entry of dailyLedger) {
+    const inc = Math.max(0, Number(entry.income) || 0);
+    const exp = Math.max(0, Number(entry.expense) || 0);
+    if (entry.date === todayIso) {
+      todaySales += inc;
+      todayCollected += inc;
+      todayExpenses += exp;
+    }
+    if (entry.date.startsWith(currentMonthPrefix)) {
+      monthlySales += inc;
+      monthlyCollected += inc;
+      monthlyExpenses += exp;
+    }
+  }
+
   const mergedCustomers = mergeCustomersWithOrderHistory(
     customers,
     vouchers,
@@ -551,8 +568,11 @@ export function computeBusinessDashboardMetrics(
     const dayIncome =
       vouchers.filter((v) => v.date === iso).reduce((s, v) => s + v.grandTotal, 0) +
       invoices.filter((i) => i.date === iso).reduce((s, i) => s + i.grandTotal, 0) +
-      printOrders.filter((o) => o.date === iso).reduce((s, o) => s + o.totalFee, 0);
-    const dayExpense = expenses.filter((e) => e.date === iso).reduce((s, e) => s + e.amount, 0);
+      printOrders.filter((o) => o.date === iso).reduce((s, o) => s + o.totalFee, 0) +
+      dailyLedger.filter((dEntry) => dEntry.date === iso).reduce((s, dEntry) => s + Math.max(0, Number(dEntry.income) || 0), 0);
+    const dayExpense =
+      expenses.filter((e) => e.date === iso).reduce((s, e) => s + e.amount, 0) +
+      dailyLedger.filter((dEntry) => dEntry.date === iso).reduce((s, dEntry) => s + Math.max(0, Number(dEntry.expense) || 0), 0);
     chart7Days.push({ date: iso, label, income: dayIncome, expense: dayExpense });
   }
 
@@ -565,10 +585,11 @@ export function computeBusinessDashboardMetrics(
     const mIncome =
       vouchers.filter((v) => v.date.startsWith(mPrefix)).reduce((s, v) => s + v.grandTotal, 0) +
       invoices.filter((i) => i.date.startsWith(mPrefix)).reduce((s, i) => s + i.grandTotal, 0) +
-      printOrders.filter((o) => o.date.startsWith(mPrefix)).reduce((s, o) => s + o.totalFee, 0);
-    const mExpense = expenses
-      .filter((e) => e.date.startsWith(mPrefix))
-      .reduce((s, e) => s + e.amount, 0);
+      printOrders.filter((o) => o.date.startsWith(mPrefix)).reduce((s, o) => s + o.totalFee, 0) +
+      dailyLedger.filter((dEntry) => dEntry.date.startsWith(mPrefix)).reduce((s, dEntry) => s + Math.max(0, Number(dEntry.income) || 0), 0);
+    const mExpense =
+      expenses.filter((e) => e.date.startsWith(mPrefix)).reduce((s, e) => s + e.amount, 0) +
+      dailyLedger.filter((dEntry) => dEntry.date.startsWith(mPrefix)).reduce((s, dEntry) => s + Math.max(0, Number(dEntry.expense) || 0), 0);
     chart6Months.push({ date: mPrefix, label, income: mIncome, expense: mExpense });
   }
 

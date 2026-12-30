@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   ActiveWorkspace,
   CustomerRecord,
+  DailyLedgerEntry,
   ExpenseRecord,
   InventoryItem,
   PosInvoice,
@@ -35,6 +36,7 @@ interface BusinessDashboardProps {
   inventory: InventoryItem[];
   expenses: ExpenseRecord[];
   printOrders: PrintScanOrder[];
+  dailyLedger?: DailyLedgerEntry[];
   hiddenWorkspaces?: ActiveWorkspace[];
   onNavigateWorkspace: (ws: ActiveWorkspace) => void;
 }
@@ -48,6 +50,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
   inventory,
   expenses,
   printOrders,
+  dailyLedger = [],
   hiddenWorkspaces = [],
   onNavigateWorkspace,
 }) => {
@@ -62,9 +65,11 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
         customers,
         inventory,
         expenses,
-        printOrders
+        printOrders,
+        undefined,
+        dailyLedger
       ),
-    [vouchers, invoices, customers, inventory, expenses, printOrders]
+    [vouchers, invoices, customers, inventory, expenses, printOrders, dailyLedger]
   );
 
   const series = chartWindow === '7d' ? metrics.chart7Days : metrics.chart6Months;
@@ -145,11 +150,21 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
         </div>
 
         <div className="relative flex flex-wrap items-center gap-3 shrink-0">
+          {canSee('daily-income') && (
+            <button
+              type="button"
+              onClick={() => onNavigateWorkspace('daily-income')}
+              className="cyber-cta group px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Wallet className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
+              দৈনিক হিসাব
+            </button>
+          )}
           {canSee('pos') && (
             <button
               type="button"
               onClick={() => onNavigateWorkspace('pos')}
-              className="cyber-cta group px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+              className={`${canSee('daily-income') ? 'cyber-ghost' : 'cyber-cta'} group px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer`}
             >
               <Plus className="w-4 h-4 transition-transform duration-200 group-hover:rotate-90" />
               নতুন POS ইনভয়েস
@@ -537,7 +552,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
 
         {recentOrders.length === 0 ? (
           <div className="p-8 text-center text-xs text-slate-500 dark:text-[#7d97a1]">
-            এখনো কোনো ইনভয়েস বা ভাউচার তৈরি হয়নি। উপরে “নতুন POS ইনভয়েস” বাটনে ক্লিক করে শুরু করুন।
+            এখনো কোনো ইনভয়েস বা ভাউচার তৈরি হয়নি। সারাদিনের মোট ইনকাম ও খরচ যোগ করতে “দৈনিক ইনকাম” বাটনে ক্লিক করুন অথবা “নতুন POS ইনভয়েস” তৈরি করুন।
           </div>
         ) : (
           <div className="overflow-x-auto">

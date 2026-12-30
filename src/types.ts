@@ -1,5 +1,6 @@
 export type ActiveWorkspace =
   | 'dashboard'
+  | 'daily-income'
   | 'pos'
   | 'customers'
   | 'inventory'
@@ -571,6 +572,20 @@ export interface ExpenseRecord {
   amount: number;
   note: string;
   createdAt: string;
+}
+
+export interface DailyLedgerEntry {
+  id: string;
+  ownerId: string;
+  date: string;
+  income: number;
+  expense: number;
+  netProfit: number;
+  cashIncome?: number;
+  onlineIncome?: number;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export type PrintOrderStatus = 'pending' | 'processing' | 'ready' | 'delivered';

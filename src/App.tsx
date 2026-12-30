@@ -10,6 +10,7 @@ import {
   CustomerRecord,
   CvData,
   CvPageMode,
+  DailyLedgerEntry,
   ExamRoutineData,
   ExpenseRecord,
   FeeReceiptData,
@@ -87,6 +88,7 @@ import { HomePage } from './components/HomePage';
 import { AdminPanel } from './components/AdminPanel';
 import { WorkspaceSidebar, WorkspaceTopBar } from './components/WorkspaceSidebar';
 import { BusinessDashboard } from './components/BusinessDashboard';
+import { DailyIncomeWorkspace } from './components/DailyIncomeWorkspace';
 import { PosInvoiceManager, createFreshPosInvoice } from './components/PosInvoiceManager';
 import { PosInvoiceSheet } from './components/PosInvoiceSheet';
 import { CustomerManager } from './components/CustomerManager';
@@ -151,6 +153,7 @@ import {
 import {
   applyThemeMode,
   deleteCustomerForUser,
+  deleteDailyLedgerEntryForUser,
   deleteExpenseForUser,
   deleteInventoryItemForUser,
   deletePosInvoiceForUser,
@@ -161,12 +164,14 @@ import {
   loadUserBusinessBundle,
   recordActivityLog,
   saveCustomerForUser,
+  saveDailyLedgerEntryForUser,
   saveExpenseForUser,
   saveInventoryItemForUser,
   savePosInvoiceForUser,
   savePrintOrderForUser,
   subscribeFeatureVisibility,
 } from './utils/businessService';
+import { upsertDailyLedgerEntry } from './utils/dailyIncomeLogic';
 import {
   isWorkspaceVisible,
   resolveSafeWorkspace,
@@ -308,6 +313,7 @@ export default function App() {
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
   const [printOrders, setPrintOrders] = useState<PrintScanOrder[]>([]);
+  const [dailyLedger, setDailyLedger] = useState<DailyLedgerEntry[]>([]);
   const [draftPosInvoice, setDraftPosInvoice] = useState<PosInvoice>(() =>
     createFreshPosInvoice('guest', [])
   );
@@ -456,6 +462,7 @@ export default function App() {
       setInventory([]);
       setExpenses([]);
       setPrintOrders([]);
+      setDailyLedger([]);
       return;
     }
     let alive = true;
@@ -468,6 +475,7 @@ export default function App() {
         setInventory(bundle.inventory);
         setExpenses(bundle.expenses);
         setPrintOrders(bundle.printOrders);
+        setDailyLedger(bundle.dailyLedger);
         setDraftPosInvoice(
           createFreshPosInvoice(
             activeUid,
@@ -823,6 +831,16 @@ export default function App() {
   const handleDeletePrintOrder = async (orderId: string) => {
     setPrintOrders((prev) => prev.filter((x) => x.id !== orderId));
     await deletePrintOrderForUser(activeUid, orderId);
+  };
+
+  const handleSaveDailyLedgerEntry = async (entry: DailyLedgerEntry) => {
+    setDailyLedger((prev) => upsertDailyLedgerEntry(prev, entry));
+    await saveDailyLedgerEntryForUser(activeUid, entry);
+  };
+
+  const handleDeleteDailyLedgerEntry = async (entryId: string) => {
+    setDailyLedger((prev) => prev.filter((x) => x.id !== entryId));
+    await deleteDailyLedgerEntryForUser(activeUid, entryId);
   };
 
   const handleCollectCustomerDue = async (
@@ -1400,8 +1418,18 @@ export default function App() {
                     inventory={inventory}
                     expenses={expenses}
                     printOrders={printOrders}
+                    dailyLedger={dailyLedger}
                     hiddenWorkspaces={hiddenWorkspaces}
                     onNavigateWorkspace={handleSelectWorkspace}
+                  />
+                )}
+
+                {activeWorkspace === 'daily-income' && (
+                  <DailyIncomeWorkspace
+                    ownerId={activeUid}
+                    entries={dailyLedger}
+                    onSaveEntry={handleSaveDailyLedgerEntry}
+                    onDeleteEntry={handleDeleteDailyLedgerEntry}
                   />
                 )}
 

@@ -241,7 +241,7 @@ service cloud.firestore {
         && (data.hiddenWorkspaces.size() == 0 || (
           data.hiddenWorkspaces[0] is string
           && data.hiddenWorkspaces.hasOnly([
-            'pos', 'customers', 'inventory', 'reports',
+            'daily-income', 'pos', 'customers', 'inventory', 'reports',
             'voucher', 'cv-1page', 'cv-2page', 'institutional',
             'digital-tools', 'date-maker', 'poster-maker', 'result-sheet',
             'madrasa-work', 'prompts', 'chat-admin', 'archive'
@@ -347,6 +347,24 @@ service cloud.firestore {
         && data.amount is number && data.amount > 0 && data.amount <= 100000000
         && data.note is string && data.note.size() <= 500
         && data.createdAt is timestamp;
+    }
+
+    function isValidDailyLedgerEntry(data, userId, entryId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'date', 'income', 'expense', 'netProfit', 'note', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'date', 'income', 'expense', 'netProfit', 'note', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == entryId
+        && isValidId(data.ownerId) && data.ownerId == userId
+        && data.date is string && data.date.size() == 10
+        && data.income is number && data.income >= 0 && data.income <= 100000000
+        && data.expense is number && data.expense >= 0 && data.expense <= 100000000
+        && data.netProfit is number && data.netProfit >= -100000000 && data.netProfit <= 100000000
+        && data.note is string && data.note.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
 
     function isValidPrintScanOrder(data, userId, orderId) {
@@ -892,6 +910,46 @@ service cloud.firestore {
         allow delete: if isSignedIn()
           && isValidId(userId)
           && isValidId(expenseId)
+          && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
+      }
+
+      // ---------- Subcollection: /users/{userId}/dailyLedger/{entryId} ----------
+      match /dailyLedger/{entryId} {
+        function parentUserIsActive() {
+          return exists(/databases/$(database)/documents/users/$(userId)) &&
+            get(/databases/$(database)/documents/users/$(userId)).data.status == 'active';
+        }
+
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(entryId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (
+          (isOwner(userId) && resource.data.ownerId == request.auth.uid) ||
+          isAdmin()
+        );
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isValidDailyLedgerEntry(incoming(), userId, entryId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
+
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isValidDailyLedgerEntry(incoming(), userId, entryId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'date', 'income', 'expense', 'netProfit', 'note', 'updatedAt'
+          ])
+          && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
+
+        allow delete: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(entryId)
           && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
       }
 

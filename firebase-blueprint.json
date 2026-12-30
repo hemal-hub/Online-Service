@@ -677,6 +677,23 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "hiddenWorkspaces", "updatedAt"]
+    },
+    "DailyLedgerEntry": {
+      "title": "DailyLedgerEntry",
+      "description": "End-of-day shop income, expense, and net profit closing entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 40 },
+        "ownerId": { "type": "string", "maxLength": 120 },
+        "date": { "type": "string", "maxLength": 10 },
+        "income": { "type": "number" },
+        "expense": { "type": "number" },
+        "netProfit": { "type": "number" },
+        "note": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "date", "income", "expense", "netProfit", "note", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -707,6 +724,10 @@
     "/users/{userId}/expenses/{expenseId}": {
       "schema": { "$ref": "#/entities/ExpenseRecord" },
       "description": "Per-user expense records guarded by parent account active status."
+    },
+    "/users/{userId}/dailyLedger/{entryId}": {
+      "schema": { "$ref": "#/entities/DailyLedgerEntry" },
+      "description": "Per-user daily end-of-day income and expense closing entries."
     },
     "/users/{userId}/printOrders/{orderId}": {
       "schema": { "$ref": "#/entities/PrintScanOrder" },
