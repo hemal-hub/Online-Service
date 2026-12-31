@@ -292,7 +292,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'id', 'ownerId', 'name', 'shopOrOrg', 'mobile', 'email',
-          'address', 'notes', 'createdAt', 'updatedAt'
+          'address', 'notes', 'photoDataUrl', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id) && data.id == customerId
         && isValidId(data.ownerId) && data.ownerId == userId
@@ -302,6 +302,14 @@ service cloud.firestore {
         && data.email is string && data.email.size() <= 150
         && data.address is string && data.address.size() <= 250
         && data.notes is string && data.notes.size() <= 500
+        && (!('photoDataUrl' in data) || (
+          data.photoDataUrl is string
+          && data.photoDataUrl.size() <= 180000
+          && (
+            data.photoDataUrl == ''
+            || data.photoDataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+          )
+        ))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -860,7 +868,7 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'name', 'shopOrOrg', 'mobile', 'email', 'address', 'notes', 'updatedAt'
+            'name', 'shopOrOrg', 'mobile', 'email', 'address', 'notes', 'photoDataUrl', 'updatedAt'
           ])
           && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
 

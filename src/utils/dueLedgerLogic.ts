@@ -46,6 +46,8 @@ export interface SavedDueCustomer {
   key: string;
   name: string;
   phone: string;
+  photoDataUrl?: string;
+  customerId?: string;
   remainingDue: number;
   entryCount: number;
   latestDate: string;
@@ -333,7 +335,7 @@ export function buildDueCsvContent(entries: DueLedgerEntry[]): string {
 
 export function buildSavedDueCustomers(
   entries: DueLedgerEntry[],
-  customers: Array<{ name: string; mobile?: string }> = []
+  customers: Array<{ id?: string; name: string; mobile?: string; photoDataUrl?: string }> = []
 ): SavedDueCustomer[] {
   const byKey = new Map<string, SavedDueCustomer>();
   const nameToPhoneKey = new Map<string, string>();
@@ -397,6 +399,8 @@ export function buildSavedDueCustomers(
     if (byKey.has(key)) {
       const existing = byKey.get(key)!;
       if (!existing.phone && rawPhone) existing.phone = rawPhone;
+      if (c.photoDataUrl) existing.photoDataUrl = c.photoDataUrl;
+      if (c.id) existing.customerId = c.id;
       continue;
     }
 
@@ -409,6 +413,8 @@ export function buildSavedDueCustomers(
         ...moved,
         key,
         phone: rawPhone,
+        photoDataUrl: c.photoDataUrl || moved.photoDataUrl,
+        customerId: c.id || moved.customerId,
       });
       nameToPhoneKey.set(nameLower, key);
       continue;
@@ -418,6 +424,8 @@ export function buildSavedDueCustomers(
       key,
       name: cleanName,
       phone: rawPhone,
+      photoDataUrl: c.photoDataUrl || '',
+      customerId: c.id,
       remainingDue: 0,
       entryCount: 0,
       latestDate: '',

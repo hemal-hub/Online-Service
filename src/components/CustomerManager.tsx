@@ -11,7 +11,10 @@ import {
   validateCustomerInput,
 } from '../utils/businessLogic';
 import { formatDisplayDate, formatTaka } from '../utils/documentLogic';
+import { compressCustomerPhotoFile } from '../utils/customerPhoto';
+import { CustomerAvatar } from './CustomerAvatar';
 import {
+  Camera,
   CheckCircle2,
   History,
   Phone,
@@ -57,6 +60,8 @@ export const CustomerManager: React.FC<CustomerManagerProps> = ({
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
+  const [photoDataUrl, setPhotoDataUrl] = useState('');
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formErr, setFormErr] = useState('');
   const [formStatus, setFormStatus] = useState('');
@@ -95,6 +100,7 @@ export const CustomerManager: React.FC<CustomerManagerProps> = ({
     setEmail('');
     setAddress('');
     setNotes('');
+    setPhotoDataUrl('');
     setFormErr('');
   };
 
@@ -107,7 +113,24 @@ export const CustomerManager: React.FC<CustomerManagerProps> = ({
     setEmail(c.email);
     setAddress(c.address);
     setNotes(c.notes);
+    setPhotoDataUrl(saved?.photoDataUrl || c.photoDataUrl || '');
     setFormErr('');
+  };
+
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setFormErr('');
+    setPhotoBusy(true);
+    try {
+      const compressed = await compressCustomerPhotoFile(file);
+      setPhotoDataUrl(compressed);
+    } catch (err) {
+      setFormErr(err instanceof Error ? err.message : 'ছবি আপলোড করা যায়নি।');
+    } finally {
+      setPhotoBusy(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -128,6 +151,7 @@ export const CustomerManager: React.FC<CustomerManagerProps> = ({
       email: email.trim(),
       address: address.trim(),
       notes: notes.trim(),
+      photoDataUrl,
       createdAt: existing?.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -202,6 +226,40 @@ export const CustomerManager: React.FC<CustomerManagerProps> = ({
               {formStatus}
             </div>
           )}
+
+          {/* Optional Customer Photo Upload */}
+          <div className="flex items-center gap-3 p-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40">
+            <CustomerAvatar name={name || 'গ'} photoDataUrl={photoDataUrl} size="lg" />
+            <div className="space-y-1.5 min-w-0 flex-1">
+              <div className="font-semibold text-slate-700 dark:text-slate-200">
+                গ্রাহকের ছবি (ঐচ্ছিক)
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1E3A8A]/10 dark:bg-blue-500/20 text-[#1E3A8A] dark:text-blue-300 font-bold cursor-pointer hover:bg-[#1E3A8A]/15">
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>{photoBusy ? 'প্রসেস হচ্ছে...' : photoDataUrl ? 'ছবি বদলান' : 'ছবি যোগ করুন'}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    data-testid="customer-photo-input"
+                    onChange={handlePhotoChange}
+                    disabled={photoBusy}
+                    className="sr-only"
+                  />
+                </label>
+                {photoDataUrl && (
+                  <button
+                    type="button"
+                    data-testid="customer-photo-remove"
+                    onClick={() => setPhotoDataUrl('')}
+                    className="px-2 py-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-semibold cursor-pointer"
+                  >
+                    ছবি মুছুন
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
 
           <div>
             <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
@@ -342,9 +400,16 @@ export const CustomerManager: React.FC<CustomerManagerProps> = ({
                   {filtered.map((c) => (
                     <tr key={c.key} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                       <td className="py-3 px-4">
-                        <div className="font-bold text-slate-900 dark:text-white">{c.name}</div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {c.shopOrOrg || c.address || 'সাধারণ গ্রাহক'}
+                        <div className="flex items-center gap-2.5">
+                          <CustomerAvatar name={c.name} photoDataUrl={c.photoDataUrl} size="sm" />
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 dark:text-white truncate">
+                              {c.name}
+                            </div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                              {c.shopOrOrg || c.address || 'সাধারণ গ্রাহক'}
+                            </div>
+                          </div>
                         </div>
                       </td>
                       <td className="py-3 px-4 font-mono-num text-slate-600 dark:text-slate-300">
@@ -415,14 +480,21 @@ export const CustomerManager: React.FC<CustomerManagerProps> = ({
         >
           <div className="w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-              <div>
-                <h3 className="text-base font-extrabold text-[#0B162C] dark:text-white">
-                  {selectedCustomer.name} — অর্ডার ও বকেয়া ইতিহাস
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-mono-num">
-                  {selectedCustomer.mobile || 'মোবাইল নেই'} · মোট অর্ডার:{' '}
-                  {selectedCustomer.totalOrders} · বকেয়া: {formatTaka(selectedCustomer.totalDue)}
-                </p>
+              <div className="flex items-center gap-3 min-w-0">
+                <CustomerAvatar
+                  name={selectedCustomer.name}
+                  photoDataUrl={selectedCustomer.photoDataUrl}
+                  size="md"
+                />
+                <div className="min-w-0">
+                  <h3 className="text-base font-extrabold text-[#0B162C] dark:text-white truncate">
+                    {selectedCustomer.name} — অর্ডার ও বকেয়া ইতিহাস
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 font-mono-num">
+                    {selectedCustomer.mobile || 'মোবাইল নেই'} · মোট অর্ডার:{' '}
+                    {selectedCustomer.totalOrders} · বকেয়া: {formatTaka(selectedCustomer.totalDue)}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"

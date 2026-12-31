@@ -520,6 +520,7 @@ export interface CustomerRecord {
   email: string;
   address: string;
   notes: string;
+  photoDataUrl?: string;
   createdAt: string;
   updatedAt?: string;
 }

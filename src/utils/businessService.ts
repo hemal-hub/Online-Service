@@ -52,6 +52,7 @@ import {
   sanitizeDueAmount,
   upsertDueLedgerEntry,
 } from './dueLedgerLogic';
+import { sanitizeCustomerPhotoDataUrl } from './customerPhoto';
 
 const LS_THEME_KEY = 'hos_theme_mode_v1';
 const LS_STAFF_KEY = 'hos_admin_staff_v1';
@@ -315,6 +316,7 @@ export async function saveCustomerForUser(uid: string, customer: CustomerRecord)
     email: customer.email.trim().slice(0, BUSINESS_SCHEMA_LIMITS.EMAIL_MAX),
     address: customer.address.trim().slice(0, BUSINESS_SCHEMA_LIMITS.ADDRESS_MAX),
     notes: customer.notes.trim().slice(0, BUSINESS_SCHEMA_LIMITS.NOTE_MAX),
+    photoDataUrl: sanitizeCustomerPhotoDataUrl(customer.photoDataUrl),
     updatedAt: new Date().toISOString(),
   };
 

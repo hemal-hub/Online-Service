@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
+  Camera,
   CheckCircle2,
   ChevronDown,
   Download,
@@ -11,7 +12,6 @@ import {
   Plus,
   Search,
   Trash2,
-  UserCheck,
   UserPlus,
   Users,
   Wallet,
@@ -34,6 +34,8 @@ import {
   shouldAutoRegisterCustomer,
 } from '../utils/dueLedgerLogic';
 import { formatDisplayDate, formatTaka } from '../utils/documentLogic';
+import { compressCustomerPhotoFile } from '../utils/customerPhoto';
+import { CustomerAvatar } from './CustomerAvatar';
 
 interface DueLedgerWorkspaceProps {
   ownerId: string;
@@ -66,6 +68,8 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
   const [date, setDate] = useState<string>(todayIso);
   const [customerName, setCustomerName] = useState<string>('');
   const [customerPhone, setCustomerPhone] = useState<string>('');
+  const [customerPhoto, setCustomerPhoto] = useState<string>('');
+  const [photoBusy, setPhotoBusy] = useState<boolean>(false);
   const [totalAmountInput, setTotalAmountInput] = useState<string>('');
   const [initialPaidInput, setInitialPaidInput] = useState<string>('');
   const [description, setDescription] = useState<string>('');
@@ -113,6 +117,17 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
     () => buildSavedDueCustomers(entries, customers),
     [entries, customers]
   );
+
+  const getCustomerPhoto = (name: string, phone: string): string => {
+    const digits = (phone || '').replace(/\D+/g, '');
+    const lower = (name || '').trim().toLowerCase();
+    const matched = savedCustomers.find(
+      (c) =>
+        (digits.length >= 7 && c.phone.replace(/\D+/g, '') === digits) ||
+        c.name.trim().toLowerCase() === lower
+    );
+    return matched?.photoDataUrl || '';
+  };
 
   const selectedCustomer = useMemo(
     () =>
@@ -226,10 +241,69 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
     setDate(todayIso);
     setCustomerName('');
     setCustomerPhone('');
+    setCustomerPhoto('');
     setTotalAmountInput('');
     setInitialPaidInput('');
     setDescription('');
     setFormError('');
+  };
+
+  const handleNewCustomerPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setFormError('');
+    setPhotoBusy(true);
+    try {
+      const compressed = await compressCustomerPhotoFile(file);
+      setCustomerPhoto(compressed);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'ছবি আপলোড করা যায়নি।');
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const handleLockedCustomerPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !selectedCustomer || !onSaveCustomer) return;
+    setFormError('');
+    setPhotoBusy(true);
+    try {
+      const compressed = await compressCustomerPhotoFile(file);
+      const existingCust = selectedCustomer.customerId
+        ? customers.find((c) => c.id === selectedCustomer.customerId)
+        : customers.find((c) => {
+            const digits = selectedCustomer.phone.replace(/\D+/g, '');
+            const cDigits = (c.mobile || '').replace(/\D+/g, '');
+            if (digits.length >= 7 && cDigits === digits) return true;
+            return c.name.trim().toLowerCase() === selectedCustomer.name.trim().toLowerCase();
+          });
+      const nowIso = new Date().toISOString();
+      await onSaveCustomer(
+        existingCust
+          ? { ...existingCust, photoDataUrl: compressed, updatedAt: nowIso }
+          : {
+              id: `cust-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              ownerId: ownerId || 'local',
+              name: selectedCustomer.name,
+              shopOrOrg: '',
+              mobile: selectedCustomer.phone,
+              email: '',
+              address: '',
+              notes: 'বাকির খাতা থেকে স্বয়ংক্রিয়ভাবে সংরক্ষিত',
+              photoDataUrl: compressed,
+              createdAt: nowIso,
+              updatedAt: nowIso,
+            }
+      );
+      showToast(`${selectedCustomer.name}-এর ছবি আপডেট হয়েছে।`);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'ছবি আপলোড করা যায়নি।');
+    } finally {
+      setPhotoBusy(false);
+    }
   };
 
   const handleEditEntry = (entry: DueLedgerEntry) => {
@@ -309,6 +383,7 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
           email: '',
           address: '',
           notes: 'বাকির খাতা থেকে স্বয়ংক্রিয়ভাবে সংরক্ষিত',
+          photoDataUrl: customerPhoto,
           createdAt: nowIso,
           updatedAt: nowIso,
         });
@@ -613,12 +688,15 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
                             onClick={() => selectSavedCustomer(c)}
                             className="w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 hover:bg-emerald-50 dark:hover:bg-[#2bf2b6]/12 transition-colors cursor-pointer"
                           >
-                            <div className="min-w-0">
-                              <div className="text-xs font-bold text-slate-900 dark:text-[#f4fdff] truncate">
-                                {c.name}
-                              </div>
-                              <div className="text-[10.5px] text-slate-500 dark:text-[#9dc7c9]/80 font-mono-num">
-                                {c.phone || 'মোবাইল নেই'}
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <CustomerAvatar name={c.name} photoDataUrl={c.photoDataUrl} size="sm" />
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-slate-900 dark:text-[#f4fdff] truncate">
+                                  {c.name}
+                                </div>
+                                <div className="text-[10.5px] text-slate-500 dark:text-[#9dc7c9]/80 font-mono-num">
+                                  {c.phone || 'মোবাইল নেই'}
+                                </div>
                               </div>
                             </div>
                             <span
@@ -649,8 +727,9 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
                       type="button"
                       data-testid={`due-quick-chip-${c.name}`}
                       onClick={() => selectSavedCustomer(c)}
-                      className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#8cffd4]/20 bg-slate-50 dark:bg-[#041016] hover:border-emerald-400 dark:hover:border-[#2bf2b6] hover:bg-emerald-50 dark:hover:bg-[#2bf2b6]/12 text-[11px] font-bold text-slate-800 dark:text-[#e6fbff] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      className="pl-1.5 pr-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#8cffd4]/20 bg-slate-50 dark:bg-[#041016] hover:border-emerald-400 dark:hover:border-[#2bf2b6] hover:bg-emerald-50 dark:hover:bg-[#2bf2b6]/12 text-[11px] font-bold text-slate-800 dark:text-[#e6fbff] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                     >
+                      <CustomerAvatar name={c.name} photoDataUrl={c.photoDataUrl} size="xs" />
                       <span className="truncate max-w-[120px]">{c.name}</span>
                       {c.remainingDue > 0 && (
                         <span className="font-mono-num text-[10px] text-rose-600 dark:text-rose-300">
@@ -680,8 +759,28 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-600 dark:bg-[#2bf2b6] text-white dark:text-[#03150c] flex items-center justify-center shrink-0">
-                    <UserCheck className="w-4 h-4" />
+                  <div className="relative shrink-0">
+                    <CustomerAvatar
+                      name={selectedCustomer.name}
+                      photoDataUrl={selectedCustomer.photoDataUrl}
+                      size="md"
+                    />
+                    {onSaveCustomer && (
+                      <label
+                        title="ছবি যোগ বা পরিবর্তন করুন"
+                        className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-emerald-600 dark:bg-[#2bf2b6] text-white dark:text-[#03150c] border border-white dark:border-[#07141a] flex items-center justify-center cursor-pointer hover:scale-105 transition-transform"
+                      >
+                        <Camera className="w-2.5 h-2.5" />
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          data-testid="due-locked-photo-input"
+                          onChange={handleLockedCustomerPhoto}
+                          disabled={photoBusy}
+                          className="sr-only"
+                        />
+                      </label>
+                    )}
                   </div>
                   <div className="min-w-0">
                     <div className="text-sm font-extrabold text-slate-900 dark:text-[#f4fdff] truncate">
@@ -751,13 +850,16 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
                         onClick={() => selectSavedCustomer(m)}
                         className="w-full px-2.5 py-1.5 rounded-lg text-left flex items-center justify-between gap-2 text-xs hover:bg-emerald-100/80 dark:hover:bg-[#2bf2b6]/15 cursor-pointer"
                       >
-                        <span className="truncate font-bold text-slate-900 dark:text-[#f4fdff]">
-                          {m.name}
-                          {m.phone && (
-                            <span className="ml-1.5 font-normal font-mono-num text-[10.5px] text-slate-500 dark:text-[#9dc7c9]">
-                              ({m.phone})
-                            </span>
-                          )}
+                        <span className="inline-flex items-center gap-2 min-w-0">
+                          <CustomerAvatar name={m.name} photoDataUrl={m.photoDataUrl} size="xs" />
+                          <span className="truncate font-bold text-slate-900 dark:text-[#f4fdff]">
+                            {m.name}
+                            {m.phone && (
+                              <span className="ml-1.5 font-normal font-mono-num text-[10.5px] text-slate-500 dark:text-[#9dc7c9]">
+                                ({m.phone})
+                              </span>
+                            )}
+                          </span>
                         </span>
                         {m.remainingDue > 0 && (
                           <span className="font-mono-num text-[10.5px] font-bold text-rose-600 dark:text-rose-300 shrink-0">
@@ -784,6 +886,46 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
                   className="w-full rounded-xl border border-slate-300 dark:border-[#8cffd4]/22 bg-slate-50 dark:bg-[#041016] px-3.5 py-2.5 text-sm font-mono-num text-slate-900 dark:text-[#f4fdff] focus:outline-none focus:ring-2 focus:ring-[#2bf2b6]"
                 />
               </div>
+
+              {!editingId && onSaveCustomer && (
+                <div className="flex items-center gap-3 rounded-xl border border-dashed border-slate-300 dark:border-[#8cffd4]/22 bg-slate-50/70 dark:bg-[#041016]/70 px-3 py-2.5">
+                  <CustomerAvatar name={customerName || 'গ'} photoDataUrl={customerPhoto} size="md" />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="text-[11px] font-bold text-slate-700 dark:text-[#cfe9ec]">
+                      গ্রাহকের ছবি (ঐচ্ছিক)
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600/12 dark:bg-[#2bf2b6]/15 text-emerald-800 dark:text-[#8ff7c8] text-[11px] font-bold cursor-pointer hover:bg-emerald-600/20 dark:hover:bg-[#2bf2b6]/22">
+                        <Camera className="w-3 h-3" />
+                        <span>
+                          {photoBusy
+                            ? 'প্রসেস হচ্ছে...'
+                            : customerPhoto
+                              ? 'ছবি বদলান'
+                              : 'ছবি যোগ করুন'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          data-testid="due-photo-input"
+                          onChange={handleNewCustomerPhoto}
+                          disabled={photoBusy}
+                          className="sr-only"
+                        />
+                      </label>
+                      {customerPhoto && (
+                        <button
+                          type="button"
+                          onClick={() => setCustomerPhoto('')}
+                          className="text-[11px] font-semibold text-rose-600 dark:text-rose-300 hover:underline cursor-pointer"
+                        >
+                          মুছুন
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {showSaveToDirectoryToggle && (
                 <label className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-[#8cffd4]/16 bg-slate-50/70 dark:bg-[#041016]/70 px-3 py-2 text-[11px] font-semibold text-slate-700 dark:text-[#cfe9ec] cursor-pointer">
@@ -1021,17 +1163,26 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
                         className="hover:bg-emerald-50/40 dark:hover:bg-[#2bf2b6]/5 transition-colors"
                       >
                         <td className="py-3.5 px-4">
-                          <div className="font-bold text-slate-900 dark:text-[#f4fdff]">
-                            {row.customerName}
-                          </div>
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-[#9dc7c9]/80 font-mono-num mt-0.5">
-                            <span>{formatDisplayDate(row.date)}</span>
-                            {row.customerPhone && (
-                              <span className="inline-flex items-center gap-1">
-                                <Phone className="w-3 h-3" />
-                                {row.customerPhone}
-                              </span>
-                            )}
+                          <div className="flex items-center gap-2.5">
+                            <CustomerAvatar
+                              name={row.customerName}
+                              photoDataUrl={getCustomerPhoto(row.customerName, row.customerPhone)}
+                              size="sm"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 dark:text-[#f4fdff] truncate">
+                                {row.customerName}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-[#9dc7c9]/80 font-mono-num mt-0.5">
+                                <span>{formatDisplayDate(row.date)}</span>
+                                {row.customerPhone && (
+                                  <span className="inline-flex items-center gap-1">
+                                    <Phone className="w-3 h-3" />
+                                    {row.customerPhone}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
                           </div>
                         </td>
                         <td className="py-3.5 px-4 text-slate-600 dark:text-[#b7d6da] max-w-[200px]">
@@ -1165,13 +1316,20 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
                   key={g.key}
                   className="p-4 sm:px-5 flex flex-wrap items-center justify-between gap-3 hover:bg-emerald-50/40 dark:hover:bg-[#2bf2b6]/5 transition-colors text-xs"
                 >
-                  <div className="space-y-0.5 min-w-0">
-                    <div className="font-bold text-sm text-slate-900 dark:text-[#f4fdff]">
-                      {g.customerName}
-                    </div>
-                    <div className="text-[11px] text-slate-500 dark:text-[#9dc7c9]/80 font-mono-num">
-                      {g.customerPhone || 'মোবাইল নেই'} · {g.entryCount} টি হিসাব · সর্বশেষ:{' '}
-                      {formatDisplayDate(g.latestDate)}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <CustomerAvatar
+                      name={g.customerName}
+                      photoDataUrl={getCustomerPhoto(g.customerName, g.customerPhone)}
+                      size="md"
+                    />
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="font-bold text-sm text-slate-900 dark:text-[#f4fdff] truncate">
+                        {g.customerName}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-[#9dc7c9]/80 font-mono-num">
+                        {g.customerPhone || 'মোবাইল নেই'} · {g.entryCount} টি হিসাব · সর্বশেষ:{' '}
+                        {formatDisplayDate(g.latestDate)}
+                      </div>
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 shrink-0">

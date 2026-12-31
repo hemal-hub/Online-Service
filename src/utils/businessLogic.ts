@@ -310,6 +310,7 @@ export interface MergedCustomerSummary {
   email: string;
   address: string;
   notes: string;
+  photoDataUrl?: string;
   totalOrders: number;
   totalSpend: number;
   totalPaid: number;
@@ -352,6 +353,7 @@ export function mergeCustomersWithOrderHistory(
       email: c.email,
       address: c.address,
       notes: c.notes,
+      photoDataUrl: c.photoDataUrl || '',
       totalOrders: 0,
       totalSpend: 0,
       totalPaid: 0,

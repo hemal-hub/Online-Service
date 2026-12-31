@@ -540,6 +540,7 @@
         "email": { "type": "string", "maxLength": 150 },
         "address": { "type": "string", "maxLength": 250 },
         "notes": { "type": "string", "maxLength": 500 },
+        "photoDataUrl": { "type": "string", "maxLength": 180000 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
