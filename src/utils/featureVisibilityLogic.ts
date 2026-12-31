@@ -4,6 +4,7 @@ export const ALWAYS_VISIBLE_WORKSPACES: readonly ActiveWorkspace[] = ['dashboard
 
 export const HIDEABLE_WORKSPACE_IDS: readonly ActiveWorkspace[] = [
   'daily-income',
+  'due-ledger',
   'pos',
   'customers',
   'inventory',

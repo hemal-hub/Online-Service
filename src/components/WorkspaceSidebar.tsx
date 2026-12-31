@@ -13,6 +13,7 @@ import {
   FileCheck2,
   FileSpreadsheet,
   FileText,
+  HandCoins,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -61,6 +62,7 @@ export const SIDEBAR_GROUPS: SidebarGroup[] = [
     items: [
       { id: 'dashboard', label: 'বিজনেস ড্যাশবোর্ড', icon: LayoutDashboard },
       { id: 'daily-income', label: 'দৈনিক ইনকাম', icon: Wallet },
+      { id: 'due-ledger', label: 'বাকির খাতা', icon: HandCoins },
       { id: 'pos', label: 'POS ও ইনভয়েস', icon: FileSpreadsheet },
       { id: 'customers', label: 'গ্রাহক ব্যবস্থাপনা', icon: Users },
       { id: 'inventory', label: 'ইনভেন্টরি ও স্টক', icon: Package },
@@ -94,6 +96,7 @@ export const SIDEBAR_GROUPS: SidebarGroup[] = [
 export const WORKSPACE_LABELS: Record<ActiveWorkspace, string> = {
   dashboard: 'বিজনেস ড্যাশবোর্ড',
   'daily-income': 'দৈনিক ইনকাম ও খরচ হিসাব',
+  'due-ledger': 'বাকির খাতা (বকেয়া ও আদায় হিসাব)',
   pos: 'POS ও ইনভয়েস ম্যানেজমেন্ট',
   customers: 'গ্রাহক ব্যবস্থাপনা',
   inventory: 'ইনভেন্টরি ও স্টক ম্যানেজমেন্ট',
@@ -124,6 +127,12 @@ const WORKSPACE_ACCENTS: Record<
   },
   'daily-income': {
     badge: 'bg-lime-100 text-lime-700 dark:bg-[#8dff5e]/14 dark:text-[#b6ff8f] dark:border dark:border-[#8dff5e]/30',
+    activeBg: 'cyber-cta font-bold',
+    activeText: 'text-[#03150c]',
+    chevron: 'text-[#03150c]/80',
+  },
+  'due-ledger': {
+    badge: 'bg-rose-100 text-rose-700 dark:bg-rose-500/16 dark:text-rose-300 dark:border dark:border-rose-400/30',
     activeBg: 'cyber-cta font-bold',
     activeText: 'text-[#03150c]',
     chevron: 'text-[#03150c]/80',

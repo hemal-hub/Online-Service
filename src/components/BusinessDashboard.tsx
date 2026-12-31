@@ -3,6 +3,7 @@ import {
   ActiveWorkspace,
   CustomerRecord,
   DailyLedgerEntry,
+  DueLedgerEntry,
   ExpenseRecord,
   InventoryItem,
   PosInvoice,
@@ -17,6 +18,7 @@ import {
   ArrowUpRight,
   BarChart3,
   FileSpreadsheet,
+  HandCoins,
   Package,
   Plus,
   Receipt,
@@ -37,6 +39,7 @@ interface BusinessDashboardProps {
   expenses: ExpenseRecord[];
   printOrders: PrintScanOrder[];
   dailyLedger?: DailyLedgerEntry[];
+  dueLedger?: DueLedgerEntry[];
   hiddenWorkspaces?: ActiveWorkspace[];
   onNavigateWorkspace: (ws: ActiveWorkspace) => void;
 }
@@ -51,6 +54,7 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
   expenses,
   printOrders,
   dailyLedger = [],
+  dueLedger = [],
   hiddenWorkspaces = [],
   onNavigateWorkspace,
 }) => {
@@ -67,9 +71,10 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
         expenses,
         printOrders,
         undefined,
-        dailyLedger
+        dailyLedger,
+        dueLedger
       ),
-    [vouchers, invoices, customers, inventory, expenses, printOrders, dailyLedger]
+    [vouchers, invoices, customers, inventory, expenses, printOrders, dailyLedger, dueLedger]
   );
 
   const series = chartWindow === '7d' ? metrics.chart7Days : metrics.chart6Months;
@@ -158,6 +163,16 @@ export const BusinessDashboard: React.FC<BusinessDashboardProps> = ({
             >
               <Wallet className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
               দৈনিক হিসাব
+            </button>
+          )}
+          {canSee('due-ledger') && (
+            <button
+              type="button"
+              onClick={() => onNavigateWorkspace('due-ledger')}
+              className="cyber-ghost group px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <HandCoins className="w-4 h-4 text-rose-400 transition-transform duration-200 group-hover:scale-110" />
+              বাকির খাতা
             </button>
           )}
           {canSee('pos') && (

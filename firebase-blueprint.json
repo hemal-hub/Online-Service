@@ -694,6 +694,31 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "ownerId", "date", "income", "expense", "netProfit", "note", "createdAt", "updatedAt"]
+    },
+    "DueLedgerEntry": {
+      "title": "DueLedgerEntry",
+      "description": "Standalone customer credit/due (Baki Khata) record with partial/full payment history.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 10 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 25 },
+        "description": { "type": "string", "maxLength": 300 },
+        "totalAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "remainingDue": { "type": "number" },
+        "status": { "type": "string", "enum": ["due", "partial", "paid"] },
+        "payments": { "type": "array", "maxItems": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "ownerId", "date", "customerName", "customerPhone", "description",
+        "totalAmount", "paidAmount", "remainingDue", "status", "payments",
+        "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -728,6 +753,10 @@
     "/users/{userId}/dailyLedger/{entryId}": {
       "schema": { "$ref": "#/entities/DailyLedgerEntry" },
       "description": "Per-user daily end-of-day income and expense closing entries."
+    },
+    "/users/{userId}/dueLedger/{entryId}": {
+      "schema": { "$ref": "#/entities/DueLedgerEntry" },
+      "description": "Per-user standalone credit/due ledger (Baki Khata) entries."
     },
     "/users/{userId}/printOrders/{orderId}": {
       "schema": { "$ref": "#/entities/PrintScanOrder" },

@@ -11,6 +11,7 @@ import {
   CvData,
   CvPageMode,
   DailyLedgerEntry,
+  DueLedgerEntry,
   ExamRoutineData,
   ExpenseRecord,
   FeeReceiptData,
@@ -89,6 +90,7 @@ import { AdminPanel } from './components/AdminPanel';
 import { WorkspaceSidebar, WorkspaceTopBar } from './components/WorkspaceSidebar';
 import { BusinessDashboard } from './components/BusinessDashboard';
 import { DailyIncomeWorkspace } from './components/DailyIncomeWorkspace';
+import { DueLedgerWorkspace } from './components/DueLedgerWorkspace';
 import { PosInvoiceManager, createFreshPosInvoice } from './components/PosInvoiceManager';
 import { PosInvoiceSheet } from './components/PosInvoiceSheet';
 import { CustomerManager } from './components/CustomerManager';
@@ -154,6 +156,7 @@ import {
   applyThemeMode,
   deleteCustomerForUser,
   deleteDailyLedgerEntryForUser,
+  deleteDueLedgerEntryForUser,
   deleteExpenseForUser,
   deleteInventoryItemForUser,
   deletePosInvoiceForUser,
@@ -165,6 +168,7 @@ import {
   recordActivityLog,
   saveCustomerForUser,
   saveDailyLedgerEntryForUser,
+  saveDueLedgerEntryForUser,
   saveExpenseForUser,
   saveInventoryItemForUser,
   savePosInvoiceForUser,
@@ -172,6 +176,7 @@ import {
   subscribeFeatureVisibility,
 } from './utils/businessService';
 import { upsertDailyLedgerEntry } from './utils/dailyIncomeLogic';
+import { upsertDueLedgerEntry } from './utils/dueLedgerLogic';
 import {
   isWorkspaceVisible,
   resolveSafeWorkspace,
@@ -314,6 +319,7 @@ export default function App() {
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
   const [printOrders, setPrintOrders] = useState<PrintScanOrder[]>([]);
   const [dailyLedger, setDailyLedger] = useState<DailyLedgerEntry[]>([]);
+  const [dueLedger, setDueLedger] = useState<DueLedgerEntry[]>([]);
   const [draftPosInvoice, setDraftPosInvoice] = useState<PosInvoice>(() =>
     createFreshPosInvoice('guest', [])
   );
@@ -463,6 +469,7 @@ export default function App() {
       setExpenses([]);
       setPrintOrders([]);
       setDailyLedger([]);
+      setDueLedger([]);
       return;
     }
     let alive = true;
@@ -476,6 +483,7 @@ export default function App() {
         setExpenses(bundle.expenses);
         setPrintOrders(bundle.printOrders);
         setDailyLedger(bundle.dailyLedger);
+        setDueLedger(bundle.dueLedger);
         setDraftPosInvoice(
           createFreshPosInvoice(
             activeUid,
@@ -841,6 +849,16 @@ export default function App() {
   const handleDeleteDailyLedgerEntry = async (entryId: string) => {
     setDailyLedger((prev) => prev.filter((x) => x.id !== entryId));
     await deleteDailyLedgerEntryForUser(activeUid, entryId);
+  };
+
+  const handleSaveDueLedgerEntry = async (entry: DueLedgerEntry) => {
+    setDueLedger((prev) => upsertDueLedgerEntry(prev, entry));
+    await saveDueLedgerEntryForUser(activeUid, entry);
+  };
+
+  const handleDeleteDueLedgerEntry = async (entryId: string) => {
+    setDueLedger((prev) => prev.filter((x) => x.id !== entryId));
+    await deleteDueLedgerEntryForUser(activeUid, entryId);
   };
 
   const handleCollectCustomerDue = async (
@@ -1419,6 +1437,7 @@ export default function App() {
                     expenses={expenses}
                     printOrders={printOrders}
                     dailyLedger={dailyLedger}
+                    dueLedger={dueLedger}
                     hiddenWorkspaces={hiddenWorkspaces}
                     onNavigateWorkspace={handleSelectWorkspace}
                   />
@@ -1430,6 +1449,16 @@ export default function App() {
                     entries={dailyLedger}
                     onSaveEntry={handleSaveDailyLedgerEntry}
                     onDeleteEntry={handleDeleteDailyLedgerEntry}
+                  />
+                )}
+
+                {activeWorkspace === 'due-ledger' && (
+                  <DueLedgerWorkspace
+                    ownerId={activeUid}
+                    entries={dueLedger}
+                    customers={customers}
+                    onSaveEntry={handleSaveDueLedgerEntry}
+                    onDeleteEntry={handleDeleteDueLedgerEntry}
                   />
                 )}
 

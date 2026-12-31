@@ -1,6 +1,7 @@
 export type ActiveWorkspace =
   | 'dashboard'
   | 'daily-income'
+  | 'due-ledger'
   | 'pos'
   | 'customers'
   | 'inventory'
@@ -584,6 +585,29 @@ export interface DailyLedgerEntry {
   cashIncome?: number;
   onlineIncome?: number;
   note: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DuePaymentRecord {
+  id: string;
+  date: string;
+  amount: number;
+  note: string;
+}
+
+export interface DueLedgerEntry {
+  id: string;
+  ownerId: string;
+  date: string;
+  customerName: string;
+  customerPhone: string;
+  description: string;
+  totalAmount: number;
+  paidAmount: number;
+  remainingDue: number;
+  status: 'due' | 'partial' | 'paid';
+  payments: DuePaymentRecord[];
   createdAt: string;
   updatedAt: string;
 }

@@ -241,7 +241,7 @@ service cloud.firestore {
         && (data.hiddenWorkspaces.size() == 0 || (
           data.hiddenWorkspaces[0] is string
           && data.hiddenWorkspaces.hasOnly([
-            'daily-income', 'pos', 'customers', 'inventory', 'reports',
+            'daily-income', 'due-ledger', 'pos', 'customers', 'inventory', 'reports',
             'voucher', 'cv-1page', 'cv-2page', 'institutional',
             'digital-tools', 'date-maker', 'poster-maker', 'result-sheet',
             'madrasa-work', 'prompts', 'chat-admin', 'archive'
@@ -363,6 +363,32 @@ service cloud.firestore {
         && data.expense is number && data.expense >= 0 && data.expense <= 100000000
         && data.netProfit is number && data.netProfit >= -100000000 && data.netProfit <= 100000000
         && data.note is string && data.note.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDueLedgerEntry(data, userId, entryId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'date', 'customerName', 'customerPhone', 'description',
+          'totalAmount', 'paidAmount', 'remainingDue', 'status', 'payments',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'date', 'customerName', 'customerPhone', 'description',
+          'totalAmount', 'paidAmount', 'remainingDue', 'status', 'payments',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == entryId
+        && isValidId(data.ownerId) && data.ownerId == userId
+        && data.date is string && data.date.size() == 10
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && data.customerPhone is string && data.customerPhone.size() <= 25
+        && data.description is string && data.description.size() <= 300
+        && data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 100000000
+        && data.paidAmount is number && data.paidAmount >= 0 && data.paidAmount <= data.totalAmount
+        && data.remainingDue is number && data.remainingDue >= 0 && data.remainingDue <= data.totalAmount
+        && data.status is string && data.status in ['due', 'partial', 'paid']
+        && data.payments is list && data.payments.size() <= 100
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -944,6 +970,47 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'date', 'income', 'expense', 'netProfit', 'note', 'updatedAt'
+          ])
+          && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
+
+        allow delete: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(entryId)
+          && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
+      }
+
+      // ---------- Subcollection: /users/{userId}/dueLedger/{entryId} ----------
+      match /dueLedger/{entryId} {
+        function parentUserIsActive() {
+          return exists(/databases/$(database)/documents/users/$(userId)) &&
+            get(/databases/$(database)/documents/users/$(userId)).data.status == 'active';
+        }
+
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(entryId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (
+          (isOwner(userId) && resource.data.ownerId == request.auth.uid) ||
+          isAdmin()
+        );
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isValidDueLedgerEntry(incoming(), userId, entryId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
+
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isValidDueLedgerEntry(incoming(), userId, entryId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'date', 'customerName', 'customerPhone', 'description',
+            'totalAmount', 'paidAmount', 'remainingDue', 'status', 'payments', 'updatedAt'
           ])
           && (isAdmin() || (isVerifiedUser() && isOwner(userId) && parentUserIsActive()));
 

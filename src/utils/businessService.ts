@@ -19,6 +19,7 @@ import {
   ActivityLogEntry,
   CustomerRecord,
   DailyLedgerEntry,
+  DueLedgerEntry,
   ExpenseRecord,
   InventoryItem,
   PosInvoice,
@@ -46,6 +47,11 @@ import {
   sanitizeMoneyAmount,
   upsertDailyLedgerEntry,
 } from './dailyIncomeLogic';
+import {
+  computeDueStatus,
+  sanitizeDueAmount,
+  upsertDueLedgerEntry,
+} from './dueLedgerLogic';
 
 const LS_THEME_KEY = 'hos_theme_mode_v1';
 const LS_STAFF_KEY = 'hos_admin_staff_v1';
@@ -61,6 +67,7 @@ function userBusinessKeys(uid: string) {
     EXPENSES: `hos_expenses_${safe}`,
     PRINT_ORDERS: `hos_print_orders_${safe}`,
     DAILY_LEDGER: `hos_daily_ledger_${safe}`,
+    DUE_LEDGER: `hos_due_ledger_${safe}`,
   };
 }
 
@@ -134,6 +141,7 @@ export interface UserBusinessBundle {
   expenses: ExpenseRecord[];
   printOrders: PrintScanOrder[];
   dailyLedger: DailyLedgerEntry[];
+  dueLedger: DueLedgerEntry[];
 }
 
 export async function loadUserBusinessBundle(uid: string): Promise<UserBusinessBundle> {
@@ -145,6 +153,7 @@ export async function loadUserBusinessBundle(uid: string): Promise<UserBusinessB
     expenses: readLocalList<ExpenseRecord>(keys.EXPENSES, []),
     printOrders: readLocalList<PrintScanOrder>(keys.PRINT_ORDERS, []),
     dailyLedger: readLocalList<DailyLedgerEntry>(keys.DAILY_LEDGER, []),
+    dueLedger: readLocalList<DueLedgerEntry>(keys.DUE_LEDGER, []),
   };
 
   if (!canUseFirebaseForUser(uid)) {
@@ -152,13 +161,14 @@ export async function loadUserBusinessBundle(uid: string): Promise<UserBusinessB
   }
 
   try {
-    const [invSnap, custSnap, stockSnap, expSnap, ordSnap, ledgerSnap] = await Promise.all([
+    const [invSnap, custSnap, stockSnap, expSnap, ordSnap, ledgerSnap, dueSnap] = await Promise.all([
       getDocs(query(collection(db, 'users', uid, 'invoices'), orderBy('updatedAt', 'desc'), limit(150))).catch(() => null),
       getDocs(query(collection(db, 'users', uid, 'customers'), orderBy('updatedAt', 'desc'), limit(150))).catch(() => null),
       getDocs(query(collection(db, 'users', uid, 'inventory'), orderBy('updatedAt', 'desc'), limit(150))).catch(() => null),
       getDocs(query(collection(db, 'users', uid, 'expenses'), orderBy('createdAt', 'desc'), limit(150))).catch(() => null),
       getDocs(query(collection(db, 'users', uid, 'printOrders'), orderBy('updatedAt', 'desc'), limit(150))).catch(() => null),
       getDocs(query(collection(db, 'users', uid, 'dailyLedger'), orderBy('date', 'desc'), limit(365))).catch(() => null),
+      getDocs(query(collection(db, 'users', uid, 'dueLedger'), orderBy('updatedAt', 'desc'), limit(300))).catch(() => null),
     ]);
 
     const invoices = invSnap
@@ -208,14 +218,27 @@ export async function loadUserBusinessBundle(uid: string): Promise<UserBusinessB
         })
       : localBundle.dailyLedger;
 
+    const dueLedger = dueSnap
+      ? dueSnap.docs.map((d) => {
+          const data = d.data();
+          return {
+            ...(data as DueLedgerEntry),
+            id: d.id,
+            createdAt: toIso(data.createdAt),
+            updatedAt: toIso(data.updatedAt),
+          };
+        })
+      : localBundle.dueLedger;
+
     if (invSnap) writeLocalList(keys.INVOICES, invoices);
     if (custSnap) writeLocalList(keys.CUSTOMERS, customers);
     if (stockSnap) writeLocalList(keys.INVENTORY, inventory);
     if (expSnap) writeLocalList(keys.EXPENSES, expenses);
     if (ordSnap) writeLocalList(keys.PRINT_ORDERS, printOrders);
     if (ledgerSnap) writeLocalList(keys.DAILY_LEDGER, dailyLedger);
+    if (dueSnap) writeLocalList(keys.DUE_LEDGER, dueLedger);
 
-    return { invoices, customers, inventory, expenses, printOrders, dailyLedger };
+    return { invoices, customers, inventory, expenses, printOrders, dailyLedger, dueLedger };
   } catch {
     return localBundle;
   }
@@ -557,6 +580,85 @@ export async function deleteDailyLedgerEntryForUser(
   if (!canUseFirebaseForUser(uid)) return;
   try {
     await deleteDoc(doc(db, 'users', uid, 'dailyLedger', entryId));
+  } catch {
+    // ignore background delete failures when offline
+  }
+}
+
+export async function saveDueLedgerEntryForUser(
+  uid: string,
+  entry: DueLedgerEntry
+): Promise<DueLedgerEntry> {
+  const keys = userBusinessKeys(uid);
+  const current = readLocalList<DueLedgerEntry>(keys.DUE_LEDGER, []);
+  const cleanId = sanitizeBusinessId(entry.id, 'due');
+  const totalAmount = sanitizeDueAmount(entry.totalAmount);
+  const paidAmount = Math.min(totalAmount, sanitizeDueAmount(entry.paidAmount));
+  const remainingDue = Math.max(0, Math.round((totalAmount - paidAmount) * 100) / 100);
+  const status = computeDueStatus(totalAmount, paidAmount);
+  const nowIso = new Date().toISOString();
+
+  const nextRecord: DueLedgerEntry = {
+    id: cleanId,
+    ownerId: uid,
+    date: (entry.date || '').slice(0, 10),
+    customerName: (entry.customerName || '').trim().slice(0, 120),
+    customerPhone: (entry.customerPhone || '').trim().slice(0, 25),
+    description: (entry.description || '').trim().slice(0, 300),
+    totalAmount,
+    paidAmount,
+    remainingDue,
+    status,
+    payments: Array.isArray(entry.payments) ? entry.payments.slice(0, 100) : [],
+    createdAt: entry.createdAt || nowIso,
+    updatedAt: nowIso,
+  };
+
+  writeLocalList(keys.DUE_LEDGER, upsertDueLedgerEntry(current, nextRecord));
+
+  if (!canUseFirebaseForUser(uid)) return nextRecord;
+  const path = `users/${uid}/dueLedger/${cleanId}`;
+  const ref = doc(db, 'users', uid, 'dueLedger', cleanId);
+  try {
+    const existingSnap = await getDoc(ref);
+    if (existingSnap.exists()) {
+      await updateDoc(ref, {
+        date: nextRecord.date,
+        customerName: nextRecord.customerName,
+        customerPhone: nextRecord.customerPhone,
+        description: nextRecord.description,
+        totalAmount: nextRecord.totalAmount,
+        paidAmount: nextRecord.paidAmount,
+        remainingDue: nextRecord.remainingDue,
+        status: nextRecord.status,
+        payments: nextRecord.payments,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ...nextRecord,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return nextRecord;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteDueLedgerEntryForUser(
+  uid: string,
+  entryId: string
+): Promise<void> {
+  const keys = userBusinessKeys(uid);
+  writeLocalList(
+    keys.DUE_LEDGER,
+    readLocalList<DueLedgerEntry>(keys.DUE_LEDGER, []).filter((e) => e.id !== entryId)
+  );
+  if (!canUseFirebaseForUser(uid)) return;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'dueLedger', entryId));
   } catch {
     // ignore background delete failures when offline
   }

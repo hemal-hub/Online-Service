@@ -2,6 +2,7 @@ import {
   ActivityLogEntry,
   CustomerRecord,
   DailyLedgerEntry,
+  DueLedgerEntry,
   ExpenseRecord,
   InventoryCategory,
   InventoryItem,
@@ -488,7 +489,8 @@ export function computeBusinessDashboardMetrics(
   expenses: ExpenseRecord[],
   printOrders: PrintScanOrder[],
   todayIso: string = getLocalIsoDate(),
-  dailyLedger: DailyLedgerEntry[] = []
+  dailyLedger: DailyLedgerEntry[] = [],
+  dueLedger: DueLedgerEntry[] = []
 ): BusinessDashboardMetrics {
   const currentMonthPrefix = todayIso.slice(0, 7);
 
@@ -542,6 +544,11 @@ export function computeBusinessDashboardMetrics(
       monthlyCollected += inc;
       monthlyExpenses += exp;
     }
+  }
+
+  for (const dueEntry of dueLedger) {
+    const rem = Math.max(0, Number(dueEntry.remainingDue) || 0);
+    totalDueOutstanding += rem;
   }
 
   const mergedCustomers = mergeCustomersWithOrderHistory(
