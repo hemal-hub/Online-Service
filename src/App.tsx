@@ -1459,6 +1459,7 @@ export default function App() {
                     customers={customers}
                     onSaveEntry={handleSaveDueLedgerEntry}
                     onDeleteEntry={handleDeleteDueLedgerEntry}
+                    onSaveCustomer={handleSaveCustomer}
                   />
                 )}
 

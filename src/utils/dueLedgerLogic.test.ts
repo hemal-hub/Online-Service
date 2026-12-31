@@ -149,4 +149,60 @@ describe('dueLedgerLogic', () => {
     assert.ok(csv.includes('"স্ট্যাম্প, প্রিন্ট"'));
     assert.ok(csv.includes('বাকি আছে'));
   });
+
+  it('builds deduplicated saved customers across due entries and customer directory', async () => {
+    const {
+      buildSavedDueCustomers,
+      filterSavedDueCustomers,
+      shouldAutoRegisterCustomer,
+    } = await import('./dueLedgerLogic.ts');
+
+    const e1 = createDueLedgerEntry('u1', {
+      id: 'd1',
+      date: '2026-12-28',
+      customerName: 'করিম মিয়া',
+      customerPhone: '01711-223344',
+      totalAmount: 500,
+    });
+    const e2 = createDueLedgerEntry('u1', {
+      id: 'd2',
+      date: '2026-12-30',
+      customerName: 'করিম মিয়া',
+      customerPhone: '',
+      totalAmount: 300,
+      initialPaidAmount: 100,
+    });
+    const e3 = createDueLedgerEntry('u1', {
+      id: 'd3',
+      date: '2026-12-29',
+      customerName: 'রফিক ভাই',
+      customerPhone: '',
+      totalAmount: 200,
+      initialPaidAmount: 200,
+    });
+
+    const customers = [
+      { name: 'করিম মিয়া', mobile: '01711223344' },
+      { name: 'রফিক ভাই', mobile: '01855667788' },
+      { name: 'নতুন গ্রাহক', mobile: '01911000000' },
+    ];
+
+    const saved = buildSavedDueCustomers([e1, e2, e3], customers);
+    assert.equal(saved.length, 3);
+    assert.equal(saved[0].name, 'করিম মিয়া');
+    assert.equal(saved[0].phone, '01711-223344');
+    assert.equal(saved[0].remainingDue, 700);
+    assert.equal(saved[0].entryCount, 2);
+
+    const rafiq = saved.find((c) => c.name === 'রফিক ভাই');
+    assert.ok(rafiq);
+    assert.equal(rafiq.phone, '01855667788');
+    assert.equal(rafiq.remainingDue, 0);
+
+    assert.equal(filterSavedDueCustomers(saved, '0171122').length, 1);
+    assert.equal(filterSavedDueCustomers(saved, 'রফিক')[0].name, 'রফিক ভাই');
+    assert.equal(shouldAutoRegisterCustomer(customers, 'করিম মিয়া', ''), false);
+    assert.equal(shouldAutoRegisterCustomer(customers, 'অন্য নাম', '01711-223344'), false);
+    assert.equal(shouldAutoRegisterCustomer(customers, 'জামাল উদ্দিন', '01600112233'), true);
+  });
 });

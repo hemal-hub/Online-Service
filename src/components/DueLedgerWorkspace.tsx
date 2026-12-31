@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   CheckCircle2,
+  ChevronDown,
   Download,
   HandCoins,
   History,
@@ -10,6 +11,8 @@ import {
   Plus,
   Search,
   Trash2,
+  UserCheck,
+  UserPlus,
   Users,
   Wallet,
   X,
@@ -17,14 +20,18 @@ import {
 import { CustomerRecord, DueLedgerEntry } from '../types';
 import {
   buildDueCsvContent,
+  buildSavedDueCustomers,
   computeDueLedgerSummary,
   createDueLedgerEntry,
   DueLedgerFilter,
   filterDueLedgerEntries,
+  filterSavedDueCustomers,
   getTodayDueIsoLocal,
   groupDueByCustomer,
   recordDuePayment,
   sanitizeDueAmount,
+  SavedDueCustomer,
+  shouldAutoRegisterCustomer,
 } from '../utils/dueLedgerLogic';
 import { formatDisplayDate, formatTaka } from '../utils/documentLogic';
 
@@ -34,6 +41,7 @@ interface DueLedgerWorkspaceProps {
   customers?: CustomerRecord[];
   onSaveEntry: (entry: DueLedgerEntry) => Promise<void> | void;
   onDeleteEntry: (entryId: string) => Promise<void> | void;
+  onSaveCustomer?: (customer: CustomerRecord) => Promise<void> | void;
 }
 
 export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
@@ -42,11 +50,19 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
   customers = [],
   onSaveEntry,
   onDeleteEntry,
+  onSaveCustomer,
 }) => {
   const todayIso = getTodayDueIsoLocal();
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const amountInputRef = useRef<HTMLInputElement | null>(null);
+  const pickerRef = useRef<HTMLDivElement | null>(null);
 
   // Form State
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [selectedCustomerKey, setSelectedCustomerKey] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState<boolean>(false);
+  const [pickerQuery, setPickerQuery] = useState<string>('');
+  const [autoSaveCustomer, setAutoSaveCustomer] = useState<boolean>(true);
   const [date, setDate] = useState<string>(todayIso);
   const [customerName, setCustomerName] = useState<string>('');
   const [customerPhone, setCustomerPhone] = useState<string>('');
@@ -93,16 +109,48 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
     });
   }, [entries, filter, searchQuery]);
 
-  const nameSuggestions = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const c of customers) {
-      if (c.name.trim()) map.set(c.name.trim().toLowerCase(), c.name.trim());
-    }
-    for (const e of entries) {
-      if (e.customerName.trim()) map.set(e.customerName.trim().toLowerCase(), e.customerName.trim());
-    }
-    return Array.from(map.values()).slice(0, 60);
-  }, [customers, entries]);
+  const savedCustomers = useMemo(
+    () => buildSavedDueCustomers(entries, customers),
+    [entries, customers]
+  );
+
+  const selectedCustomer = useMemo(
+    () =>
+      selectedCustomerKey
+        ? savedCustomers.find((c) => c.key === selectedCustomerKey) || null
+        : null,
+    [selectedCustomerKey, savedCustomers]
+  );
+
+  const pickerFilteredCustomers = useMemo(
+    () => filterSavedDueCustomers(savedCustomers, pickerQuery).slice(0, 30),
+    [savedCustomers, pickerQuery]
+  );
+
+  const inlineNameMatches = useMemo(() => {
+    if (selectedCustomer || editingId) return [];
+    const q = customerName.trim();
+    if (q.length < 1) return [];
+    return filterSavedDueCustomers(savedCustomers, q).slice(0, 5);
+  }, [savedCustomers, customerName, selectedCustomer, editingId]);
+
+  const showSaveToDirectoryToggle =
+    !editingId &&
+    !selectedCustomer &&
+    Boolean(onSaveCustomer) &&
+    customerName.trim().length >= 2 &&
+    shouldAutoRegisterCustomer(customers, customerName, customerPhone);
+
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) {
+        setPickerOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [pickerOpen]);
 
   const activePayEntry = useMemo(
     () => (activePayEntryId ? entries.find((e) => e.id === activePayEntryId) || null : null),
@@ -112,6 +160,9 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
   const previewTotal = sanitizeDueAmount(totalAmountInput);
   const previewPaid = Math.min(previewTotal, sanitizeDueAmount(initialPaidInput));
   const previewRemaining = Math.max(0, Math.round((previewTotal - previewPaid) * 100) / 100);
+  const projectedCustomerDue = selectedCustomer
+    ? Math.round((selectedCustomer.remainingDue + previewRemaining) * 100) / 100
+    : previewRemaining;
 
   const showToast = (msg: string) => {
     setStatusMessage(msg);
@@ -120,26 +171,58 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
     }, 3500);
   };
 
+  const selectSavedCustomer = (cust: SavedDueCustomer) => {
+    setEditingId(null);
+    setSelectedCustomerKey(cust.key);
+    setCustomerName(cust.name);
+    setCustomerPhone(cust.phone);
+    setPickerOpen(false);
+    setPickerQuery('');
+    setFormError('');
+    window.requestAnimationFrame(() => {
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      amountInputRef.current?.focus();
+    });
+  };
+
+  const handleRepeatCustomerFromEntry = (name: string, phone: string) => {
+    const cleanDigits = (phone || '').replace(/\D+/g, '');
+    const lowerName = (name || '').trim().toLowerCase();
+    const matched = savedCustomers.find(
+      (c) =>
+        (cleanDigits.length >= 7 && c.phone.replace(/\D+/g, '') === cleanDigits) ||
+        c.name.trim().toLowerCase() === lowerName
+    );
+    if (matched) {
+      selectSavedCustomer(matched);
+      return;
+    }
+    setEditingId(null);
+    setSelectedCustomerKey(null);
+    setCustomerName(name);
+    setCustomerPhone(phone);
+    window.requestAnimationFrame(() => {
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      amountInputRef.current?.focus();
+    });
+  };
+
   const handleCustomerNameChange = (val: string) => {
     setCustomerName(val);
     if (!customerPhone.trim()) {
       const lower = val.trim().toLowerCase();
-      const matchedCust = customers.find((c) => c.name.trim().toLowerCase() === lower && c.mobile);
-      if (matchedCust) {
-        setCustomerPhone(matchedCust.mobile);
-        return;
-      }
-      const matchedDue = entries.find(
-        (e) => e.customerName.trim().toLowerCase() === lower && e.customerPhone
-      );
-      if (matchedDue) {
-        setCustomerPhone(matchedDue.customerPhone);
+      const matched = savedCustomers.find((c) => c.name.trim().toLowerCase() === lower && c.phone);
+      if (matched) {
+        setCustomerPhone(matched.phone);
       }
     }
   };
 
   const handleResetForm = () => {
     setEditingId(null);
+    setSelectedCustomerKey(null);
+    setPickerOpen(false);
+    setPickerQuery('');
     setDate(todayIso);
     setCustomerName('');
     setCustomerPhone('');
@@ -151,6 +234,8 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
 
   const handleEditEntry = (entry: DueLedgerEntry) => {
     setEditingId(entry.id);
+    setSelectedCustomerKey(null);
+    setPickerOpen(false);
     setDate(entry.date);
     setCustomerName(entry.customerName);
     setCustomerPhone(entry.customerPhone);
@@ -163,8 +248,10 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
 
   const handleSubmitEntry = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (customerName.trim().length < 2) {
-      setFormError('অনুগ্রহ করে ক্রেতা বা ব্যক্তির নাম লিখুন।');
+    const resolvedName = selectedCustomer ? selectedCustomer.name : customerName.trim();
+    const resolvedPhone = selectedCustomer ? selectedCustomer.phone : customerPhone.trim();
+    if (resolvedName.length < 2) {
+      setFormError('অনুগ্রহ করে ক্রেতা বা ব্যক্তির নাম লিখুন বা পুরনো কাস্টমার বাছাই করুন।');
       return;
     }
     const cleanTotal = sanitizeDueAmount(totalAmountInput);
@@ -183,8 +270,8 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
         nextEntry = {
           ...existing,
           date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayIso,
-          customerName: customerName.trim(),
-          customerPhone: customerPhone.trim(),
+          customerName: resolvedName,
+          customerPhone: resolvedPhone,
           description: description.trim(),
           totalAmount: cleanTotal,
           paidAmount: cleanPaid,
@@ -195,19 +282,46 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
       } else {
         nextEntry = createDueLedgerEntry(ownerId, {
           date,
-          customerName,
-          customerPhone,
+          customerName: resolvedName,
+          customerPhone: resolvedPhone,
           description,
           totalAmount: cleanTotal,
           initialPaidAmount: sanitizeDueAmount(initialPaidInput),
         });
       }
       await onSaveEntry(nextEntry);
+
+      // Auto-register brand-new customer once so user never has to re-type name/mobile again
+      if (
+        !existing &&
+        !selectedCustomer &&
+        onSaveCustomer &&
+        autoSaveCustomer &&
+        shouldAutoRegisterCustomer(customers, resolvedName, resolvedPhone)
+      ) {
+        const nowIso = new Date().toISOString();
+        await onSaveCustomer({
+          id: `cust-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          ownerId: ownerId || 'local',
+          name: resolvedName,
+          shopOrOrg: '',
+          mobile: resolvedPhone,
+          email: '',
+          address: '',
+          notes: 'বাকির খাতা থেকে স্বয়ংক্রিয়ভাবে সংরক্ষিত',
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        });
+      }
+
+      const prevDueForMsg = selectedCustomer ? selectedCustomer.remainingDue : 0;
       handleResetForm();
       showToast(
         existing
           ? `${nextEntry.customerName}-এর বাকির হিসাব আপডেট হয়েছে।`
-          : `${nextEntry.customerName}-এর বাকি (${formatTaka(nextEntry.remainingDue)}) খাতায় যুক্ত হয়েছে।`
+          : prevDueForMsg > 0
+            ? `${nextEntry.customerName}-এর নতুন বাকি (${formatTaka(nextEntry.remainingDue)}) যুক্ত হয়েছে। মোট বাকি: ${formatTaka(prevDueForMsg + nextEntry.remainingDue)}`
+            : `${nextEntry.customerName}-এর বাকি (${formatTaka(nextEntry.remainingDue)}) খাতায় যুক্ত হয়েছে।`
       );
     } finally {
       setSaving(false);
@@ -418,6 +532,7 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Quick Add/Edit Due Form */}
         <form
+          ref={formRef}
           onSubmit={handleSubmitEntry}
           className="lg:col-span-4 bg-white dark:bg-[#07141a]/92 border border-slate-200/80 dark:border-[#8cffd4]/18 rounded-2xl p-5 space-y-4 shadow-xs"
         >
@@ -427,16 +542,18 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
                 {editingId ? 'বাকির হিসাব আপডেট করুন' : 'নতুন বাকি যোগ করুন'}
               </h3>
               <p className="text-xs text-slate-500 dark:text-[#9dc7c9]/80 mt-0.5">
-                ক্রেতার নাম ও টাকার পরিমাণ লিখে দ্রুত খাতায় তুলে রাখুন।
+                {selectedCustomer
+                  ? 'কাস্টমার নির্বাচিত — শুধু টাকার পরিমাণ লিখে যোগ করুন।'
+                  : 'পুরনো কাস্টমার বাছাই করুন অথবা নতুন কাস্টমার লিখুন।'}
               </p>
             </div>
-            {editingId && (
+            {(editingId || selectedCustomer) && (
               <button
                 type="button"
                 onClick={handleResetForm}
-                className="text-xs font-semibold text-rose-600 dark:text-rose-300 hover:underline cursor-pointer"
+                className="text-xs font-semibold text-rose-600 dark:text-rose-300 hover:underline cursor-pointer shrink-0"
               >
-                বাতিল
+                {editingId ? 'বাতিল' : 'রিসেট'}
               </button>
             )}
           </div>
@@ -445,6 +562,242 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
             <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/12 border border-rose-200 dark:border-rose-400/30 text-xs font-semibold text-rose-700 dark:text-rose-300">
               {formError}
             </div>
+          )}
+
+          {/* Saved Customer Quick Picker (when adding new due and not locked) */}
+          {!editingId && !selectedCustomer && savedCustomers.length > 0 && (
+            <div ref={pickerRef} className="space-y-2.5">
+              <div className="relative">
+                <button
+                  type="button"
+                  data-testid="due-customer-picker-btn"
+                  onClick={() => setPickerOpen((prev) => !prev)}
+                  className="w-full rounded-xl border border-emerald-300 dark:border-[#2bf2b6]/40 bg-emerald-50/70 dark:bg-[#2bf2b6]/10 px-3.5 py-2.5 text-xs font-bold text-emerald-900 dark:text-[#8ff7c8] flex items-center justify-between gap-2 hover:bg-emerald-100/70 dark:hover:bg-[#2bf2b6]/15 cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 truncate">
+                    <Users className="w-4 h-4 shrink-0 text-emerald-700 dark:text-[#8dff5e]" />
+                    <span>পুরনো কাস্টমার বাছাই করুন ({savedCustomers.length} জন)</span>
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 shrink-0 transition-transform ${pickerOpen ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                {pickerOpen && (
+                  <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-30 rounded-xl border border-slate-200 dark:border-[#8cffd4]/30 bg-white dark:bg-[#06151b] shadow-2xl overflow-hidden">
+                    <div className="p-2 border-b border-slate-100 dark:border-[#8cffd4]/14">
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                        <input
+                          type="search"
+                          data-testid="due-customer-picker-search"
+                          value={pickerQuery}
+                          onChange={(e) => setPickerQuery(e.target.value)}
+                          placeholder="নাম বা মোবাইল লিখে খুঁজুন..."
+                          autoFocus
+                          className="w-full pl-8 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-[#8cffd4]/22 bg-slate-50 dark:bg-[#030d12] text-slate-900 dark:text-[#f4fdff] focus:outline-none focus:ring-2 focus:ring-[#2bf2b6]"
+                        />
+                      </div>
+                    </div>
+                    <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-[#8cffd4]/10">
+                      {pickerFilteredCustomers.length === 0 ? (
+                        <div className="p-3 text-center text-xs text-slate-500 dark:text-[#9dc7c9]">
+                          এই নামে বা নম্বরে কোনো সংরক্ষিত কাস্টমার নেই।
+                        </div>
+                      ) : (
+                        pickerFilteredCustomers.map((c) => (
+                          <button
+                            key={c.key}
+                            type="button"
+                            data-testid={`due-picker-item-${c.key}`}
+                            onClick={() => selectSavedCustomer(c)}
+                            className="w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 hover:bg-emerald-50 dark:hover:bg-[#2bf2b6]/12 transition-colors cursor-pointer"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-slate-900 dark:text-[#f4fdff] truncate">
+                                {c.name}
+                              </div>
+                              <div className="text-[10.5px] text-slate-500 dark:text-[#9dc7c9]/80 font-mono-num">
+                                {c.phone || 'মোবাইল নেই'}
+                              </div>
+                            </div>
+                            <span
+                              className={`text-[10.5px] font-bold font-mono-num shrink-0 px-2 py-0.5 rounded-md ${
+                                c.remainingDue > 0
+                                  ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
+                                  : 'bg-emerald-100 text-emerald-700 dark:bg-[#2bf2b6]/16 dark:text-[#8ff7c8]'
+                              }`}
+                            >
+                              {c.remainingDue > 0 ? `বাকি ${formatTaka(c.remainingDue)}` : 'পরিশোধিত'}
+                            </span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-semibold text-slate-500 dark:text-[#9dc7c9]/80">
+                  দ্রুত বাছাই (১ ক্লিকে নাম ও মোবাইল বসে যাবে):
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {savedCustomers.slice(0, 6).map((c) => (
+                    <button
+                      key={c.key}
+                      type="button"
+                      data-testid={`due-quick-chip-${c.name}`}
+                      onClick={() => selectSavedCustomer(c)}
+                      className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#8cffd4]/20 bg-slate-50 dark:bg-[#041016] hover:border-emerald-400 dark:hover:border-[#2bf2b6] hover:bg-emerald-50 dark:hover:bg-[#2bf2b6]/12 text-[11px] font-bold text-slate-800 dark:text-[#e6fbff] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <span className="truncate max-w-[120px]">{c.name}</span>
+                      {c.remainingDue > 0 && (
+                        <span className="font-mono-num text-[10px] text-rose-600 dark:text-rose-300">
+                          {formatTaka(c.remainingDue)}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="relative flex items-center py-0.5">
+                <div className="flex-1 border-t border-slate-200 dark:border-[#8cffd4]/14" />
+                <span className="px-2.5 text-[10.5px] font-semibold text-slate-400 dark:text-[#86aeb3]">
+                  অথবা নতুন কাস্টমার লিখুন
+                </span>
+                <div className="flex-1 border-t border-slate-200 dark:border-[#8cffd4]/14" />
+              </div>
+            </div>
+          )}
+
+          {/* Locked Customer Card (when an existing customer is selected) */}
+          {!editingId && selectedCustomer ? (
+            <div
+              data-testid="due-selected-customer-card"
+              className="rounded-xl border border-emerald-400/70 dark:border-[#2bf2b6]/45 bg-emerald-50/75 dark:bg-[#2bf2b6]/10 p-3.5 space-y-2"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-600 dark:bg-[#2bf2b6] text-white dark:text-[#03150c] flex items-center justify-center shrink-0">
+                    <UserCheck className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-extrabold text-slate-900 dark:text-[#f4fdff] truncate">
+                      {selectedCustomer.name}
+                    </div>
+                    <div className="text-[11px] text-slate-600 dark:text-[#b7d6da] font-mono-num flex items-center gap-1">
+                      <Phone className="w-3 h-3 shrink-0" />
+                      <span>{selectedCustomer.phone || 'মোবাইল নম্বর নেই'}</span>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  data-testid="due-change-customer-btn"
+                  onClick={() => {
+                    setSelectedCustomerKey(null);
+                    setCustomerName('');
+                    setCustomerPhone('');
+                  }}
+                  className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-[#8cffd4]/28 bg-white/80 dark:bg-[#041016] text-[11px] font-bold text-slate-700 dark:text-[#cfe9ec] hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer shrink-0"
+                >
+                  পরিবর্তন
+                </button>
+              </div>
+              <div className="pt-2 border-t border-emerald-200/80 dark:border-[#2bf2b6]/20 flex items-center justify-between text-[11px]">
+                <span className="font-semibold text-slate-600 dark:text-[#cfe9ec]">
+                  আগের অবশিষ্ট বাকি
+                </span>
+                <span
+                  className={`font-extrabold font-mono-num ${
+                    selectedCustomer.remainingDue > 0
+                      ? 'text-rose-600 dark:text-rose-300'
+                      : 'text-emerald-700 dark:text-[#8dff5e]'
+                  }`}
+                >
+                  {selectedCustomer.remainingDue > 0
+                    ? formatTaka(selectedCustomer.remainingDue)
+                    : 'কোনো বাকি নেই'}
+                </span>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="space-y-1.5 relative">
+                <label htmlFor="due-name" className="block text-xs font-bold text-slate-700 dark:text-[#cfe9ec]">
+                  ক্রেতা / ব্যক্তির নাম *
+                </label>
+                <input
+                  id="due-name"
+                  data-testid="due-input-name"
+                  type="text"
+                  value={customerName}
+                  onChange={(e) => handleCustomerNameChange(e.target.value)}
+                  placeholder="যেমন: মো: রফিকুল ইসলাম"
+                  required
+                  className="w-full rounded-xl border border-slate-300 dark:border-[#8cffd4]/22 bg-slate-50 dark:bg-[#041016] px-3.5 py-2.5 text-sm text-slate-900 dark:text-[#f4fdff] focus:outline-none focus:ring-2 focus:ring-[#2bf2b6]"
+                />
+                {inlineNameMatches.length > 0 && (
+                  <div className="rounded-xl border border-emerald-300/70 dark:border-[#2bf2b6]/30 bg-emerald-50/70 dark:bg-[#06181f] p-1.5 space-y-1">
+                    <div className="px-2 pt-0.5 text-[10px] font-bold text-emerald-800 dark:text-[#8ff7c8]">
+                      সংরক্ষিত কাস্টমার পাওয়া গেছে — ক্লিক করে বাছাই করুন:
+                    </div>
+                    {inlineNameMatches.map((m) => (
+                      <button
+                        key={m.key}
+                        type="button"
+                        onClick={() => selectSavedCustomer(m)}
+                        className="w-full px-2.5 py-1.5 rounded-lg text-left flex items-center justify-between gap-2 text-xs hover:bg-emerald-100/80 dark:hover:bg-[#2bf2b6]/15 cursor-pointer"
+                      >
+                        <span className="truncate font-bold text-slate-900 dark:text-[#f4fdff]">
+                          {m.name}
+                          {m.phone && (
+                            <span className="ml-1.5 font-normal font-mono-num text-[10.5px] text-slate-500 dark:text-[#9dc7c9]">
+                              ({m.phone})
+                            </span>
+                          )}
+                        </span>
+                        {m.remainingDue > 0 && (
+                          <span className="font-mono-num text-[10.5px] font-bold text-rose-600 dark:text-rose-300 shrink-0">
+                            বাকি {formatTaka(m.remainingDue)}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="due-phone" className="block text-xs font-bold text-slate-700 dark:text-[#cfe9ec]">
+                  মোবাইল নম্বর (ঐচ্ছিক)
+                </label>
+                <input
+                  id="due-phone"
+                  data-testid="due-input-phone"
+                  type="tel"
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="01XXXXXXXXX"
+                  className="w-full rounded-xl border border-slate-300 dark:border-[#8cffd4]/22 bg-slate-50 dark:bg-[#041016] px-3.5 py-2.5 text-sm font-mono-num text-slate-900 dark:text-[#f4fdff] focus:outline-none focus:ring-2 focus:ring-[#2bf2b6]"
+                />
+              </div>
+
+              {showSaveToDirectoryToggle && (
+                <label className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-[#8cffd4]/16 bg-slate-50/70 dark:bg-[#041016]/70 px-3 py-2 text-[11px] font-semibold text-slate-700 dark:text-[#cfe9ec] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={autoSaveCustomer}
+                    onChange={(e) => setAutoSaveCustomer(e.target.checked)}
+                    className="rounded accent-emerald-600"
+                  />
+                  <UserPlus className="w-3.5 h-3.5 text-emerald-600 dark:text-[#2bf2b6] shrink-0" />
+                  <span>ভবিষ্যতের জন্য কাস্টমার তালিকায় সেভ রাখুন</span>
+                </label>
+              )}
+            </>
           )}
 
           <div className="space-y-1.5">
@@ -462,49 +815,13 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
             />
           </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="due-name" className="block text-xs font-bold text-slate-700 dark:text-[#cfe9ec]">
-              ক্রেতা / ব্যক্তির নাম *
-            </label>
-            <input
-              id="due-name"
-              data-testid="due-input-name"
-              list="due-customer-suggestions"
-              type="text"
-              value={customerName}
-              onChange={(e) => handleCustomerNameChange(e.target.value)}
-              placeholder="যেমন: মো: রফিকুল ইসলাম"
-              required
-              className="w-full rounded-xl border border-slate-300 dark:border-[#8cffd4]/22 bg-slate-50 dark:bg-[#041016] px-3.5 py-2.5 text-sm text-slate-900 dark:text-[#f4fdff] focus:outline-none focus:ring-2 focus:ring-[#2bf2b6]"
-            />
-            <datalist id="due-customer-suggestions">
-              {nameSuggestions.map((n) => (
-                <option key={n} value={n} />
-              ))}
-            </datalist>
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="due-phone" className="block text-xs font-bold text-slate-700 dark:text-[#cfe9ec]">
-              মোবাইল নম্বর (ঐচ্ছিক)
-            </label>
-            <input
-              id="due-phone"
-              data-testid="due-input-phone"
-              type="tel"
-              value={customerPhone}
-              onChange={(e) => setCustomerPhone(e.target.value)}
-              placeholder="01XXXXXXXXX"
-              className="w-full rounded-xl border border-slate-300 dark:border-[#8cffd4]/22 bg-slate-50 dark:bg-[#041016] px-3.5 py-2.5 text-sm font-mono-num text-slate-900 dark:text-[#f4fdff] focus:outline-none focus:ring-2 focus:ring-[#2bf2b6]"
-            />
-          </div>
-
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label htmlFor="due-total" className="block text-xs font-bold text-rose-700 dark:text-rose-300">
                 মোট বাকির টাকা (৳) *
               </label>
               <input
+                ref={amountInputRef}
                 id="due-total"
                 data-testid="due-input-total"
                 type="number"
@@ -538,20 +855,32 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
             </div>
           </div>
 
-          <div className="rounded-xl border border-rose-200 dark:border-rose-400/25 bg-rose-50/70 dark:bg-rose-500/10 px-4 py-3 flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-slate-700 dark:text-[#cfe9ec]">
-              অবশিষ্ট বাকি থাকবে
-            </span>
-            <span
-              data-testid="due-live-remaining"
-              className={`text-base font-extrabold font-mono-num ${
-                previewRemaining > 0
-                  ? 'text-rose-600 dark:text-rose-300'
-                  : 'text-emerald-700 dark:text-[#8dff5e]'
-              }`}
-            >
-              {formatTaka(previewRemaining)}
-            </span>
+          <div className="rounded-xl border border-rose-200 dark:border-rose-400/25 bg-rose-50/70 dark:bg-rose-500/10 px-4 py-3 space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-700 dark:text-[#cfe9ec]">
+                {selectedCustomer ? 'এই এন্ট্রির বাকি' : 'অবশিষ্ট বাকি থাকবে'}
+              </span>
+              <span
+                data-testid="due-live-remaining"
+                className={`text-base font-extrabold font-mono-num ${
+                  previewRemaining > 0
+                    ? 'text-rose-600 dark:text-rose-300'
+                    : 'text-emerald-700 dark:text-[#8dff5e]'
+                }`}
+              >
+                {formatTaka(previewRemaining)}
+              </span>
+            </div>
+            {selectedCustomer && selectedCustomer.remainingDue > 0 && previewRemaining > 0 && (
+              <div className="flex items-center justify-between gap-2 pt-1 border-t border-rose-200/70 dark:border-rose-400/20 text-[11px]">
+                <span className="font-semibold text-slate-600 dark:text-[#cfe9ec]">
+                  আগের বাকি সহ মোট হবে
+                </span>
+                <span className="font-extrabold font-mono-num text-rose-700 dark:text-rose-300">
+                  {formatTaka(projectedCustomerDue)}
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -767,6 +1096,19 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
                             </div>
                           ) : (
                             <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                data-testid={`due-repeat-btn-${row.id}`}
+                                onClick={() =>
+                                  handleRepeatCustomerFromEntry(row.customerName, row.customerPhone)
+                                }
+                                title="একই কাস্টমারে নতুন বাকি যোগ করুন"
+                                aria-label={`${row.customerName}-এর নতুন বাকি`}
+                                className="px-2 py-1.5 rounded-lg border border-emerald-300 dark:border-[#2bf2b6]/35 bg-emerald-50/70 dark:bg-[#2bf2b6]/10 text-emerald-800 dark:text-[#8ff7c8] hover:bg-emerald-100 dark:hover:bg-[#2bf2b6]/20 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Plus className="w-3 h-3" />
+                                বাকি
+                              </button>
                               {row.remainingDue > 0 ? (
                                 <button
                                   type="button"
@@ -832,8 +1174,8 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
                       {formatDisplayDate(g.latestDate)}
                     </div>
                   </div>
-                  <div className="flex items-center gap-4 shrink-0">
-                    <div className="text-right font-mono-num">
+                  <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 shrink-0">
+                    <div className="text-right font-mono-num mr-1">
                       <div
                         className={`text-sm font-extrabold ${
                           g.remainingDue > 0
@@ -847,6 +1189,17 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
                         মোট {formatTaka(g.totalAmount)} · জমা {formatTaka(g.paidAmount)}
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      data-testid={`due-group-repeat-btn-${g.key}`}
+                      onClick={() =>
+                        handleRepeatCustomerFromEntry(g.customerName, g.customerPhone)
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 dark:bg-[#2bf2b6] dark:text-[#03150c] dark:hover:bg-[#75fc8c] text-white text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      নতুন বাকি
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleSelectGroupedCustomer(g.customerName)}

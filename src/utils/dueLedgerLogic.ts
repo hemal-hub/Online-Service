@@ -42,6 +42,16 @@ export interface GroupedDueCustomer {
   latestDate: string;
 }
 
+export interface SavedDueCustomer {
+  key: string;
+  name: string;
+  phone: string;
+  remainingDue: number;
+  entryCount: number;
+  latestDate: string;
+  source: 'due' | 'customer';
+}
+
 export function getTodayDueIsoLocal(): string {
   const now = new Date();
   const y = now.getFullYear();
@@ -319,4 +329,141 @@ export function buildDueCsvContent(entries: DueLedgerEntry[]): string {
   );
 
   return `\uFEFF${[headers.map(escapeCsvCell).join(','), ...rows].join('\r\n')}`;
+}
+
+export function buildSavedDueCustomers(
+  entries: DueLedgerEntry[],
+  customers: Array<{ name: string; mobile?: string }> = []
+): SavedDueCustomer[] {
+  const byKey = new Map<string, SavedDueCustomer>();
+  const nameToPhoneKey = new Map<string, string>();
+
+  const normalizeName = (n: string) => n.trim().toLowerCase();
+  const cleanDigits = (p?: string) => (p || '').replace(/\D+/g, '');
+
+  // First pass: register entries with valid phones so name-only entries can merge into them
+  const grouped = groupDueByCustomer(entries);
+  for (const g of grouped) {
+    const nameLower = normalizeName(g.customerName);
+    if (!nameLower) continue;
+    const digits = cleanDigits(g.customerPhone);
+    if (digits.length >= 7) {
+      nameToPhoneKey.set(nameLower, `ph:${digits}`);
+    }
+  }
+
+  for (const g of grouped) {
+    const cleanName = g.customerName.trim();
+    const nameLower = normalizeName(cleanName);
+    if (!nameLower) continue;
+    const digits = cleanDigits(g.customerPhone);
+    const resolvedKey =
+      digits.length >= 7 ? `ph:${digits}` : nameToPhoneKey.get(nameLower) || `nm:${nameLower}`;
+
+    const existing = byKey.get(resolvedKey);
+    if (existing) {
+      existing.remainingDue = Math.round((existing.remainingDue + g.remainingDue) * 100) / 100;
+      existing.entryCount += g.entryCount;
+      if (g.latestDate > existing.latestDate) {
+        existing.latestDate = g.latestDate;
+        existing.name = cleanName;
+      }
+      if (!existing.phone && g.customerPhone.trim()) {
+        existing.phone = g.customerPhone.trim();
+      }
+    } else {
+      byKey.set(resolvedKey, {
+        key: resolvedKey,
+        name: cleanName,
+        phone: g.customerPhone.trim(),
+        remainingDue: g.remainingDue,
+        entryCount: g.entryCount,
+        latestDate: g.latestDate,
+        source: 'due',
+      });
+    }
+  }
+
+  // Second pass: include saved customers who may not have any due entry yet
+  for (const c of customers) {
+    const cleanName = (c.name || '').trim();
+    const nameLower = normalizeName(cleanName);
+    if (!nameLower) continue;
+    const rawPhone = (c.mobile || '').trim();
+    const digits = cleanDigits(rawPhone);
+    const key =
+      digits.length >= 7 ? `ph:${digits}` : nameToPhoneKey.get(nameLower) || `nm:${nameLower}`;
+
+    if (byKey.has(key)) {
+      const existing = byKey.get(key)!;
+      if (!existing.phone && rawPhone) existing.phone = rawPhone;
+      continue;
+    }
+
+    // Avoid duplicating a name-only due entry when a customer record adds the same name with a phone
+    const nameOnlyKey = `nm:${nameLower}`;
+    if (digits.length >= 7 && byKey.has(nameOnlyKey)) {
+      const moved = byKey.get(nameOnlyKey)!;
+      byKey.delete(nameOnlyKey);
+      byKey.set(key, {
+        ...moved,
+        key,
+        phone: rawPhone,
+      });
+      nameToPhoneKey.set(nameLower, key);
+      continue;
+    }
+
+    byKey.set(key, {
+      key,
+      name: cleanName,
+      phone: rawPhone,
+      remainingDue: 0,
+      entryCount: 0,
+      latestDate: '',
+      source: 'customer',
+    });
+  }
+
+  return Array.from(byKey.values()).sort((a, b) => {
+    const aHasDue = a.remainingDue > 0 ? 1 : 0;
+    const bHasDue = b.remainingDue > 0 ? 1 : 0;
+    if (aHasDue !== bHasDue) return bHasDue - aHasDue;
+    if (a.remainingDue !== b.remainingDue) return b.remainingDue - a.remainingDue;
+    const aHasHist = a.entryCount > 0 ? 1 : 0;
+    const bHasHist = b.entryCount > 0 ? 1 : 0;
+    if (aHasHist !== bHasHist) return bHasHist - aHasHist;
+    if (a.latestDate !== b.latestDate) return b.latestDate.localeCompare(a.latestDate);
+    return a.name.localeCompare(b.name);
+  });
+}
+
+export function filterSavedDueCustomers(
+  list: SavedDueCustomer[],
+  query: string
+): SavedDueCustomer[] {
+  const q = (query || '').trim().toLowerCase();
+  if (!q) return list;
+  const qDigits = q.replace(/\D+/g, '');
+  return list.filter((c) => {
+    if (c.name.toLowerCase().includes(q)) return true;
+    if (c.phone.toLowerCase().includes(q)) return true;
+    if (qDigits.length >= 2 && c.phone.replace(/\D+/g, '').includes(qDigits)) return true;
+    return false;
+  });
+}
+
+export function shouldAutoRegisterCustomer(
+  existingCustomers: Array<{ name: string; mobile?: string }>,
+  name: string,
+  phone: string
+): boolean {
+  const nameLower = (name || '').trim().toLowerCase();
+  if (nameLower.length < 2) return false;
+  const digits = (phone || '').replace(/\D+/g, '');
+  return !existingCustomers.some((c) => {
+    const cDigits = (c.mobile || '').replace(/\D+/g, '');
+    if (digits.length >= 7 && cDigits === digits) return true;
+    return (c.name || '').trim().toLowerCase() === nameLower;
+  });
 }
