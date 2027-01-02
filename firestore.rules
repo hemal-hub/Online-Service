@@ -304,7 +304,7 @@ service cloud.firestore {
         && data.notes is string && data.notes.size() <= 500
         && (!('photoDataUrl' in data) || (
           data.photoDataUrl is string
-          && data.photoDataUrl.size() <= 180000
+          && data.photoDataUrl.size() <= 65000
           && (
             data.photoDataUrl == ''
             || data.photoDataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')

@@ -12,6 +12,7 @@ import {
 } from '../utils/businessLogic';
 import { formatDisplayDate, formatTaka } from '../utils/documentLogic';
 import { compressCustomerPhotoFile } from '../utils/customerPhoto';
+import { formatUserSafeErrorMessage } from '../utils/userErrorMessage';
 import { CustomerAvatar } from './CustomerAvatar';
 import {
   Camera,
@@ -32,7 +33,7 @@ interface CustomerManagerProps {
   vouchers: PremiumVoucher[];
   invoices: PosInvoice[];
   printOrders: PrintScanOrder[];
-  onSaveCustomer: (customer: CustomerRecord) => Promise<void> | void;
+  onSaveCustomer: (customer: CustomerRecord) => Promise<{ localOnlyPhoto?: boolean } | void> | void;
   onDeleteCustomer: (id: string) => Promise<void> | void;
   onCollectDuePayment?: (
     source: 'voucher' | 'invoice' | 'print-order',
@@ -155,10 +156,18 @@ export const CustomerManager: React.FC<CustomerManagerProps> = ({
       createdAt: existing?.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-    await onSaveCustomer(record);
-    handleResetForm();
-    setFormStatus('গ্রাহকের তথ্য সংরক্ষিত হয়েছে।');
-    window.setTimeout(() => setFormStatus(''), 3000);
+    try {
+      const res = await onSaveCustomer(record);
+      handleResetForm();
+      setFormStatus(
+        res && res.localOnlyPhoto
+          ? 'গ্রাহকের তথ্য ক্লাউডে ও ছবিটি এই ডিভাইসে সংরক্ষিত হয়েছে।'
+          : 'গ্রাহকের তথ্য সংরক্ষিত হয়েছে।'
+      );
+      window.setTimeout(() => setFormStatus(''), 4000);
+    } catch (err) {
+      setFormErr(formatUserSafeErrorMessage(err, 'গ্রাহকের তথ্য সেভ করা যায়নি।'));
+    }
   };
 
   return (
@@ -216,7 +225,7 @@ export const CustomerManager: React.FC<CustomerManagerProps> = ({
           </div>
 
           {formErr && (
-            <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 font-semibold">
+            <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 font-semibold break-words overflow-hidden leading-relaxed">
               {formErr}
             </div>
           )}

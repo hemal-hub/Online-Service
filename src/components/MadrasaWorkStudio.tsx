@@ -36,6 +36,8 @@ import {
 } from '../utils/institutionalLogic';
 import { DocumentFontControls } from './DocumentFontControls';
 import { ExamRoutineDocumentSheet } from './ExamRoutineDocumentSheet';
+import { MadrasaAccountEditor } from './MadrasaAccountEditor';
+import { MadrasaAccountConfig } from '../utils/madrasaAccountLogic';
 import { MadrasaWeeklyListEditor } from './MadrasaWeeklyListEditor';
 import { ScaledA4Preview } from './ScaledA4Preview';
 import {
@@ -45,7 +47,7 @@ import {
   resolvePageSize,
 } from '../utils/madrasaWeeklyLogic';
 
-export type MadrasaWorkSection = 'weekly' | 'routine';
+export type MadrasaWorkSection = 'weekly' | 'routine' | 'accounts';
 
 interface MadrasaWorkStudioProps {
   activeSection: MadrasaWorkSection;
@@ -66,6 +68,14 @@ interface MadrasaWorkStudioProps {
   onDeleteExamRoutine: (id: string) => void;
   onPrintExamRoutine: () => void;
   onDownloadExamRoutine: () => void;
+  madrasaAccount: MadrasaAccountConfig;
+  savedMadrasaAccounts: MadrasaAccountConfig[];
+  onChangeMadrasaAccount: (next: MadrasaAccountConfig) => void;
+  onSaveMadrasaAccount: (item: MadrasaAccountConfig) => void;
+  onLoadMadrasaAccount: (item: MadrasaAccountConfig) => void;
+  onDeleteMadrasaAccount: (id: string) => void;
+  onPrintMadrasaAccount: () => void;
+  onDownloadMadrasaAccount: () => void;
 }
 
 type EditorTab = 'header' | 'columns' | 'rows' | 'instructions' | 'signatures';
@@ -220,6 +230,14 @@ export const MadrasaWorkStudio: React.FC<MadrasaWorkStudioProps> = ({
   onDeleteExamRoutine,
   onPrintExamRoutine,
   onDownloadExamRoutine,
+  madrasaAccount,
+  savedMadrasaAccounts,
+  onChangeMadrasaAccount,
+  onSaveMadrasaAccount,
+  onLoadMadrasaAccount,
+  onDeleteMadrasaAccount,
+  onPrintMadrasaAccount,
+  onDownloadMadrasaAccount,
 }) => {
   const [activeTab, setActiveTab] = useState<EditorTab>('rows');
   const [zoomValue, setZoomValue] = useState<number | null>(null);
@@ -511,21 +529,27 @@ export const MadrasaWorkStudio: React.FC<MadrasaWorkStudioProps> = ({
             <div>
               <h1 className="text-lg sm:text-xl font-extrabold tracking-tight leading-snug">
                 মাদ্রাসার কাজ —{' '}
-                {activeSection === 'weekly' ? 'সাপ্তাহিক পরিক্ষার তালিকা' : 'পরীক্ষার রুটিন'}
+                {activeSection === 'weekly'
+                  ? 'সাপ্তাহিক পরিক্ষার তালিকা'
+                  : activeSection === 'accounts'
+                    ? 'আয়-ব্যয়ের হিসাব'
+                    : 'পরীক্ষার রুটিন'}
               </h1>
               <p className="text-[12.5px] sm:text-[13px] text-emerald-50/90 mt-0.5 leading-relaxed">
                 {activeSection === 'weekly'
                   ? 'আল-আকসা মডেল মাদরাসার ফরম্যাটে সাপ্তাহিক তালিকা — দিন, বিষয়, পড়া, অতিরিক্ত কলাম, অভিভাবকের করণীয়, লোগো ও স্বাক্ষর সবকিছু ইচ্ছেমতো পরিবর্তন করুন।'
-                  : 'নূরানী বোর্ড ১৪৪৮ ফরম্যাটে রেডি রুটিন — হেডার, লোগো, কলাম, সারি, নির্দেশিকা, নোট ও দুইজন স্বাক্ষরকারী সবকিছু ইচ্ছেমতো পরিবর্তন বা যুক্ত করুন।'}
+                  : activeSection === 'accounts'
+                    ? 'মাসওয়ারী ও বাৎসরিক আয়-ব্যয়ের পূর্ণাঙ্গ হিসাব — মাস, আয়/ব্যয়ের খাত, পূর্বের আয়/ঋণ জের, লোগো, জলছাপ, ফন্ট, পেইজ সাইজ ও সব লেবেল ইচ্ছেমতো পরিবর্তন করুন।'
+                    : 'নূরানী বোর্ড ১৪৪৮ ফরম্যাটে রেডি রুটিন — হেডার, লোগো, কলাম, সারি, নির্দেশিকা, নোট ও দুইজন স্বাক্ষরকারী সবকিছু ইচ্ছেমতো পরিবর্তন বা যুক্ত করুন।'}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 bg-white/15 p-1.5 rounded-2xl border border-white/25 backdrop-blur self-start lg:self-center">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-white/15 p-1.5 rounded-2xl border border-white/25 backdrop-blur self-start lg:self-center shrink-0 max-w-full overflow-x-auto">
             <button
               type="button"
               onClick={() => onSelectSection('weekly')}
-              className={`btn-anim px-3.5 py-2 rounded-xl text-[12.5px] font-extrabold cursor-pointer transition-all ${
+              className={`btn-anim whitespace-nowrap shrink-0 px-3 py-2 rounded-xl text-[12px] font-extrabold cursor-pointer transition-all ${
                 activeSection === 'weekly'
                   ? 'bg-white text-emerald-800 shadow-md'
                   : 'text-white hover:bg-white/15'
@@ -536,13 +560,25 @@ export const MadrasaWorkStudio: React.FC<MadrasaWorkStudioProps> = ({
             <button
               type="button"
               onClick={() => onSelectSection('routine')}
-              className={`btn-anim px-3.5 py-2 rounded-xl text-[12.5px] font-extrabold cursor-pointer transition-all ${
+              className={`btn-anim whitespace-nowrap shrink-0 px-3 py-2 rounded-xl text-[12px] font-extrabold cursor-pointer transition-all ${
                 activeSection === 'routine'
                   ? 'bg-white text-emerald-800 shadow-md'
                   : 'text-white hover:bg-white/15'
               }`}
             >
               পরীক্ষার রুটিন
+            </button>
+            <button
+              type="button"
+              data-testid="madrasa-tab-accounts"
+              onClick={() => onSelectSection('accounts')}
+              className={`btn-anim whitespace-nowrap shrink-0 px-3 py-2 rounded-xl text-[12px] font-extrabold cursor-pointer transition-all ${
+                activeSection === 'accounts'
+                  ? 'bg-white text-emerald-800 shadow-md'
+                  : 'text-white hover:bg-white/15'
+              }`}
+            >
+              আয়-ব্যয়ের হিসাব
             </button>
           </div>
         </div>
@@ -558,6 +594,17 @@ export const MadrasaWorkStudio: React.FC<MadrasaWorkStudioProps> = ({
           onDeleteList={onDeleteWeeklyList}
           onPrint={onPrintWeeklyList}
           onDownload={onDownloadWeeklyList}
+        />
+      ) : activeSection === 'accounts' ? (
+        <MadrasaAccountEditor
+          config={madrasaAccount}
+          savedList={savedMadrasaAccounts}
+          onChangeConfig={onChangeMadrasaAccount}
+          onSave={onSaveMadrasaAccount}
+          onLoad={onLoadMadrasaAccount}
+          onDelete={onDeleteMadrasaAccount}
+          onPrint={onPrintMadrasaAccount}
+          onDownload={onDownloadMadrasaAccount}
         />
       ) : (
         <>

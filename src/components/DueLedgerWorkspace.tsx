@@ -35,6 +35,7 @@ import {
 } from '../utils/dueLedgerLogic';
 import { formatDisplayDate, formatTaka } from '../utils/documentLogic';
 import { compressCustomerPhotoFile } from '../utils/customerPhoto';
+import { formatUserSafeErrorMessage } from '../utils/userErrorMessage';
 import { CustomerAvatar } from './CustomerAvatar';
 
 interface DueLedgerWorkspaceProps {
@@ -43,7 +44,7 @@ interface DueLedgerWorkspaceProps {
   customers?: CustomerRecord[];
   onSaveEntry: (entry: DueLedgerEntry) => Promise<void> | void;
   onDeleteEntry: (entryId: string) => Promise<void> | void;
-  onSaveCustomer?: (customer: CustomerRecord) => Promise<void> | void;
+  onSaveCustomer?: (customer: CustomerRecord) => Promise<{ localOnlyPhoto?: boolean } | void> | void;
 }
 
 export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
@@ -258,7 +259,7 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
       const compressed = await compressCustomerPhotoFile(file);
       setCustomerPhoto(compressed);
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'ছবি আপলোড করা যায়নি।');
+      setFormError(formatUserSafeErrorMessage(err, 'ছবি আপলোড করা যায়নি।'));
     } finally {
       setPhotoBusy(false);
     }
@@ -281,7 +282,7 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
             return c.name.trim().toLowerCase() === selectedCustomer.name.trim().toLowerCase();
           });
       const nowIso = new Date().toISOString();
-      await onSaveCustomer(
+      const res = await onSaveCustomer(
         existingCust
           ? { ...existingCust, photoDataUrl: compressed, updatedAt: nowIso }
           : {
@@ -298,9 +299,13 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
               updatedAt: nowIso,
             }
       );
-      showToast(`${selectedCustomer.name}-এর ছবি আপডেট হয়েছে।`);
+      showToast(
+        res && res.localOnlyPhoto
+          ? `${selectedCustomer.name}-এর ছবিটি এই ডিভাইসে সংরক্ষিত হয়েছে।`
+          : `${selectedCustomer.name}-এর ছবি আপডেট হয়েছে।`
+      );
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'ছবি আপলোড করা যায়নি।');
+      setFormError(formatUserSafeErrorMessage(err, 'ছবি আপলোড করা যায়নি।'));
     } finally {
       setPhotoBusy(false);
     }
@@ -398,6 +403,8 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
             ? `${nextEntry.customerName}-এর নতুন বাকি (${formatTaka(nextEntry.remainingDue)}) যুক্ত হয়েছে। মোট বাকি: ${formatTaka(prevDueForMsg + nextEntry.remainingDue)}`
             : `${nextEntry.customerName}-এর বাকি (${formatTaka(nextEntry.remainingDue)}) খাতায় যুক্ত হয়েছে।`
       );
+    } catch (err) {
+      setFormError(formatUserSafeErrorMessage(err, 'বাকির হিসাব সেভ করা যায়নি।'));
     } finally {
       setSaving(false);
     }
@@ -434,6 +441,8 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
           ? `${updated.customerName}-এর সম্পূর্ণ বাকি (${formatTaka(collectedAmount)}) পরিশোধিত হয়েছে।`
           : `${updated.customerName} থেকে ${formatTaka(collectedAmount)} আদায় হয়েছে। বাকি: ${formatTaka(updated.remainingDue)}`
       );
+    } catch (err) {
+      setPayError(formatUserSafeErrorMessage(err, 'আদায়ের হিসাব সেভ করা যায়নি।'));
     } finally {
       setPaySaving(false);
     }
@@ -634,7 +643,7 @@ export const DueLedgerWorkspace: React.FC<DueLedgerWorkspaceProps> = ({
           </div>
 
           {formError && (
-            <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/12 border border-rose-200 dark:border-rose-400/30 text-xs font-semibold text-rose-700 dark:text-rose-300">
+            <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/12 border border-rose-200 dark:border-rose-400/30 text-xs font-semibold text-rose-700 dark:text-rose-300 break-words overflow-hidden leading-relaxed">
               {formError}
             </div>
           )}

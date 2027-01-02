@@ -52,7 +52,15 @@ import {
   sanitizeDueAmount,
   upsertDueLedgerEntry,
 } from './dueLedgerLogic';
-import { sanitizeCustomerPhotoDataUrl } from './customerPhoto';
+import {
+  mergeCustomersPreservingLocalPhotos,
+  sanitizeCustomerPhotoDataUrl,
+} from './customerPhoto';
+import { isFirestorePermissionDeniedMessage } from './userErrorMessage';
+
+export interface SaveCustomerResult {
+  localOnlyPhoto?: boolean;
+}
 
 const LS_THEME_KEY = 'hos_theme_mode_v1';
 const LS_STAFF_KEY = 'hos_admin_staff_v1';
@@ -180,10 +188,18 @@ export async function loadUserBusinessBundle(uid: string): Promise<UserBusinessB
       : localBundle.invoices;
 
     const customers = custSnap
-      ? custSnap.docs.map((d) => {
-          const data = d.data();
-          return { ...(data as CustomerRecord), id: d.id, createdAt: toIso(data.createdAt), updatedAt: toIso(data.updatedAt) };
-        })
+      ? mergeCustomersPreservingLocalPhotos(
+          custSnap.docs.map((d) => {
+            const data = d.data();
+            return {
+              ...(data as CustomerRecord),
+              id: d.id,
+              createdAt: toIso(data.createdAt),
+              updatedAt: toIso(data.updatedAt),
+            };
+          }),
+          localBundle.customers
+        )
       : localBundle.customers;
 
     const inventory = stockSnap
@@ -302,10 +318,14 @@ export async function deletePosInvoiceForUser(uid: string, invoiceId: string): P
   }
 }
 
-export async function saveCustomerForUser(uid: string, customer: CustomerRecord): Promise<void> {
+export async function saveCustomerForUser(
+  uid: string,
+  customer: CustomerRecord
+): Promise<SaveCustomerResult> {
   const keys = userBusinessKeys(uid);
   const current = readLocalList<CustomerRecord>(keys.CUSTOMERS, []);
   const cleanId = sanitizeBusinessId(customer.id, 'cust');
+  const cleanPhoto = sanitizeCustomerPhotoDataUrl(customer.photoDataUrl);
   const nextRecord: CustomerRecord = {
     ...customer,
     id: cleanId,
@@ -316,7 +336,7 @@ export async function saveCustomerForUser(uid: string, customer: CustomerRecord)
     email: customer.email.trim().slice(0, BUSINESS_SCHEMA_LIMITS.EMAIL_MAX),
     address: customer.address.trim().slice(0, BUSINESS_SCHEMA_LIMITS.ADDRESS_MAX),
     notes: customer.notes.trim().slice(0, BUSINESS_SCHEMA_LIMITS.NOTE_MAX),
-    photoDataUrl: sanitizeCustomerPhotoDataUrl(customer.photoDataUrl),
+    photoDataUrl: cleanPhoto,
     updatedAt: new Date().toISOString(),
   };
 
@@ -324,25 +344,71 @@ export async function saveCustomerForUser(uid: string, customer: CustomerRecord)
   const nextList = idx !== -1 ? current.map((c, k) => (k === idx ? nextRecord : c)) : [nextRecord, ...current];
   writeLocalList(keys.CUSTOMERS, nextList);
 
-  if (!canUseFirebaseForUser(uid)) return;
+  if (!canUseFirebaseForUser(uid)) return {};
   const path = `users/${uid}/customers/${cleanId}`;
   const ref = doc(db, 'users', uid, 'customers', cleanId);
+  let exists = false;
+  let existingHasPhoto = false;
   try {
     const existingSnap = await getDoc(ref);
-    if (existingSnap.exists()) {
-      const { createdAt: _omitCreated, id: _omitId, ownerId: _omitOwner, ...mutableFields } = nextRecord;
+    exists = existingSnap.exists();
+    existingHasPhoto = exists && Object.prototype.hasOwnProperty.call(existingSnap.data() || {}, 'photoDataUrl');
+    if (exists) {
+      const {
+        createdAt: _omitCreated,
+        id: _omitId,
+        ownerId: _omitOwner,
+        photoDataUrl: _omitPhoto,
+        ...mutableFields
+      } = nextRecord;
+      const shouldSendPhoto = Boolean(cleanPhoto) || existingHasPhoto;
       await updateDoc(ref, {
         ...mutableFields,
+        ...(shouldSendPhoto ? { photoDataUrl: cleanPhoto } : {}),
         updatedAt: serverTimestamp(),
       });
     } else {
+      const { photoDataUrl: _omitPhoto, ...baseFields } = nextRecord;
       await setDoc(ref, {
-        ...nextRecord,
+        ...baseFields,
+        ...(cleanPhoto ? { photoDataUrl: cleanPhoto } : {}),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
     }
+    return {};
   } catch (err) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    const sentPhotoField = Boolean(cleanPhoto) || (exists && existingHasPhoto);
+    if (sentPhotoField && isFirestorePermissionDeniedMessage(errMsg)) {
+      // Live Firestore rules may not yet include the optional photoDataUrl field.
+      // Save core customer fields to Firestore while retaining the photo in localStorage.
+      try {
+        if (exists) {
+          const {
+            createdAt: _omitCreated,
+            id: _omitId,
+            ownerId: _omitOwner,
+            photoDataUrl: _omitPhoto,
+            ...mutableFields
+          } = nextRecord;
+          await updateDoc(ref, {
+            ...mutableFields,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          const { photoDataUrl: _omitPhoto, ...baseFields } = nextRecord;
+          await setDoc(ref, {
+            ...baseFields,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        return { localOnlyPhoto: true };
+      } catch (retryErr) {
+        handleFirestoreError(retryErr, OperationType.WRITE, path);
+      }
+    }
     handleFirestoreError(err, OperationType.WRITE, path);
   }
 }

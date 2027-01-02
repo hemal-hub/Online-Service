@@ -1,4 +1,4 @@
-export const MAX_CUSTOMER_PHOTO_CHARS = 180_000;
+export const MAX_CUSTOMER_PHOTO_CHARS = 65_000;
 export const MAX_CUSTOMER_PHOTO_BYTES = 10 * 1024 * 1024;
 
 const SAFE_PHOTO_DATA_URL_RE = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -72,12 +72,15 @@ export async function compressCustomerPhotoFile(file: File): Promise<string> {
   const rawDataUrl = await readFileAsDataUrl(file);
   const img = await loadImage(rawDataUrl);
 
-  let dataUrl = renderSquareAvatar(img, 240, 0.82);
+  let dataUrl = renderSquareAvatar(img, 200, 0.8);
   if (dataUrl.length > MAX_CUSTOMER_PHOTO_CHARS) {
-    dataUrl = renderSquareAvatar(img, 180, 0.7);
+    dataUrl = renderSquareAvatar(img, 160, 0.72);
   }
   if (dataUrl.length > MAX_CUSTOMER_PHOTO_CHARS) {
     dataUrl = renderSquareAvatar(img, 128, 0.62);
+  }
+  if (dataUrl.length > MAX_CUSTOMER_PHOTO_CHARS) {
+    dataUrl = renderSquareAvatar(img, 96, 0.55);
   }
 
   const clean = sanitizeCustomerPhotoDataUrl(dataUrl);
@@ -85,4 +88,24 @@ export async function compressCustomerPhotoFile(file: File): Promise<string> {
     throw new Error('ছবিটি প্রসেস করা যায়নি। অন্য একটি ছবি চেষ্টা করুন।');
   }
   return clean;
+}
+
+export function mergeCustomersPreservingLocalPhotos<
+  T extends { id: string; photoDataUrl?: string }
+>(remoteCustomers: T[], localCustomers: T[]): T[] {
+  if (!localCustomers.length) return remoteCustomers;
+  const localPhotoById = new Map<string, string>();
+  for (const local of localCustomers) {
+    const clean = sanitizeCustomerPhotoDataUrl(local.photoDataUrl);
+    if (local.id && clean) {
+      localPhotoById.set(local.id, clean);
+    }
+  }
+  if (!localPhotoById.size) return remoteCustomers;
+  return remoteCustomers.map((remote) => {
+    const remotePhoto = sanitizeCustomerPhotoDataUrl(remote.photoDataUrl);
+    if (remotePhoto) return { ...remote, photoDataUrl: remotePhoto };
+    const localPhoto = localPhotoById.get(remote.id);
+    return localPhoto ? { ...remote, photoDataUrl: localPhoto } : remote;
+  });
 }

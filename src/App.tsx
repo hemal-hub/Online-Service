@@ -109,6 +109,14 @@ import { CvDocumentSheet } from './components/CvDocumentSheet';
 import { InstitutionalWorkspace } from './components/InstitutionalWorkspace';
 import { MadrasaWorkSection, MadrasaWorkStudio } from './components/MadrasaWorkStudio';
 import { MadrasaWeeklyListSheet } from './components/MadrasaWeeklyListSheet';
+import { MadrasaAccountSheet } from './components/MadrasaAccountSheet';
+import {
+  loadDraftMadrasaAccount,
+  loadSavedMadrasaAccounts,
+  MadrasaAccountConfig,
+  persistDraftMadrasaAccount,
+  persistSavedMadrasaAccounts,
+} from './utils/madrasaAccountLogic';
 import {
   loadDraftWeeklyList,
   loadSavedWeeklyLists,
@@ -310,6 +318,12 @@ export default function App() {
   const [draftWeeklyList, setDraftWeeklyList] = useState<MadrasaWeeklyListConfig>(() =>
     loadDraftWeeklyList(activeUid)
   );
+  const [savedMadrasaAccounts, setSavedMadrasaAccounts] = useState<MadrasaAccountConfig[]>(() =>
+    loadSavedMadrasaAccounts(activeUid)
+  );
+  const [draftMadrasaAccount, setDraftMadrasaAccount] = useState<MadrasaAccountConfig>(() =>
+    loadDraftMadrasaAccount(activeUid)
+  );
 
   // Business Suite State (POS, Customers, Inventory, Expenses, Print Orders)
   const [businessLoading, setBusinessLoading] = useState<boolean>(false);
@@ -363,6 +377,7 @@ export default function App() {
     | 'poster'
     | 'result-sheet'
     | 'madrasa-weekly'
+    | 'madrasa-accounts'
   >('voucher');
   const [printHelperOpen, setPrintHelperOpen] = useState<boolean>(false);
 
@@ -449,6 +464,8 @@ export default function App() {
       setDraftOmr(createDefaultOmrConfig());
       setDraftExamRoutine(createDefaultExamRoutine());
       setDraftWeeklyList(loadDraftWeeklyList(user.uid));
+      setSavedMadrasaAccounts(loadSavedMadrasaAccounts(user.uid));
+      setDraftMadrasaAccount(loadDraftMadrasaAccount(user.uid));
       setDraftDateMaker(loadUserDateMakerConfig(user.uid) || createDefaultDateMakerConfig());
       setActiveWorkspace('dashboard');
       setInstitutionalTab('admission');
@@ -531,6 +548,8 @@ export default function App() {
           setSavedExamRoutines(loadSavedExamRoutines(profile.uid));
           setSavedWeeklyLists(loadSavedWeeklyLists(profile.uid));
           setDraftWeeklyList(loadDraftWeeklyList(profile.uid));
+          setSavedMadrasaAccounts(loadSavedMadrasaAccounts(profile.uid));
+          setDraftMadrasaAccount(loadDraftMadrasaAccount(profile.uid));
           setDraftDateMaker(loadUserDateMakerConfig(profile.uid));
           return profile;
         });
@@ -639,6 +658,16 @@ export default function App() {
     persistDraftWeeklyList(draftWeeklyList, activeUid);
   }, [draftWeeklyList, activeUid, currentUser]);
 
+  useEffect(() => {
+    if (!currentUser) return;
+    persistSavedMadrasaAccounts(savedMadrasaAccounts, activeUid);
+  }, [savedMadrasaAccounts, activeUid, currentUser]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    persistDraftMadrasaAccount(draftMadrasaAccount, activeUid);
+  }, [draftMadrasaAccount, activeUid, currentUser]);
+
   // Keep @page orientation synced with active printable document
   const currentOrientation: PrintOrientation =
     (printTarget === 'voucher' && draftVoucher.layoutMode === 'dual') ||
@@ -650,9 +679,11 @@ export default function App() {
   const currentPaperSize: PrintPaperSize =
     printTarget === 'madrasa-weekly' && draftWeeklyList.pageSize === 'legal'
       ? 'legal'
-      : printTarget === 'exam-routine' && draftExamRoutine.pageSize === 'legal'
+      : printTarget === 'madrasa-accounts' && draftMadrasaAccount.pageSize === 'legal'
         ? 'legal'
-        : 'a4';
+        : printTarget === 'exam-routine' && draftExamRoutine.pageSize === 'legal'
+          ? 'legal'
+          : 'a4';
 
   useEffect(() => {
     applyPrintOrientation(currentOrientation, currentPaperSize);
@@ -749,6 +780,14 @@ export default function App() {
     });
   };
 
+  const handleSaveMadrasaAccount = (acc: MadrasaAccountConfig) => {
+    setSavedMadrasaAccounts((prev) => {
+      const idx = prev.findIndex((item) => item.id === acc.id);
+      if (idx !== -1) return prev.map((item, i) => (i === idx ? acc : item));
+      return [acc, ...prev];
+    });
+  };
+
   /* ---------- Business Suite CRUD Handlers ---------- */
 
   const handleSavePosInvoice = async (invoice: PosInvoice) => {
@@ -794,7 +833,7 @@ export default function App() {
       const idx = prev.findIndex((c) => c.id === customer.id);
       return idx !== -1 ? prev.map((c, k) => (k === idx ? customer : c)) : [customer, ...prev];
     });
-    await saveCustomerForUser(activeUid, customer);
+    return await saveCustomerForUser(activeUid, customer);
   };
 
   const handleDeleteCustomer = async (customerId: string) => {
@@ -1114,6 +1153,35 @@ export default function App() {
     );
   };
 
+  const handlePrintMadrasaAccount = (target: MadrasaAccountConfig = draftMadrasaAccount) => {
+    const paperSize: PrintPaperSize = target.pageSize === 'legal' ? 'legal' : 'a4';
+    flushSync(() => {
+      if (target !== draftMadrasaAccount) {
+        setDraftMadrasaAccount(target);
+      }
+      setPrintTarget('madrasa-accounts');
+    });
+    executePrint('portrait', paperSize);
+  };
+
+  const handleDownloadMadrasaAccountPrintFile = () => {
+    const paperSize: PrintPaperSize = draftMadrasaAccount.pageSize === 'legal' ? 'legal' : 'a4';
+    flushSync(() => {
+      setPrintTarget('madrasa-accounts');
+    });
+    applyPrintOrientation('portrait', paperSize);
+    const safeTitle = (draftMadrasaAccount.reportTitle || 'Madrasa_Accounts')
+      .trim()
+      .replace(/[^a-zA-Z0-9\u0980-\u09FF_-]+/g, '_');
+    downloadPrintableHtml(
+      '#mbc-print-sheet-root',
+      `MadrasaAccounts_${safeTitle}`,
+      `${draftMadrasaAccount.institutionNameBn} — ${draftMadrasaAccount.reportTitle}`,
+      'portrait',
+      paperSize
+    );
+  };
+
   const handlePrintDateMaker = () => {
     flushSync(() => {
       setPrintTarget('date-maker');
@@ -1315,7 +1383,13 @@ export default function App() {
     } else if (safeWs === 'institutional') {
       setPrintTarget(institutionalTab);
     } else if (safeWs === 'madrasa-work') {
-      setPrintTarget(madrasaSection === 'weekly' ? 'madrasa-weekly' : 'exam-routine');
+      setPrintTarget(
+        madrasaSection === 'weekly'
+          ? 'madrasa-weekly'
+          : madrasaSection === 'accounts'
+            ? 'madrasa-accounts'
+            : 'exam-routine'
+      );
     } else if (safeWs === 'date-maker') {
       setPrintTarget('date-maker');
     } else if (safeWs === 'poster-maker') {
@@ -1598,7 +1672,13 @@ export default function App() {
                     activeSection={madrasaSection}
                     onSelectSection={(sec) => {
                       setMadrasaSection(sec);
-                      setPrintTarget(sec === 'weekly' ? 'madrasa-weekly' : 'exam-routine');
+                      setPrintTarget(
+                        sec === 'weekly'
+                          ? 'madrasa-weekly'
+                          : sec === 'accounts'
+                            ? 'madrasa-accounts'
+                            : 'exam-routine'
+                      );
                     }}
                     weeklyList={draftWeeklyList}
                     savedWeeklyLists={savedWeeklyLists}
@@ -1626,6 +1706,19 @@ export default function App() {
                     }
                     onPrintExamRoutine={() => handlePrintExamRoutine(draftExamRoutine)}
                     onDownloadExamRoutine={handleDownloadExamRoutinePrintFile}
+                    madrasaAccount={draftMadrasaAccount}
+                    savedMadrasaAccounts={savedMadrasaAccounts}
+                    onChangeMadrasaAccount={setDraftMadrasaAccount}
+                    onSaveMadrasaAccount={handleSaveMadrasaAccount}
+                    onLoadMadrasaAccount={(acc) => {
+                      setDraftMadrasaAccount(acc);
+                      setPrintTarget('madrasa-accounts');
+                    }}
+                    onDeleteMadrasaAccount={(id) =>
+                      setSavedMadrasaAccounts((prev) => prev.filter((item) => item.id !== id))
+                    }
+                    onPrintMadrasaAccount={() => handlePrintMadrasaAccount(draftMadrasaAccount)}
+                    onDownloadMadrasaAccount={handleDownloadMadrasaAccountPrintFile}
                   />
                 )}
 
@@ -1782,6 +1875,8 @@ export default function App() {
                         handleDownloadExamRoutinePrintFile();
                       } else if (printTarget === 'madrasa-weekly') {
                         handleDownloadWeeklyListPrintFile();
+                      } else if (printTarget === 'madrasa-accounts') {
+                        handleDownloadMadrasaAccountPrintFile();
                       } else if (printTarget === 'date-maker') {
                         handleDownloadDateMakerPrintFile();
                       } else if (printTarget === 'poster') {
@@ -1849,6 +1944,8 @@ export default function App() {
               <ExamRoutineDocumentSheet data={draftExamRoutine} isPrintMode />
             ) : printTarget === 'madrasa-weekly' ? (
               <MadrasaWeeklyListSheet data={draftWeeklyList} isPrintMode />
+            ) : printTarget === 'madrasa-accounts' ? (
+              <MadrasaAccountSheet data={draftMadrasaAccount} isPrintMode />
             ) : printTarget === 'date-maker' ? (
               <AdminDateMakerSheet config={draftDateMaker} isPrintMode />
             ) : printTarget === 'id-card' ? (

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   getCustomerInitial,
   MAX_CUSTOMER_PHOTO_CHARS,
+  mergeCustomersPreservingLocalPhotos,
   sanitizeCustomerPhotoDataUrl,
 } from './customerPhoto.ts';
 
@@ -25,5 +26,24 @@ describe('customerPhoto', () => {
     assert.equal(getCustomerInitial('সালমা খাতুন'), 'স');
     assert.equal(getCustomerInitial('  Rahim'), 'R');
     assert.equal(getCustomerInitial(''), 'গ');
+  });
+
+  it('preserves local customer photos when remote docs omit photoDataUrl and prefers remote when present', () => {
+    const localPhoto = 'data:image/jpeg;base64,LOCAL==';
+    const remotePhoto = 'data:image/jpeg;base64,REMOTE==';
+    const merged = mergeCustomersPreservingLocalPhotos(
+      [
+        { id: 'c1', photoDataUrl: '' },
+        { id: 'c2', photoDataUrl: remotePhoto },
+        { id: 'c3' },
+      ],
+      [
+        { id: 'c1', photoDataUrl: localPhoto },
+        { id: 'c2', photoDataUrl: localPhoto },
+      ]
+    );
+    assert.equal(merged[0].photoDataUrl, localPhoto);
+    assert.equal(merged[1].photoDataUrl, remotePhoto);
+    assert.equal(merged[2].photoDataUrl, undefined);
   });
 });
